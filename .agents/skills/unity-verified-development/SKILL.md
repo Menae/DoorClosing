@@ -5,13 +5,13 @@ description: Implement or debug this Unity project and verify affected behavior 
 
 # Unity verified development
 
-このプロジェクトのUnity実装・回帰調査を、承認済み仕様と再現可能な証拠につなぐ。委任・継続・保存の境界は [AGENTS.md](../../../AGENTS.md)。Sceneの保存値がscript既定値を上書きすることに注意する。
+このプロジェクトのUnity実装・回帰調査を、決まった仕様と再現可能な証拠につなぐ。委任・保存の境界は [AGENTS.md](../../../AGENTS.md)。Sceneの保存値がscript既定値を上書きすることに注意する。
 
 ## 必要な経路だけ読む
 
-- 期待結果と検証選択: [VALIDATION.md](../../../docs/VALIDATION.md#変更に応じた検証) と対象シナリオ。関連するGAME_SPEC／決定から期待結果を導く。
-- MCP操作・接続・復旧: [DEVELOPMENT.md](../../../docs/DEVELOPMENT.md)。Unity MCPを優先し、非表示なら既存SDK clientを使う。操作前に実instance・project path・scene・Editor状態と必要なtool schemaを確認する。
-- 画面／Windows実入力: VALIDATIONの「画面・操作の証拠」「Windows Player」とDEVELOPMENTの「Windows Computer Useの接続確認」。対象windowと最終Game Viewを確認する。
+- 期待結果と検証選択: [VALIDATION.md](../../../docs/VALIDATION.md#変更に応じた検証) と対象シナリオ。期待結果はブリーフとGAME_SPEC／DECISIONSから導く（`docs/archive/` の旧仕様は基準にしない）。
+- MCP操作・接続・復旧: [DEVELOPMENT.md](../../../docs/DEVELOPMENT.md)。Unity MCPを優先する。操作前に実instance・project path・scene・Editor状態と必要なtool schemaを確認する。
+- 画面: DEVELOPMENTの「画面の確認」。対象windowと最終Game Viewを確認する。
 
 ## このプロジェクトで間違えやすい境界
 

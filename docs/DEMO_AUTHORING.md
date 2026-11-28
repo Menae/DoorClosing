@@ -42,7 +42,7 @@ Play中の調整は保存されない。停止してInspectorを編集し、シ�
 - `テキスト編集 > 11_保存・続き・結果`：続き・確認・結果・エラー等の文章。タイトルの既存「はじめる」等は従来の01、設定項目名は04。数値や進行の判定は文章から独立している。
 - 「新しく始める」は確認後に進行を置き換える。自己ベストと設定は残る。比較モード／PlayableDemoは保存対象外。
 - 保存先はEditorが `artifacts/editor-saves/Homecoming`、Windows版が `%USERPROFILE%/AppData/LocalLow/DefaultCompany/GraduationProject/Homecoming`。相互に共有しない。
-- 保存方式と故障時の扱いは [M4_SAVE_PLAN](M4_SAVE_PLAN.md)。読めないファイルは自動削除しない。異常終了では直前10秒程度の時間が未記録の場合がある。正常終了・ポーズでは直ちに保存する。
+- 保存方式と故障時の扱いは [M4_SAVE_PLAN](archive/2026-11-28/M4_SAVE_PLAN.md)。読めないファイルは自動削除しない。異常終了では直前10秒程度の時間が未記録の場合がある。正常終了・ポーズでは直ちに保存する。
 
 ### 通常走行中の非常停止（M3-05）
 

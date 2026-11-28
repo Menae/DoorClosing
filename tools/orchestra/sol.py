@@ -1,12 +1,10 @@
-"""WORK-007: run the Sol implementer (Codex CLI) non-interactively for the Opus leader.
+"""WORK-008: run the implementer (Codex CLI, `codex exec`) non-interactively for the Opus leader.
 
 Each run stores the exact prompt, JSONL events, structured report, git/Unity state, usage and a
 machine-checked summary.json under artifacts/orchestra/<task>/<UTC stamp>/ so the leader and the
-independent reviewer can audit it. `run` uses `codex exec`; `app` queues the brief into the user's
-Codex desktop-app Sol thread, where Computer Use approvals work (CU-001). Standard library only.
+independent reviewer can audit it. Standard library only.
 """
 import argparse
-import contextlib
 import datetime as dt
 import fnmatch
 import glob
@@ -15,11 +13,9 @@ import json
 import os
 import re
 import shutil
-import sqlite3
 import subprocess
 import sys
 import time
-import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,8 +23,9 @@ HERE = Path(__file__).resolve().parent
 RUNS = ROOT / "artifacts" / "orchestra"
 LOCK = RUNS / ".sol.lock"
 LEADER_DIRS = ("briefs", "reviews")  # artifacts/orchestra/* the leader may write while Sol runs
-DEFAULT_MODEL = "gpt-6.1-sol"
-DEFAULT_EFFORT = "max"
+DEFAULT_MODEL = "gpt-6.2-sol"  # WORK-008: Sol xhigh by default
+HARD_MODEL = "gpt-6.2-astra"  # only when Sol cannot get through a hard problem
+DEFAULT_EFFORT = "xhigh"
 CLI_TIMEOUT_MIN = 90
 # Server-side saturation is transient: resume the same session instead of switching models.
 CAPACITY_MARKERS = ("at capacity", "overloaded", "rate limit", "try again later")
@@ -42,6 +39,11 @@ RESUME_AFTER_CAPACITY = (
 UNITY_PY = ROOT / "tools" / "unity-agent" / ".venv" / "Scripts" / "python.exe"
 UNITY_CLIENT = ROOT / "tools" / "unity-agent" / "client.py"
 FULL_REVIEW_PREFIXES = ("Assets/", "ProjectSettings/", "Packages/")
+# WORK-008: the independent review is for changes to state progression, input and saving (plus settings).
+CRITICAL_GLOBS = ("Assets/_Scripts/Beats/*", "Assets/_Scripts/Player/*", "Assets/_Scripts/Core/*Save*",
+                  "Assets/_Scripts/Core/*Persistence*", "Assets/_Scripts/Core/*Campaign*",
+                  "Assets/_Scripts/Core/DemoSession.cs", "Assets/_Scripts/Elevator/ElevatorController.cs",
+                  "Assets/*.inputactions", "ProjectSettings/*", "Packages/*")
 CONTRACT_PROTECTED = ("docs/PROJECT_STATUS.md", "docs/DECISIONS.md")  # Sol must not edit these
 RULE_PATHS = (".claude/", "tools/orchestra/", "AGENTS.md")  # the hook, contract and agent rules themselves
 TEXT_SUFFIXES = (".cs", ".md", ".json", ".txt", ".py", ".ps1", ".shader", ".hlsl", ".cginc", ".asmdef", ".uss", ".uxml")
@@ -303,10 +305,6 @@ def acquire_lock(run_dir):
                 holder = LOCK.read_text(encoding="utf-8").strip()
             except FileNotFoundError:
                 continue  # released meanwhile
-            if "app_pending" in holder:
-                run = re.search(r"run=(.+?) app_pending", holder)
-                raise SystemExit(f"A desktop-app Sol turn may still be queued or running ({holder}). Use "
-                                 f"`python tools/orchestra/sol.py app-wait --run-dir \"{run.group(1) if run else '<run dir>'}\"`.")
             if not holder and time.time() - (lock_mtime() or 0) < 60:
                 raise SystemExit(f"Another Sol run is taking {LOCK} right now; retry in a minute.")
             alive = holder_alive(holder) if holder else False
@@ -374,7 +372,7 @@ def clip(text, limit):
     return text if len(text) <= limit else text[:limit] + "…"
 
 
-def step_failures(log_path, app_route):
+def step_failures(log_path):
     failures = []
     if not log_path.exists():
         return failures
@@ -383,9 +381,7 @@ def step_failures(log_path, app_route):
             record = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if app_route:
-            kind, item = record.get("item_type"), record.get("item") or {}
-        elif record.get("type") == "item.completed":
+        if record.get("type") == "item.completed":
             item = record.get("item") or {}
             kind = item.get("type")
         else:
@@ -508,7 +504,7 @@ def meta_issues(touched, base):
     return sorted(issues)
 
 
-def summarize(run_dir, meta, log_path, app_route, report):
+def summarize(run_dir, meta, log_path, report):
     before, after = meta["git_before"], meta["git_after"]
     current = {path: xy for xy, path in status_entries()}
     touched = {p for p in current if before.get("dirty", {}).get(p, "<clean>") != file_hash(p)}
@@ -535,9 +531,10 @@ def summarize(run_dir, meta, log_path, app_route, report):
                 flags.append(f"Console errors rose to {unity_after.get('console_errors')}")
     issues = meta_issues(touched, before["head"])
     unity_paths = [p for p in touched if p.startswith(FULL_REVIEW_PREFIXES) or p.endswith((".cs", ".asmdef", ".unity", ".prefab"))]
+    critical = [p for p in touched if any(fnmatch.fnmatchcase(p, pat) for pat in CRITICAL_GLOBS)]
     reasons = []
     for label, bad in (
-            ("touches Assets/ProjectSettings/Packages or Unity code/scenes", unity_paths),
+            ("touches state progression, input, saving or project settings", critical),
             ("edits PROJECT_STATUS/DECISIONS (forbidden by the contract)", [p for p in touched if p in CONTRACT_PROTECTED]),
             ("touches the hook, contract or agent rules", [p for p in touched if p.startswith(RULE_PATHS)]),
             ("head changed (Sol committed?)", head_changed), ("staged files", after["staged"]),
@@ -550,7 +547,6 @@ def summarize(run_dir, meta, log_path, app_route, report):
     summary = {
         "task": meta["task"], "route": meta.get("route", "cli"), "effort": meta.get("effort"),
         "duration_sec": meta.get("duration_sec"), "usage": meta.get("usage"),
-        "thread_tokens_delta": meta.get("thread_tokens_delta"),
         "report_status": meta.get("report_status"),
         "report_unverified": (report or {}).get("unverified"),
         "questions_for_leader": (report or {}).get("questions_for_leader"),
@@ -559,7 +555,7 @@ def summarize(run_dir, meta, log_path, app_route, report):
         "head_changed": head_changed, "staged": after["staged"],
         "meta_issues": issues, "diff_check": diff_check(before["head"], touched) if touched else [],
         "ignored_writes": {"count": len(ignored), "sample": sorted(ignored)[:20]},
-        "failed_steps": step_failures(log_path, app_route),
+        "failed_steps": step_failures(log_path),
         "unity_before": meta.get("unity_before"), "unity_after": unity_after, "unity_flags": flags,
         "suggested_review": "full" if reasons else "light", "review_reasons": reasons,
     }
@@ -567,7 +563,7 @@ def summarize(run_dir, meta, log_path, app_route, report):
     return summary
 
 
-def finish(run_dir, meta, log_path, app_route, report, started, unity):
+def finish(run_dir, meta, log_path, report, started, unity):
     """Collect the after-state; each failure is recorded instead of hiding the run's own result."""
     meta["duration_sec"] = round(time.time() - started)
     collectors = [("git_after", git_state), ("ignored_writes", lambda: ignored_writes(started, run_dir))]
@@ -579,7 +575,7 @@ def finish(run_dir, meta, log_path, app_route, report, started, unity):
         except Exception as error:
             meta[f"{key}_error"] = repr(error)
     try:
-        summary = summarize(run_dir, meta, log_path, app_route, report)
+        summary = summarize(run_dir, meta, log_path, report)
     except Exception as error:
         meta["summary_error"] = repr(error)
         summary = None
@@ -763,7 +759,7 @@ def run(args):
         except (OSError, json.JSONDecodeError):
             parsed = None
             meta["report_status"] = "missing_or_invalid"
-        summary = finish(run_dir, meta, events, False, parsed, started, args.unity)
+        summary = finish(run_dir, meta, events, parsed, started, args.unity)
         print(json.dumps({
             "exit_code": exit_code, "session_id": meta["session_id"], "report_status": meta["report_status"],
             "stop_reason": meta.get("stop_reason"), "duration_sec": meta["duration_sec"],
@@ -774,115 +770,9 @@ def run(args):
         release_lock(token)
 
 
-# ---- desktop-app route ----
+# ---- shared helpers ----
 
-APP_THREAD_FILE = RUNS / "app-thread.json"  # {"thread_id": ...}: the user's desktop-app Sol thread
-TERMINAL_TURN = ("completed", "failed", "interrupted")  # values observed in thread_turns.status
-TASK_ID = re.compile(r"^[A-Za-z0-9-]+$")  # the nonce is matched with LIKE inside JSON text
-MAX_COMMAND_LINE = 32000  # --message travels on the Windows command line (limit 32,767 after quoting)
-APP_MODEL, APP_EFFORT = DEFAULT_MODEL, DEFAULT_EFFORT  # WORK-007: the app thread must be Sol at max
-REPORT_KEYS = ("status", "summary", "changed_files", "verification", "unverified", "questions_for_leader", "notes")
-REPORT_STATUS = ("completed", "partial", "blocked", "failed")
-PENDING_EXIT = 2
-
-
-def codex_db(name):
-    home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
-    path = home / name
-    if not path.is_file():
-        raise SystemExit(f"Codex database not found: {path}")
-    return contextlib.closing(sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True))
-
-
-def app_preflight(thread):
-    """Read-only checks before the irreversible queue: history schema, thread, model and folder."""
-    needed = {"thread_items": {"thread_id", "turn_id", "item_id", "item_type", "item_json", "rollout_ordinal"},
-              "thread_turns": {"turn_id", "status", "started_at", "completed_at", "error_json", "final_agent_item_id"}}
-    with codex_db("thread_history_1.sqlite") as db:
-        for table, columns in needed.items():
-            missing = columns - {row[1] for row in db.execute(f"pragma table_info('{table}')")}
-            if missing:
-                raise SystemExit(f"Codex history schema changed ({table} lacks {sorted(missing)}); update sol.py first.")
-    fields = ("model", "reasoning_effort", "sandbox_policy", "approval_mode", "cwd", "archived", "name")
-    with codex_db("state_5.sqlite") as db:
-        row = db.execute(f"select {', '.join(fields)} from threads where id=?", (thread,)).fetchone()
-    if not row:
-        raise SystemExit(f"Desktop-app thread {thread} is not in state_5.sqlite.")
-    info = dict(zip(fields, row))
-    cwd = re.sub(r"^\\\\\?\\", "", info["cwd"] or "")
-    if not cwd or Path(cwd).resolve() != ROOT.resolve():
-        raise SystemExit(f"Thread cwd {info['cwd']} is not {ROOT}.")
-    if info["archived"]:
-        raise SystemExit(f"Thread {thread} is archived.")
-    if (info["model"], info["reasoning_effort"]) != (APP_MODEL, APP_EFFORT):
-        raise SystemExit(f"Thread runs {info['model']} / {info['reasoning_effort']}; WORK-007 needs {APP_MODEL} / {APP_EFFORT}.")
-    if "danger" in str(info["sandbox_policy"]).lower():
-        raise SystemExit("Thread runs with full access; WORK-007 keeps Sol sandboxed. Change the thread in the app first.")
-    return info
-
-
-def thread_tokens(thread):
-    try:
-        with codex_db("state_5.sqlite") as db:
-            if "tokens_used" not in {row[1] for row in db.execute("pragma table_info('threads')")}:
-                return None
-            row = db.execute("select tokens_used from threads where id=?", (thread,)).fetchone()
-        return row[0] if row else None
-    except (sqlite3.Error, SystemExit):
-        return None
-
-
-def find_app_turn(thread, nonce):
-    """The first user message carrying `nonce` and its turn row, or None until the app starts it."""
-    keys = ("status", "started_at", "completed_at", "error_json", "final_agent_item_id")
-    with codex_db("thread_history_1.sqlite") as db:
-        row = db.execute("select item_id, turn_id from thread_items where thread_id=? and item_type='userMessage' "
-                         "and item_json like ? order by rollout_ordinal limit 1", (thread, f"%{nonce}%")).fetchone()
-        if not row:
-            return None
-        turn = db.execute(f"select {', '.join(keys)} from thread_turns where turn_id=?", (row[1],)).fetchone()
-    return {"user_item_id": row[0], "turn_id": row[1], **(dict(zip(keys, turn)) if turn else {"status": "not_recorded"})}
-
-
-def turn_progress(thread, turn_id):
-    with codex_db("thread_history_1.sqlite") as db:
-        count, last = db.execute("select count(*), max(rollout_ordinal) from thread_items where thread_id=? and turn_id=?",
-                                 (thread, turn_id)).fetchone()
-        kind = db.execute("select item_type from thread_items where thread_id=? and turn_id=? "
-                          "order by rollout_ordinal desc limit 1", (thread, turn_id)).fetchone()
-    return {"items": count, "last_ordinal": last, "last_type": kind[0] if kind else None}
-
-
-def turn_done(turn):
-    return bool(turn) and (turn.get("status") in TERMINAL_TURN or turn.get("completed_at") is not None)
-
-
-def save_turn_items(thread, turn, run_dir):
-    """Write every item of the turn (commands, file changes, tool calls) and return the final answer."""
-    with codex_db("thread_history_1.sqlite") as db:
-        items = db.execute("select item_id, item_type, item_json from thread_items where thread_id=? and turn_id=? "
-                           "order by rollout_ordinal", (thread, turn["turn_id"])).fetchall()
-    final = None
-    with open(run_dir / "items.jsonl", "w", encoding="utf-8") as out:
-        for item_id, kind, raw in items:
-            item = json.loads(raw)
-            out.write(json.dumps({"item_id": item_id, "item_type": kind, "item": item}, ensure_ascii=False) + "\n")
-            if item_id == turn.get("final_agent_item_id"):
-                final = item.get("text")
-    return final, len(items)
-
-
-def parse_report(text):
-    if not text:
-        return None
-    body = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
-    try:
-        report = json.loads(body)
-    except json.JSONDecodeError:
-        return None
-    if not isinstance(report, dict) or any(k not in report for k in REPORT_KEYS) or report["status"] not in REPORT_STATUS:
-        return None
-    return report
+TASK_ID = re.compile(r"^[A-Za-z0-9-]+$")
 
 
 def write_meta(run_dir, meta):
@@ -890,144 +780,6 @@ def write_meta(run_dir, meta):
     temp = run_dir / f"meta.json.{os.getpid()}.tmp"
     temp.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     os.replace(temp, run_dir / "meta.json")
-
-
-PENDING_HINT = {
-    "not_started": "the app has not started the queued brief (is the Codex desktop app open and the thread idle?)",
-    "stalled": "the turn produced no new item for a while (an approval, question or permission prompt in the app?)",
-    "timeout": "the turn is still running",
-}
-
-
-def wait_app(run_dir, meta, deadline, start_min, stall_min):
-    """Poll the app's history until the queued turn ends; PENDING_EXIT when it has not ended yet."""
-    turn, progress, reason = None, None, "timeout"
-    begun = changed = time.time()
-    try:
-        while True:
-            turn = find_app_turn(meta["thread"], meta["nonce"])
-            if turn_done(turn):
-                reason = None
-                break
-            moment = time.time()
-            if turn is None:
-                if start_min and moment - begun >= start_min * 60:
-                    reason = "not_started"
-                    break
-            else:
-                current = turn_progress(meta["thread"], turn["turn_id"])
-                if current != progress:
-                    progress, changed = current, moment
-                elif stall_min and moment - changed >= stall_min * 60:
-                    reason = "stalled"
-                    break
-            if moment >= deadline:
-                break
-            time.sleep(10)
-    except (sqlite3.Error, OSError) as error:
-        meta["wait_error"] = repr(error)
-    meta["turn"] = turn
-    meta.setdefault("waits", []).append({"until_utc": now_iso(), "status": turn["status"] if turn else "not_started",
-                                         "reason": reason, "progress": progress})
-    if not turn_done(turn):
-        meta["turn_status"] = turn["status"] if turn else "not_started"
-        write_meta(run_dir, meta)
-        print(f"[sol app] {meta['turn_status']} ({reason}): {PENDING_HINT.get(reason, '')}. The lock is kept; "
-              f"check later with `python tools/orchestra/sol.py app-wait --run-dir \"{run_dir}\"`.", flush=True)
-        return PENDING_EXIT
-    final, count = save_turn_items(meta["thread"], turn, run_dir)
-    report = parse_report(final)
-    if report is not None:
-        (run_dir / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    else:  # keep the raw answer only when it is not the schema JSON (it would duplicate report.json)
-        (run_dir / "final.md").write_text(final or "", encoding="utf-8")
-    after = thread_tokens(meta["thread"])
-    before = meta.get("thread_tokens_before")
-    meta.update(turn_status=turn["status"], item_count=count, ended_utc=now_iso(),
-                report_status=report["status"] if report else "missing_or_invalid",
-                thread_tokens_delta=(after - before) if isinstance(after, int) and isinstance(before, int) else None)
-    summary = finish(run_dir, meta, run_dir / "items.jsonl", True, report, meta["started_epoch"], bool(meta.get("unity_before")))
-    print(json.dumps({"turn_id": turn["turn_id"], "turn_status": turn["status"], "report_status": meta["report_status"],
-                      "items": count, "duration_sec": meta["duration_sec"], "thread_tokens_delta": meta["thread_tokens_delta"],
-                      "run_dir": str(run_dir), "summary": brief_line(summary)}, ensure_ascii=False, indent=2))
-    return 0 if turn["status"] == "completed" and report else 1
-
-
-def app(args):
-    if not TASK_ID.match(args.task):
-        raise SystemExit("--task may contain only letters, digits and '-'.")
-    if args.timeout_min <= 0:
-        raise SystemExit("--timeout-min must be positive for app runs; use app-wait to keep waiting.")
-    thread = args.thread or json.loads(APP_THREAD_FILE.read_text(encoding="utf-8"))["thread_id"]
-    info = app_preflight(thread)
-    require_clean(args.allow_dirty, "this app run")
-    nonce = f"{args.task}-{uuid.uuid4().hex[:8]}"
-    brief = Path(args.brief).read_text(encoding="utf-8-sig")
-    contract = (HERE / "sol-contract.md").read_text(encoding="utf-8")
-    schema = (HERE / "report.schema.json").read_text(encoding="utf-8")
-    prompt = (f"{contract}\n\n# タスク {args.task}（受付番号 {nonce}）\n\n"
-              "このターンはDesktopアプリ内で実行されるため、Computer Useの撮影・操作が使える。\n\n"
-              f"{brief}\n\n最終応答は次のJSON Schemaに合うJSONだけにする。\n```json\n{schema}\n```\n")
-    command = [str(find_codex()), "queue", "--thread", thread, "--message", prompt]
-    if len(subprocess.list2cmdline(command)) > MAX_COMMAND_LINE:
-        raise SystemExit(f"The queue command line exceeds {MAX_COMMAND_LINE} chars after quoting; shorten the brief.")
-    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
-    run_dir = RUNS / args.task / stamp
-    token = acquire_lock(run_dir)  # before the Unity checks, as in run()
-    pending = False
-    try:
-        unity = unity_preflight() if args.unity else None
-        require_clean(args.allow_dirty, "this app run")
-        run_dir.mkdir(parents=True, exist_ok=False)
-        (run_dir / "prompt.md").write_text(prompt, encoding="utf-8")
-        meta = {"task": args.task, "route": "app", "thread": thread, "thread_info": info, "effort": info["reasoning_effort"],
-                "nonce": nonce, "scope": args.scope, "allow_dirty": args.allow_dirty,
-                "waits_config": {"timeout_min": args.timeout_min, "start_min": args.start_min, "stall_min": args.stall_min},
-                "started_utc": now_iso(), "started_epoch": time.time(),
-                "thread_tokens_before": thread_tokens(thread), "git_before": git_state(), "unity_before": unity}
-        write_meta(run_dir, meta)
-        # From the queue call on, the app may run the brief even if this process dies: keep the lock.
-        LOCK.write_text(f"{token} app_pending thread={thread} nonce={nonce}\n", encoding="utf-8")
-        pending = True
-        try:
-            queued = subprocess.run(command, cwd=ROOT, capture_output=True, text=True,
-                                    encoding="utf-8", errors="replace", timeout=120)
-        except OSError as error:  # codex never started, so nothing was queued
-            meta["queue_error"] = repr(error)
-            write_meta(run_dir, meta)
-            pending = False
-            raise
-        meta.update(queue_exit=queued.returncode, queue_output=(queued.stdout + queued.stderr).strip())
-        write_meta(run_dir, meta)
-        print(f"[sol app] run dir: {run_dir}\n{meta['queue_output']}", flush=True)
-        if queued.returncode != 0:
-            pending = False
-            return 1
-        result = wait_app(run_dir, meta, meta["started_epoch"] + args.timeout_min * 60, args.start_min, args.stall_min)
-        pending = result == PENDING_EXIT
-        return result
-    finally:
-        if not pending:
-            release_lock(token)
-
-
-def app_wait(args):
-    run_dir = Path(args.run_dir).resolve()
-    meta = json.loads((run_dir / "meta.json").read_text(encoding="utf-8"))
-    if meta.get("ended_utc"):
-        raise SystemExit(f"{run_dir} already finished ({meta.get('turn_status')}); its record is kept unchanged.")
-    holder = LOCK.read_text(encoding="utf-8").strip() if LOCK.exists() else ""
-    if holder and f"run={run_dir} " not in holder + " ":
-        raise SystemExit(f"{LOCK} belongs to another run: {holder}")
-    if not holder:  # take the lock again so no other implementer starts while this turn may run
-        token = acquire_lock(run_dir)
-        LOCK.write_text(f"{token} app_pending thread={meta['thread']} nonce={meta['nonce']}\n", encoding="utf-8")
-    else:
-        token = holder.split(" app_pending")[0]
-    result = wait_app(run_dir, meta, time.time() + args.timeout_min * 60, args.start_min, args.stall_min)
-    if result != PENDING_EXIT:
-        release_lock(token)
-    return result
 
 
 # ---- leader utilities ----
@@ -1038,9 +790,6 @@ def stop(args):
         print("No Sol run holds the lock.")
         return 0
     holder = LOCK.read_text(encoding="utf-8").strip()
-    if "app_pending" in holder:
-        raise SystemExit("A desktop-app turn cannot be stopped from here: interrupt it in the Codex app, then run "
-                         "app-wait to record it.")
     python, codex = lock_pids(holder)
     since = lock_mtime()
     survivors = []
@@ -1060,7 +809,7 @@ def stop(args):
                 print(f"[sol] stopped {kind} PID {pid}" + (" and its children" if tree else ""))
     if survivors:
         raise SystemExit(f"PID {survivors} survived taskkill; the lock is kept. Check them before retrying.")
-    run = re.search(r"run=(.+?)(?: codex_pid=| app_pending|$)", holder)
+    run = re.search(r"run=(.+?)(?: codex_pid=|$)", holder)
     run_dir = Path(run.group(1)) if run else None
     try:
         meta = json.loads((run_dir / "meta.json").read_text(encoding="utf-8")) if run_dir else None
@@ -1084,8 +833,8 @@ def status(args):
     """Lock holder and the newest runs with their cost, result and review count (for resuming work)."""
     if LOCK.exists():
         holder = LOCK.read_text(encoding="utf-8").strip()
-        alive = None if "app_pending" in holder else holder_alive(holder)
-        state = {None: "app turn pending", True: "running", False: "STALE"}.get(alive, "UNKNOWN (process table unreadable)")
+        alive = holder_alive(holder)
+        state = {True: "running", False: "STALE"}.get(alive, "UNKNOWN (process table unreadable)")
         print(f"lock: {state}: {holder}")
     else:
         print("lock: none")
@@ -1135,30 +884,20 @@ def main():
 
     start = sub.add_parser("run", help="send a brief to Sol and wait for its structured report")
     common(start)
-    start.add_argument("--model", default=DEFAULT_MODEL)
-    start.add_argument("--effort", default=DEFAULT_EFFORT, help="max for implementation; high for evidence/test-only runs")
+    start.add_argument("--model", default=DEFAULT_MODEL, help=f"{DEFAULT_MODEL} by default; {HARD_MODEL} for hard problems")
+    start.add_argument("--effort", default=DEFAULT_EFFORT)
     start.add_argument("--read-only", action="store_true", help="investigation only; no workspace writes")
     start.add_argument("--resume", help="continue an earlier Sol session id (review feedback, follow-ups)")
     start.add_argument("--timeout-min", type=float, default=CLI_TIMEOUT_MIN, help="kill each attempt after N minutes (0 = no limit)")
     start.add_argument("--retries", type=int, default=4, help="resumes after a model-capacity failure")
     start.add_argument("--retry-wait-sec", type=int, default=180, help="base wait; grows linearly per retry")
-    desk = sub.add_parser("app", help="queue a brief into the desktop-app Sol thread (OS-level Computer Use only)")
-    common(desk)
-    desk.add_argument("--thread", help=f"thread id; defaults to {APP_THREAD_FILE.relative_to(ROOT).as_posix()}")
-    again = sub.add_parser("app-wait", help="keep waiting for an app run that returned exit 2")
-    again.add_argument("--run-dir", required=True)
-    for p in (desk, again):
-        p.add_argument("--timeout-min", type=float, default=120,
-                       help="stop waiting after N minutes; an unfinished turn keeps the lock (exit 2)")
-        p.add_argument("--start-min", type=float, default=5, help="exit 2 if the app has not started the turn by then")
-        p.add_argument("--stall-min", type=float, default=20, help="exit 2 if the turn adds no item for N minutes")
     sub.add_parser("stop", help="kill the CLI run that holds the lock and remove the lock")
     show = sub.add_parser("status", help="lock holder and the newest runs (cost, result, reviews)")
     show.add_argument("--count", type=int, default=8)
     last = sub.add_parser("latest", help="print the newest run metadata for a task")
     last.add_argument("--task", required=True)
     args = parser.parse_args()
-    handlers = {"run": run, "app": app, "app-wait": app_wait, "stop": stop, "status": status, "latest": latest}
+    handlers = {"run": run, "stop": stop, "status": status, "latest": latest}
     return handlers[args.command](args)
 
 
