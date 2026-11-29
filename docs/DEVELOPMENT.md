@@ -75,12 +75,7 @@
   - 撮影のためにゲームの照明やデザインを変えない。
   - Play中の一時的な配置は保存せずに終える。
   - Editorはフォーカスを失うと自動でポーズする。
-- **Claude側のComputer Use**:
-  - 許可は `request_access` で求める。
-  - スタートメニューの「Unity」は別の版（6000.3.18f1）を指す。プロジェクトのEditorは `C:\Program Files\Unity\Hub\Editor\6000.3.14f1\Editor\Unity.exe` をパスで指定して許可を求める。
-  - 前面が許可外のアプリだと、クリックは拒否される。Editorは、PowerShellの `(New-Object -ComObject WScript.Shell).AppActivate(<EditorのPID>)` で前面に出す。
-  - `open_application("Unity")` は別の版を起動するおそれがあるので使わない。
-  - Windows Playerを操作するときは、そのexeにも許可を求める。
+- **Computer Use**: リーダーは使わない（DECISIONS WORK-008）。使うと他のウィンドウが最小化され、ユーザーがサブモニターで作業できなくなる。Editorの起動は `./tools/UnityAgent.ps1 Launch`、確認はMCPで行う。スタートメニューの「Unity」は別の版（6000.3.18f1）を指すので使わない。
 - **長い自動実行の前**: `request_keep_awake` でスリープを防ぐ。
 
 ## 困ったとき
