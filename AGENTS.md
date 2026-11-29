@@ -38,7 +38,7 @@
 - .metaのGUID、ユーザーの未保存シーン、Play中の変更を守る。シーン／PrefabはUnity APIで扱い、serialized fileを広く書き換えない。変更後はimport／compile／Consoleを確認する。
 - 入力の確認は実際の経路（Input System → Raycast → click）で行い、Debugの直接呼び出しで代用しない。見た目はUI・post-processing込みの最終画面を実際に見る。
 - テスト／debugコードは製品ビルドから除外する。
-- リーダーはComputer Useを使わない。使うと他のウィンドウが最小化され、ユーザーがサブモニターでChromeなどを使えなくなるため。画面の確認はMCPで行い、MCPで確かめられないことは先にユーザーに聞く。実際の権限拒否は迂回しない。
+- Computer Useはなるべく避ける。使うと他のウィンドウが最小化され、ユーザーがサブモニターでChromeなどを使えなくなるため。画面の確認はまずMCPで行い、Computer Useでないと解決できないときは使ってよい。使うときは一言知らせる。実際の権限拒否は迂回しない。
 
 ## Git
 
