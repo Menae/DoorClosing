@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -22,17 +23,28 @@ namespace GraduationProject.Tests
   private string State => journey.GetType().GetProperty("State").GetValue(journey).ToString();
   private bool Flag(string name) => (bool)demo.GetType().GetProperty(name).GetValue(demo);
   private string saveDirectory;
+  private static FieldInfo DemoTestField(string name) =>
+   GameAccess.Type("DemoSession").GetField(name, BindingFlags.Static | BindingFlags.NonPublic);
+
   public override void Setup()
   {
    base.Setup(); mouse=InputSystem.AddDevice<Mouse>(); keyboard=InputSystem.AddDevice<Keyboard>();
    saveDirectory=Path.GetFullPath("artifacts/m4-01/tests/"+Guid.NewGuid().ToString("N"));
-   GameAccess.Type("DemoSession").GetField("TestSaveDirectory",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic).SetValue(null,saveDirectory);
+   DemoTestField("TestSaveDirectory").SetValue(null, saveDirectory);
+   DemoTestField("IgnoreFocusForTests").SetValue(null, true);
   }
   [UnityTearDown] public IEnumerator Cleanup()
   {
-   var fallback=SceneManager.CreateScene("DemoTestCleanup"); SceneManager.SetActiveScene(fallback);
-   if(fixtureScene.IsValid() && fixtureScene.isLoaded) yield return SceneManager.UnloadSceneAsync(fixtureScene);
-   GameAccess.Type("DemoSession").GetField("TestSaveDirectory",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic).SetValue(null,null);
+   try
+   {
+    var fallback=SceneManager.CreateScene("DemoTestCleanup"); SceneManager.SetActiveScene(fallback);
+    if(fixtureScene.IsValid() && fixtureScene.isLoaded) yield return SceneManager.UnloadSceneAsync(fixtureScene);
+   }
+   finally
+   {
+    DemoTestField("IgnoreFocusForTests").SetValue(null, false);
+    DemoTestField("TestSaveDirectory").SetValue(null, null);
+   }
   }
   private IEnumerator Ui(string label)
   {
@@ -48,8 +60,12 @@ namespace GraduationProject.Tests
   {
    float end=Time.realtimeSinceStartup+timeout;
    while(!predicate()&&Time.realtimeSinceStartup<end) yield return null;
-   if(!predicate()) ScreenCapture.CaptureScreenshot("artifacts/feedback-01/demo-timeout.png");
-   Assert.That(predicate(),Is.True,message+" timeScale="+Time.timeScale+" paused="+(demo!=null && Flag("IsPaused")));
+   if (!predicate())
+   {
+    _ = TestDiagnosticCapture.TryCapture(TestContext.CurrentContext.Test.Name + "-timeout.png");
+    yield return null;
+    Assert.Fail(message+" timeScale="+Time.timeScale+" paused="+(demo!=null && Flag("IsPaused")));
+   }
   }
   private Component Find(string type) => UnityEngine.Object.FindFirstObjectByType(GameAccess.Type(type)) as Component;
         private IEnumerator Aim(Vector3 point, bool horizontal = false)

@@ -154,7 +154,9 @@ namespace GraduationProject.Tests
             Assert.That((bool)elevator.GetType().GetProperty("DestinationSelected").GetValue(elevator),Is.True);
             yield return Aim(new Vector3(0,camera.transform.position.y,1.8f));
             yield return WaitForDoors();
-            ScreenCapture.CaptureScreenshot("artifacts/feedback-01/inside-door-selected.png"); yield return null;
+            string diagnostic = TestContext.CurrentContext.Test.Name + "-inside-door-selected.png";
+            _ = TestDiagnosticCapture.TryCapture(diagnostic);
+            yield return null;
             if (beforeArrival)
             {
                 Press(keyboard.leftShiftKey,queueEventOnly:true); Press(keyboard.wKey,queueEventOnly:true);

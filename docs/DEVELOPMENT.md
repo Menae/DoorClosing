@@ -90,7 +90,8 @@
 - **ビルドが始まらない**: ビルドのメニューは `EditorApplication.delayCall` で予約するが、Editorが背面にあると予約が実行されない（2026-11-30）。
   - Editorを前面にして待つか、MCPの `execute_code` で `EditorApplication` の内部メソッド `Internal_CallDelayFunctions` をリフレクションで呼ぶ（Unityが予約を流すときと同じ処理）。後者はユーザーのフォーカスを奪わない。
   - 開始を確認する前に、同じ要求を重ねない。
-- **PlayModeテストが背面で失敗する**: ゲームは、フォーカスを失うと一時停止メニューを開く（`DemoSession.OnApplicationFocus`）。Editorが背面のままテストを走らせると、テスト中に一時停止して時間切れになる（2026-11-30、63件中4件）。テスト側で直すまでは、Editorを前面にして走らせる。
+- **PlayModeテストとフォーカス**: ゲームは、フォーカスを失うと一時停止メニューを開き、クレジットはフォーカス中だけ進む（`DemoSession`）。テストでは、PlayableDemoTestsがSetUpでEditor限定の `DemoSession.IgnoreFocusForTests` を入れ、TearDownで戻すので、Editorは背面のままでよい（TEST-001）。製品のこの挙動を確かめる自動テストはないので、Windows Playerで手で確かめる。
+- **テストの補助撮影**: `artifacts/captures/test-diagnostics/` に保存する。
 - **状態がstale**: 最後のスナップショットの時刻を見て、Console・読み取りの応答と照合する。staleだけからcompile完了を断定しない。
 - **Startがバージョン違いを報告する**: 8080番の既存プロセスを勝手に終了せず、起動元を調べる。
 - **Playerが見つからない**: 起動APIが「windowなし」を返しても、後の列挙で見つかることがある。重複して起動しない。

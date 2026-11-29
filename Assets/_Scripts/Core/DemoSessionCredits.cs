@@ -34,7 +34,11 @@ public sealed partial class DemoSession
             while (remaining > 0)
             {
                 // Losing focus must not consume the viewer's reading time.
-                if (Application.isFocused) remaining -= Time.unscaledDeltaTime;
+                bool focused = Application.isFocused;
+#if UNITY_EDITOR
+                focused |= IgnoreFocusForTests;
+#endif
+                if (focused) remaining -= Time.unscaledDeltaTime;
                 yield return null;
             }
             yield return FadeCredits(1, 0, credits.fadeSeconds);

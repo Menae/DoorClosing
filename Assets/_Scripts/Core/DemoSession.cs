@@ -21,6 +21,9 @@ public sealed partial class DemoSession : MonoBehaviour
     [SerializeField] private HomecomingPresentation opening;
     private HomecomingCampaign campaign;
     private static DemoSession instance;
+#if UNITY_EDITOR
+    internal static bool IgnoreFocusForTests;
+#endif
     private int blockedFrame;
     private bool menuOpen = true, introduction = true, transition, completed;
     private string page = "Title";
@@ -79,6 +82,9 @@ public sealed partial class DemoSession : MonoBehaviour
 
     private void OnApplicationFocus(bool focused)
     {
+#if UNITY_EDITOR
+        if (IgnoreFocusForTests) return;
+#endif
         if (!focused && !menuOpen && (!transition || opening != null) && !completed) { SetMenu(true); ShowPause(); }
     }
 
