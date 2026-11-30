@@ -34,6 +34,9 @@ public class NormalJourneyController : MonoBehaviour
     private float travelRemaining;
     private float activeTravelSeconds;
     private bool movingFloorDisplay;
+    private float wireCreakLeadSeconds;
+    internal bool EncounterInMotion { get; private set; }
+    internal bool EncounterMotionComplete => travelRemaining <= 0f;
     private int travelStartFloor, travelEndFloor;
     private float stopRemaining;
     private bool homePresented;
@@ -76,6 +79,17 @@ public class NormalJourneyController : MonoBehaviour
 
     private void Update()
     {
+        if (EncounterInMotion)
+        {
+            // Keep publishing the original ride samples while the encounter owns input.
+            // Once the numerals reach the landing, the shaft renderer coasts as usual.
+            if (travelRemaining > 0f)
+            {
+                travelRemaining -= Time.deltaTime;
+                UpdateMovingFloorDisplay();
+            }
+            return;
+        }
         if (State == JourneyState.EmergencyStopped)
         {
             stopRemaining -= Time.deltaTime;
@@ -90,7 +104,8 @@ public class NormalJourneyController : MonoBehaviour
         {
             travelRemaining -= Time.deltaTime;
             UpdateMovingFloorDisplay();
-            if (travelRemaining <= 0f || (FullStory && campaign.NextEncounterStopsDuringTravel &&
+            bool playWire = wireCreakLeadSeconds > 0f && travelRemaining <= wireCreakLeadSeconds;
+            if (playWire || travelRemaining <= 0f || (FullStory && campaign.NextEncounterStopsDuringTravel &&
                 travelRemaining <= activeTravelSeconds * .5f))
             {
                 if (FullStory)
@@ -99,7 +114,8 @@ public class NormalJourneyController : MonoBehaviour
                     if (definition != null)
                     {
                         ChangeState(JourneyState.Closing);
-                        enabled = false;
+                        EncounterInMotion = playWire;
+                        enabled = playWire;
                         encounterRun.BeginCampaignEncounter(definition);
                     }
                     else
@@ -245,6 +261,8 @@ public class NormalJourneyController : MonoBehaviour
         StopAllCoroutines();
         enabled = true;
         homePresented = false;
+        EncounterInMotion = false;
+        wireCreakLeadSeconds = 0f;
         panelFeedback?.ClearFeedback();
         travelRemaining = 0f;
         stopRemaining = 0f;
@@ -298,6 +316,9 @@ public class NormalJourneyController : MonoBehaviour
 
     private void StartTravel(float duration, bool first, bool continueFloorDisplay = false)
     {
+        EncounterInMotion = false;
+        var wire = FullStory ? campaign.NextWireCreak : null;
+        wireCreakLeadSeconds = wire != null ? wire.Duration : 0f;
         movingFloorDisplay = first || continueFloorDisplay;
         if (first)
         {
@@ -305,7 +326,7 @@ public class NormalJourneyController : MonoBehaviour
             travelEndFloor = 8;
         }
         travelRemaining = activeTravelSeconds = duration;
-        elevator.SetTravelling(true);
+        elevator.BeginTravel();
         UpdateMovingFloorDisplay();
         ChangeState(JourneyState.Travelling);
     }

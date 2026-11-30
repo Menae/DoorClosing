@@ -3,6 +3,9 @@ using UnityEngine;
 
 public sealed class OtherHomePresentation : MonoBehaviour
 {
+    internal const string RevealFloorTextKey = "other_home.reveal_floor";
+    internal const string DefaultRevealFloorText = "{0}階";
+    private const float RevealDoorSeconds = .4f;
     [SerializeField] private GameObject[] closedFacade;
     [SerializeField] private GameObject entrance, umbrella;
     [SerializeField] private Transform hinge;
@@ -19,6 +22,7 @@ public sealed class OtherHomePresentation : MonoBehaviour
     private string originalLandingText;
     private MaterialPropertyBlock lampBeforeReveal, darkLamp;
     private bool revealed;
+    private float revealAt, revealFromAngle;
     internal bool Showing => showing;
 
     internal void Prepare(BeatDefinition definition)
@@ -45,10 +49,12 @@ public sealed class OtherHomePresentation : MonoBehaviour
     {
         inviting = false;
         revealed = true;
-        landingSign.text = beat.DisplayFloor + "階";
+        revealAt = Time.time;
+        revealFromAngle = angle;
+        char floor = (char)('０' + beat.DisplayFloor);
+        try { landingSign.text = string.Format(GameTextCollection.Get(this, RevealFloorTextKey, DefaultRevealFloorText), floor); }
+        catch (System.FormatException) { landingSign.text = string.Format(DefaultRevealFloorText, floor); }
         number.text = (100 * beat.DisplayFloor + beat.OtherHome.roomSuffix).ToString();
-        angle = beat.OtherHome.ajarDegrees;
-        ApplyOpening();
         warmLight.intensity = thresholdLight.intensity = 0;
         domesticSound.Stop();
         lampBeforeReveal ??= new MaterialPropertyBlock();
@@ -72,6 +78,12 @@ public sealed class OtherHomePresentation : MonoBehaviour
 
     private void Update()
     {
+        if (revealed)
+        {
+            angle = Mathf.SmoothStep(revealFromAngle, beat.OtherHome.ajarDegrees, (Time.time - revealAt) / RevealDoorSeconds);
+            hinge.localRotation = Quaternion.Euler(0, -angle, 0);
+            return;
+        }
         if (!inviting) return;
         var settings = beat.OtherHome;
         float elapsed = Time.time - invitationStarted;

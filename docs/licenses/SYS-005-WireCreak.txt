@@ -1,0 +1,13 @@
+SYS-005 ワイヤーのきしみ
+
+Assets/ApartmentVisuals/Audio/WireCreakStrain.wav
+Assets/ApartmentVisuals/Audio/WireCreakSnap.wav
+Assets/ApartmentVisuals/Audio/WireCreakRoofDrag.wav
+
+Codexが作成した tools/art/make_wire_creak_audio.py で合成。
+Python標準ライブラリのみ使用。モノラル48 kHz、16 bit PCM。
+定常音は周期が一致する金属のうなりと摩擦音を重ねたループ。
+破断の短音は減衰する金属の共鳴、乱数ノイズ、時間差のある3つの打音で合成。
+正体の引きずり音は、低い共鳴に摩擦ノイズを重ね、間隔と強さの異なる4回の引きずりを周期ループに合成。
+外部の録音・素材・学習済み音声生成サービスは使用していない。
+外部の素材ライセンスやクレジット表記条件はない。

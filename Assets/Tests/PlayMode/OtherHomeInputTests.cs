@@ -253,13 +253,23 @@ namespace GraduationProject.Tests
             var sign = CampaignSaveTests.Field<TMP_Text>(set, "landingSign");
             var sound = CampaignSaveTests.Field<AudioSource>(set, "domesticSound");
             var warm = CampaignSaveTests.Field<Light>(set, "warmLight");
-            yield return Until(() => sound.isPlaying && warm.intensity > 0, "lit entrance with TV sound");
-            yield return ClickAt(Control("SideRightEmergency"));
+            yield return Until(() => sound.isPlaying && warm.intensity > 0 &&
+                CampaignSaveTests.Field<float>(set, "angle") > 22f, "lit entrance at a wider opening");
+            yield return Aim(Control("SideRightEmergency"));
+            Press(mouse.leftButton, queueEventOnly: true);
+            Release(mouse.leftButton, queueEventOnly: true);
+            yield return Until(() => sign.text == "５階", "the reveal identifies the fifth floor");
+            float revealAt = CampaignSaveTests.Field<float>(set, "revealAt");
+            Assert.That(CampaignSaveTests.Field<float>(set, "angle"), Is.GreaterThan(12f), "The hinge does not snap on reveal");
+            yield return Until(() => CampaignSaveTests.Field<float>(set, "angle") == 12f, "the hinge settles at its reveal angle");
+            Assert.That(Time.time - revealAt, Is.InRange(.37f, .65f));
             yield return Until(() => EncounterState() == "Grace", "a physical emergency-stop click starts grace");
             AssertOtherHomeReveal(set, 5);
             yield return Aim(sign.transform.position);
             Assert.That(CampaignSaveTests.Get(journey, "IsBodyInside"), Is.True);
             yield return CaptureOtherHome("07-reveal-floor-5-from-cabin.png");
+            if (SessionState.GetBool("SYS-005.Capture", false))
+                yield return CaptureGameViewEvidence("05-other-home-reveal.png", "artifacts/captures/SYS-005");
             yield return ClickAt(Control("SideRightClose"));
             yield return Until(() => !OtherHomeShowing(), "closed car recovers");
             AssertRestoredEntrance(set);
@@ -291,7 +301,7 @@ namespace GraduationProject.Tests
 
         private static void AssertOtherHomeReveal(Component set, int floor)
         {
-            Assert.That(CampaignSaveTests.Field<TMP_Text>(set, "landingSign").text, Is.EqualTo(floor + "階"));
+            Assert.That(CampaignSaveTests.Field<TMP_Text>(set, "landingSign").text, Is.EqualTo($"{(char)('０' + floor)}階"));
             Assert.That(CampaignSaveTests.Field<TMP_Text>(set, "number").text, Is.EqualTo(floor + "05"));
             Assert.That(CampaignSaveTests.Field<float>(set, "angle"), Is.EqualTo(12f));
             Assert.That(CampaignSaveTests.Field<Light>(set, "warmLight").intensity, Is.Zero);
@@ -311,11 +321,16 @@ namespace GraduationProject.Tests
         private static IEnumerator CaptureOtherHome(string file)
         {
             if (!SessionState.GetBool("SYS-004.Capture", false)) yield break;
+            yield return CaptureGameViewEvidence(file, "artifacts/captures/SYS-004");
+        }
+
+        private static IEnumerator CaptureGameViewEvidence(string file, string folder)
+        {
             // MCP's asynchronous Game View backend keeps the Editor in the background.
             var capture = System.AppDomain.CurrentDomain.GetAssemblies()
                 .Select(a => a.GetType("MCPForUnity.Runtime.Helpers.ScreenshotUtility"))
                 .First(t => t != null).GetMethod("CaptureToProjectFolder");
-            capture.Invoke(null, new object[] { file, 1, false, "artifacts/captures/SYS-004" });
+            capture.Invoke(null, new object[] { file, 1, false, folder });
             yield return null;
         }
     }

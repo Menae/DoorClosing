@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 public class Interactable : MonoBehaviour
@@ -16,6 +17,7 @@ public class Interactable : MonoBehaviour
     private Color[] originalEmissionColors;
     private bool isHovered;
     private bool isHeldOpen;
+    private Coroutine pressFlash;
 
     public PlayerAction ActionType => actionType;
     public int FloorNumber => floorNumber;
@@ -45,6 +47,29 @@ public class Interactable : MonoBehaviour
     {
         if (isHeldOpen == held) return;
         isHeldOpen = held;
+        ApplyHoverState();
+    }
+
+    internal void FlashPress()
+    {
+        if (actionType != PlayerAction.PressEmergencyStop) return;
+        if (pressFlash != null) StopCoroutine(pressFlash);
+        pressFlash = StartCoroutine(ClearPressFlash());
+        ApplyHoverState();
+    }
+
+    private IEnumerator ClearPressFlash()
+    {
+        yield return new WaitForSeconds(.18f);
+        pressFlash = null;
+        ApplyHoverState();
+    }
+
+    private void OnDisable()
+    {
+        if (pressFlash == null) return;
+        StopCoroutine(pressFlash);
+        pressFlash = null;
         ApplyHoverState();
     }
 
@@ -103,15 +128,19 @@ public class Interactable : MonoBehaviour
                 continue;
             }
 
-            if (isHovered || isHeldOpen)
+            if (pressFlash != null || isHovered || isHeldOpen)
             {
-                Color surface = isHeldOpen ? new Color(1f, .63f, .26f) : hoverColor;
+                Color surface = pressFlash != null ? new Color(1f, .35f, .18f) :
+                    isHeldOpen ? new Color(1f, .63f, .26f) : hoverColor;
                 SetMaterialColor(material, surface);
 
                 if (material.HasProperty("_EmissionColor"))
                 {
                     material.EnableKeyword("_EMISSION");
-                    material.SetColor("_EmissionColor", surface * (isHeldOpen ? 1.2f : hoverEmissionIntensity));
+                    Color emission = pressFlash != null ? surface * 1.6f :
+                        isHeldOpen ? surface * 1.2f :
+                        actionType == PlayerAction.PressEmergencyStop ? originalEmissionColors[i] : surface * hoverEmissionIntensity;
+                    material.SetColor("_EmissionColor", emission);
                 }
             }
             else

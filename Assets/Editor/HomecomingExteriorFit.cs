@@ -171,6 +171,8 @@ namespace GraduationProject.EditorTools
             }
             FitAgingTube(visual);
             // The indicator faces arriving residents as they turn back towards the lift.
+            // Historical VIS-004 position. The saved Homecoming scene now places
+            // FloorPlate on the wall facing the corridor entrance (SYS-004).
             visual.Find("FloorPlate").SetPositionAndRotation(new Vector3(-.88f,1.72f,1.883f), Quaternion.Euler(0,90,0));
             var notice = floor.Find("Floor8Notice");
             notice.SetPositionAndRotation(new Vector3(-.88f,1.72f,1.866f),Quaternion.identity);

@@ -7,6 +7,7 @@ public partial class BeatStateMachine : MonoBehaviour
     [SerializeField] private CabinInformationDisplay informationDisplay;
     [SerializeField] private LureCorridorPresentation lurePresentation;
     [SerializeField] private OtherHomePresentation otherHome;
+    [SerializeField] private Transform inspectionHatch;
     [Header("References")]
     [SerializeField] private BeatDefinition initialBeat;
     [SerializeField] private ResponseEvaluator responseEvaluator;
@@ -39,6 +40,8 @@ public partial class BeatStateMachine : MonoBehaviour
     private bool cueReady;
     private CabinPowerPresentation panelFeedback;
     private HomecomingCampaign campaign;
+    private NormalJourneyController encounterJourney;
+    private WireCreakHatch wireCreakHatch;
 
     public bool IsPassengerInsideCabin => CabinOccupancy.FullyContains(cabin, passenger);
 
@@ -56,6 +59,7 @@ public partial class BeatStateMachine : MonoBehaviour
 
     private void Awake()
     {
+        if (inspectionHatch != null) inspectionHatch.TryGetComponent(out wireCreakHatch);
         panelFeedback = GetComponent<CabinPowerPresentation>();
         if (responseEvaluator == null)
         {
@@ -83,7 +87,8 @@ public partial class BeatStateMachine : MonoBehaviour
 
     public void BeginBeat(BeatDefinition def) => BeginBeat(def, false);
 
-    internal void BeginBeat(BeatDefinition def, bool travelAlreadyCompleted, HomecomingCampaign story = null)
+    internal void BeginBeat(BeatDefinition def, bool travelAlreadyCompleted, HomecomingCampaign story = null,
+        NormalJourneyController movingJourney = null)
     {
         if (def == null)
         {
@@ -100,6 +105,7 @@ public partial class BeatStateMachine : MonoBehaviour
         ResetOverload();
         ResetEntrapment();
         campaign = story;
+        encounterJourney = movingJourney;
         currentBeat = def;
         ClearPendingAction();
         acceptsPlayerAction = false;
@@ -161,7 +167,7 @@ public partial class BeatStateMachine : MonoBehaviour
 
             if (completedPassively)
             {
-                yield return ResolveAndDepart(def);
+                yield return ResolveAndDepart(def, doorsAlreadyClosed: currentAnomaly is WireCreakAnomaly);
                 GameEvents.RaiseBeatResolved(BeatOutcome.Correct);
                 yield break;
             }
@@ -231,7 +237,7 @@ public partial class BeatStateMachine : MonoBehaviour
             if (recovered)
             {
                 currentAnomaly?.OnGraceEnd(true);
-                yield return ResolveAndDepart(def, recoveryClosedLureDoors);
+                yield return ResolveAndDepart(def, recoveryClosedLureDoors || currentAnomaly is WireCreakAnomaly);
                 GameEvents.RaiseBeatResolved(BeatOutcome.GraceRecovered);
                 yield break;
             }
@@ -250,6 +256,7 @@ public partial class BeatStateMachine : MonoBehaviour
         cueReady = false;
         SetState(BeatState.Arrive);
         SpawnAnomaly(def);
+        if (currentAnomaly is WireCreakAnomaly) yield break;
         if (def.IsOtherHome) otherHome.Prepare(def);
         if (currentAnomaly is LureAnomaly arrivingLure) arrivingLure.PrepareArrival();
         floorIndicator?.SetFloor(def.DisplayFloor);
@@ -305,6 +312,7 @@ public partial class BeatStateMachine : MonoBehaviour
         }
         yield return WaitForSecondsFromDefinition(def.Category == AnomalyCategory.Hijack
             ? Mathf.Min(resolveSeconds, MaxHijackStopSeconds) : resolveSeconds);
+        while (encounterJourney != null && !encounterJourney.EncounterMotionComplete) yield return null;
 
         SetState(BeatState.Depart);
         if (!doorsAlreadyClosed)
@@ -330,6 +338,7 @@ public partial class BeatStateMachine : MonoBehaviour
 
         float diagnosisStarted = Time.time;
         float hijackDeadline = float.PositiveInfinity;
+        float passiveSeconds = def.Category == AnomalyCategory.Provocation ? def.PassiveSuccessSeconds : 0f;
         while (!hasPendingAction)
         {
             if (!cueReady && HasDecisiveCue(def))
@@ -351,7 +360,7 @@ public partial class BeatStateMachine : MonoBehaviour
                 break;
             }
 
-            if (cueReady && def.HasPassiveSuccess && Time.time - diagnosisStarted >= def.PassiveSuccessSeconds)
+            if (cueReady && passiveSeconds > 0f && Time.time - diagnosisStarted >= passiveSeconds)
             {
                 acceptsPlayerAction = false;
                 onPassiveCompletion?.Invoke(true);
@@ -373,6 +382,7 @@ public partial class BeatStateMachine : MonoBehaviour
             return floorIndicator.IsShowingFloor && floorIndicator.CurrentDisplayedFloor == def.DisplayFloor;
         if (currentAnomaly is ProvocationAnomaly announcement) return announcement.IsAnnouncementVisible;
         if (currentAnomaly is VoiceProvocationAnomaly voice) return voice.HasStartedPlea;
+        if (currentAnomaly is WireCreakAnomaly wire) return wire.HasStartedStrongCreak;
         return true;
     }
 
@@ -487,6 +497,7 @@ public partial class BeatStateMachine : MonoBehaviour
         currentAnomalyInstance.transform.SetLocalPositionAndRotation(def.PresentationLocalPosition, Quaternion.identity);
         currentAnomalyInstance.transform.localScale = def.PresentationLocalScale;
         currentAnomaly = currentAnomalyInstance.GetComponentInChildren<AnomalyBehaviour>();
+        if (currentAnomaly is WireCreakAnomaly wire) wire.BindHatch(wireCreakHatch);
         if (currentAnomaly is ProvocationAnomaly provocation) provocation.BindMountedDisplay(informationDisplay);
         if (currentAnomaly is LureAnomaly lure) lure.BindPresentation(lurePresentation);
         if (currentAnomaly is HijackAnomaly hijack) hijack.BindCabinPower(GetComponent<CabinPowerPresentation>());

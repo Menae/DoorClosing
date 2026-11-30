@@ -24,6 +24,8 @@ public sealed class HomecomingCampaign : MonoBehaviour
     [Serializable]
     private sealed class ConfusablePair
     {
+        [Min(0f), Tooltip("抽選の相対的な重み。0なら候補から外す。全組0なら先頭の組を使う。")]
+        public float weight = 1f;
         public BeatDefinition[] requiredVariants;
     }
 
@@ -84,6 +86,7 @@ public sealed class HomecomingCampaign : MonoBehaviour
     // Entrapment interrupts the journey between floors. Its displayFloor is not a landing.
     internal int NextEncounterFloor => upcoming.Count == 0 || NextEncounterStopsDuringTravel ? 8 : upcoming.Peek().DisplayFloor;
     internal bool NextEncounterStopsDuringTravel => upcoming.Count != 0 && upcoming.Peek().Category == AnomalyCategory.Entrapment;
+    internal WireCreakAnomaly NextWireCreak => upcoming.Count == 0 ? null : upcoming.Peek().WireCreak;
     internal bool IntroducesEntrapment => Attempt == 1 && CurrentRide == 1 && nights[CurrentNight].firstEntrapment != null;
     internal bool HasFirstDeparture => nights[CurrentNight].firstDeparture != null;
 #if VIS_BENCHMARK || UNITY_EDITOR
@@ -115,24 +118,68 @@ public sealed class HomecomingCampaign : MonoBehaviour
         HomeRide = random.Next(night.homeRideRange.x, night.homeRideRange.y + 1);
         var order = HomeRide == night.homeRideRange.y ? night.longOrder : night.shortOrder;
         int encounterCount = HomeRide - 1;
-        bool includeOtherHome = CurrentNight >= 2 && otherHomes.Length != 0 && RollOtherHome(night);
+        var required = night.firstEntrapment == null ? Array.Empty<BeatDefinition>() : DrawConfusablePair(night);
+        confusableVariants.UnionWith(required);
+        bool includeOtherHome = CurrentNight >= 2 && otherHomes.Length != 0 && RollOtherHome(night, required);
         // Keep the physical arrival count. For a selected mixed night, draw a legal
         // arrangement around its introductions, confusable pair and marked false floor.
         // A custom Inspector composition may have no legal slot at all.
         for (int draw = 0; ; draw++)
         {
-            PlanEncounters(night, order, encounterCount);
-            if (!includeOtherHome || TryPlaceOtherHome(night) || CurrentNight == 2 || draw >= 63) break;
+            PlanEncounters(night, order, encounterCount, required);
+            if (night.firstEntrapment == null || HasSeparatedFamilies())
+            {
+                if (!includeOtherHome || TryPlaceOtherHome(night) || CurrentNight == 2 || draw >= 63) break;
+            }
+            else if (draw >= 63)
+            {
+                // A custom Inspector configuration may make separation impossible.
+                break;
+            }
             upcoming.Clear();
             mixedThisRound.Clear();
-            confusableVariants.Clear();
             lastPlanned = null;
         }
     }
 
-    private bool RollOtherHome(Night night)
+    private bool HasSeparatedFamilies()
     {
-        if (CurrentNight != 2) return random.NextDouble() < night.otherHomeChance;
+        AnomalyCategory? previous = null;
+        foreach (var beat in upcoming)
+        {
+            if (beat.Category == previous) return false;
+            previous = beat.Category;
+        }
+        return true;
+    }
+
+    private BeatDefinition[] DrawConfusablePair(Night night)
+    {
+        if (night.confusablePairs.Length == 0) return Array.Empty<BeatDefinition>();
+        double total = 0;
+        foreach (var pair in night.confusablePairs) total += Mathf.Max(0f, pair.weight);
+        double ticket = random.NextDouble() * total;
+        foreach (var pair in night.confusablePairs)
+        {
+            ticket -= Mathf.Max(0f, pair.weight);
+            if (ticket < 0) return pair.requiredVariants;
+        }
+        return night.confusablePairs[0].requiredVariants;
+    }
+
+    private bool RollOtherHome(Night night, BeatDefinition[] required)
+    {
+        if (CurrentNight != 2)
+        {
+            if (night.firstEntrapment == null) return random.NextDouble() < night.otherHomeChance;
+            // Distribute the chance over ride counts with room for both the marked
+            // false floor and the other home, without redrawing the chosen pair.
+            var mandatory = new HashSet<BeatDefinition>(required) { night.firstEntrapment, night.laterEntrapment };
+            int minimum = mandatory.Count + (night.lureFollowUp == null ? 0 : 1) + 2;
+            int eligibleCounts = night.homeRideRange.y - Mathf.Max(minimum, night.homeRideRange.x) + 1;
+            int totalCounts = night.homeRideRange.y - night.homeRideRange.x + 1;
+            return HomeRide >= minimum && random.NextDouble() < night.otherHomeChance * totalCounts / eligibleCounts;
+        }
         // Only some authored ride counts have a replaceable lure before the final hijack.
         // Keep the uniform ride-count draw and distribute the per-attempt chance over those counts.
         int eligible = 0;
@@ -155,11 +202,11 @@ public sealed class HomecomingCampaign : MonoBehaviour
         return thisCountEligible && random.NextDouble() < night.otherHomeChance * counts / eligible;
     }
 
-    private void PlanEncounters(Night night, AnomalyCategory[] order, int encounterCount)
+    private void PlanEncounters(Night night, AnomalyCategory[] order, int encounterCount, BeatDefinition[] required)
     {
         if (night.firstEntrapment != null)
         {
-            PlanEntrapmentNight(night, encounterCount);
+            PlanEntrapmentNight(night, encounterCount, required);
             return;
         }
         // The entrance incident and the first arrival belong to the same ride.
@@ -222,22 +269,20 @@ public sealed class HomecomingCampaign : MonoBehaviour
         return intercomAnswers - 1;
     }
 
-    private void PlanEntrapmentNight(Night night, int encounterCount)
+    private void PlanEntrapmentNight(Night night, int encounterCount, BeatDefinition[] required)
     {
         // The two entrapments have fixed roles. Pair data supplies the companion
         // variants for this attempt. The ordinary draw never inserts those again.
         var fixedBeats = new BeatDefinition[encounterCount];
         fixedBeats[0] = night.firstEntrapment;
         fixedBeats[random.Next((encounterCount + 1) / 2, encounterCount)] = night.laterEntrapment;
+        // Only this ride is guaranteed to start below 8, resuming the first stop.
+        var wire = Array.Find(required, definition => definition.WireCreak != null);
+        if (wire != null) fixedBeats[1] = wire;
         var freeSlots = new List<int>();
         for (int i = 1; i < fixedBeats.Length; i++)
             if (fixedBeats[i] == null) freeSlots.Add(i);
 
-        foreach (var pair in night.confusablePairs)
-            foreach (var definition in pair.requiredVariants)
-                confusableVariants.Add(definition);
-        var required = night.confusablePairs.Length == 0 ? Array.Empty<BeatDefinition>() :
-            night.confusablePairs[random.Next(night.confusablePairs.Length)].requiredVariants;
         foreach (var definition in required)
         {
             if (Array.IndexOf(fixedBeats, definition) >= 0) continue;

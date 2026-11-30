@@ -19,7 +19,10 @@ namespace GraduationProject.Tests
             // This test follows the intercom stop specifically to floor eight.
             using (var setup = new SerializedObject(Find("HomecomingCampaign")))
             {
-                setup.FindProperty("nights").GetArrayElementAtIndex(4).FindPropertyRelative("otherHomeChance").floatValue = 0;
+                var night = setup.FindProperty("nights").GetArrayElementAtIndex(4);
+                night.FindPropertyRelative("otherHomeChance").floatValue = 0;
+                night.FindPropertyRelative("confusablePairs").GetArrayElementAtIndex(1)
+                    .FindPropertyRelative("weight").floatValue = 0;
                 setup.ApplyModifiedPropertiesWithoutUndo();
             }
             yield return BoardFromHall();

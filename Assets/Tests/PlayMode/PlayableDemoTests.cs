@@ -843,6 +843,8 @@ namespace GraduationProject.Tests
      Assert.That(StoryInt(story,"CurrentNight"),Is.EqualTo(4));
      Assert.That(StoryInt(story,"HomeRide"),Is.Zero,"Penalty is reset at death");
      Assert.That(CampaignSaveTests.Field<int>(Progress,"deaths"),Is.EqualTo(1));
+     // The unaccelerated pass always exercises the wire/hijack pair after retry.
+     if (gameSpeed == 1f) SelectWireCreakPair(story, allowOtherHome: true);
      yield return BoardFromHall();
      Assert.That(StoryInt(story,"Attempt"),Is.EqualTo(2));
     }

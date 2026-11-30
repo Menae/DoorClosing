@@ -256,6 +256,94 @@ namespace GraduationProject.Tests
         }
 
         [Test]
+        public void FourthNight_WeightsSelectExactlyOnePairWithoutAddingRides()
+        {
+            ConfigureOverloadNights();
+            Object Asset(string name) => AssetDatabase.LoadMainAssetAtPath("Assets/Data/" + name + ".asset");
+            string Label(Object definition) => (string)CampaignSaveTests.Get(definition, "DebugLabel");
+            var abrupt = Asset("entrapment_abrupt");
+            var slow = Asset("entrapment_slow");
+            var wire = Asset("provocation_wire");
+            Assert.That(wire, Is.Not.Null);
+            using var settings = new SerializedObject(campaign);
+            var night = settings.FindProperty("nights").GetArrayElementAtIndex(4);
+            night.FindPropertyRelative("firstEntrapment").objectReferenceValue = abrupt;
+            night.FindPropertyRelative("laterEntrapment").objectReferenceValue = slow;
+            var parallels = night.FindPropertyRelative("confusablePairs");
+            parallels.arraySize = 2;
+            var first = parallels.GetArrayElementAtIndex(0);
+            var second = parallels.GetArrayElementAtIndex(1);
+            static void SetPair(SerializedProperty pair, Object a, Object b)
+            {
+                var members = pair.FindPropertyRelative("requiredVariants");
+                members.arraySize = 2;
+                members.GetArrayElementAtIndex(0).objectReferenceValue = a;
+                members.GetArrayElementAtIndex(1).objectReferenceValue = b;
+            }
+            SetPair(first, abrupt, originals[2]);
+            SetPair(second, wire, originals[5]);
+            var otherHomes = settings.FindProperty("otherHomes");
+            otherHomes.arraySize = 1;
+            otherHomes.GetArrayElementAtIndex(0).objectReferenceValue = Asset("other_home_5");
+            night.FindPropertyRelative("otherHomeChance").floatValue = .35f;
+            Call("RestoreNight", 4);
+            foreach (var weights in new[] { new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) })
+            {
+                first.FindPropertyRelative("weight").floatValue = weights.x;
+                second.FindPropertyRelative("weight").floatValue = weights.y;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+                int wires = 0;
+                int otherHomeCount = 0;
+                bool unselectedInPlan = false, unselectedInExtension = false;
+                int trials = weights.x == 0 ? 768 : 128;
+                for (int trial = 0; trial < trials; trial++)
+                {
+                    Call("StartAttempt");
+                    int homeRide = Count("HomeRide");
+                    Assert.That(homeRide, Is.InRange(6, 7));
+                    Call("ExtendReturn", 3);
+                    var chosen = new List<Object>();
+                    for (int ride = 1; ride < homeRide + 3; ride++) chosen.Add((Object)Call("TakeEncounter"));
+                    Assert.That(Call("TakeEncounter"), Is.Null);
+                    foreach (var beat in chosen) Assert.That(beat, Is.Not.Null);
+                    var labels = chosen.Select(Label).ToList();
+                    Assert.That(labels[0], Is.EqualTo(Label(abrupt)));
+                    Assert.That(labels.Count(label => label == Label(slow)), Is.EqualTo(1));
+                    Assert.That(labels.Take(homeRide - 1), Does.Contain(Label(originals[3])));
+                    bool wireDrawn = labels.Contains(Label(wire));
+                    string unselectedHijack = Label(wireDrawn ? originals[2] : originals[5]);
+                    unselectedInPlan |= labels.Take(homeRide - 1).Contains(unselectedHijack);
+                    unselectedInExtension |= labels.Skip(homeRide - 1).Contains(unselectedHijack);
+                    if (wireDrawn)
+                    {
+                        wires++;
+                        Assert.That(labels[1], Is.EqualTo(Label(wire)));
+                        Assert.That(labels.Count(label => label == Label(wire)), Is.EqualTo(1));
+                        if (chosen.Take(homeRide - 1).Any(beat => (bool)CampaignSaveTests.Get(beat, "IsOtherHome")))
+                            otherHomeCount++;
+                    }
+                    Assert.That(labels.Take(homeRide - 1).Count(label => label == Label(wireDrawn ? originals[5] : originals[2])),
+                        Is.EqualTo(1));
+                    Assert.That(labels.Skip(homeRide - 1), Does.Not.Contain(Label(wireDrawn ? originals[5] : originals[2])));
+                    for (int i = 1; i < chosen.Count; i++)
+                        Assert.That(Category(chosen[i]), Is.Not.EqualTo(Category(chosen[i - 1])),
+                            $"Consecutive families on ride {i + 1}: {string.Join(", ", labels)}");
+                }
+                Assert.That(unselectedInPlan, Is.True, "The other hijack can fill a scheduled ride");
+                Assert.That(unselectedInExtension, Is.True, "The other hijack can fill an extra ride");
+                if (weights.x == 0)
+                {
+                    Assert.That(wires, Is.EqualTo(trials));
+                    double frequency = (double)otherHomeCount / trials;
+                    TestContext.WriteLine($"Second pair: other home in {otherHomeCount}/{trials} attempts ({frequency:P1}).");
+                    Assert.That(frequency, Is.InRange(.28, .42));
+                }
+                else if (weights.y == 0) Assert.That(wires, Is.Zero);
+                else Assert.That(wires, Is.InRange(36, 92));
+            }
+        }
+
+        [Test]
         public void FourthNight_IntercomResponsesAdvanceAcrossAttemptsAndResetWithTheNight()
         {
             Call("RestoreNight", 4);

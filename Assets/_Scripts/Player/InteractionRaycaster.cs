@@ -63,13 +63,14 @@ public class InteractionRaycaster : MonoBehaviour
 
         // The click stays edge-triggered. Only a continuously aimed open press can wait for the cue.
         processedPressFrame = Time.frameCount;
+        if (currentTarget != null) currentTarget.FlashPress();
         // Input is processed before Update; a state opened this frame must not inherit that input.
         if (Time.frameCount == stateChangedFrame || currentTarget == null)
             return;
 
         if (currentTarget.TryGetComponent<EntranceControl>(out var entrance))
             entrance.Use();
-        else if (normalJourney != null && normalJourney.isActiveAndEnabled)
+        else if (normalJourney != null && normalJourney.isActiveAndEnabled && !normalJourney.EncounterInMotion)
             normalJourney.SubmitAction(currentTarget.ActionType, currentTarget.FloorNumber);
         else if (beatStateMachine != null)
             beatStateMachine.SubmitAction(currentTarget.ActionType, currentTarget.FloorNumber);

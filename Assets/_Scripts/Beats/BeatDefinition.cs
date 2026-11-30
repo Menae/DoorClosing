@@ -49,7 +49,14 @@ public class BeatDefinition : ScriptableObject
     public float TravelSeconds => travelSeconds;
     public float RevealSeconds => revealSeconds;
     public float GraceSeconds => graceSeconds;
-    public float PassiveSuccessSeconds => passiveSuccessSeconds;
+    public float PassiveSuccessSeconds
+    {
+        get
+        {
+            var wire = WireCreak;
+            return wire != null ? wire.Duration : passiveSuccessSeconds;
+        }
+    }
     public bool DoorsStayClosed => doorsStayClosed;
     public int DisplayFloor => displayFloor;
     internal bool IsOtherHome => category == AnomalyCategory.Lure && displayFloor >= 2 && displayFloor <= 7;
@@ -71,7 +78,22 @@ public class BeatDefinition : ScriptableObject
     public Vector3 PresentationLocalPosition => presentationLocalPosition;
     public Vector3 PresentationLocalScale => presentationLocalScale == Vector3.zero ? Vector3.one : presentationLocalScale;
     public bool HasHijackDeadline => category == AnomalyCategory.Hijack && hijackDeadlineSeconds > 0f;
-    public bool HasPassiveSuccess => category == AnomalyCategory.Provocation && passiveSuccessSeconds > 0f;
+    public bool HasPassiveSuccess => category == AnomalyCategory.Provocation && PassiveSuccessSeconds > 0f;
+    [System.NonSerialized] private GameObject cachedWirePrefab;
+    [System.NonSerialized] private WireCreakAnomaly cachedWire;
+    internal WireCreakAnomaly WireCreak
+    {
+        get
+        {
+            if (category != AnomalyCategory.Provocation || anomalyPrefab == null) return null;
+            if (cachedWirePrefab != anomalyPrefab)
+            {
+                cachedWirePrefab = anomalyPrefab;
+                anomalyPrefab.TryGetComponent(out cachedWire);
+            }
+            return cachedWire;
+        }
+    }
 
     internal bool LureCueVisibleOnOpening => category == AnomalyCategory.Lure && !IsOtherHome && lureCueVisibleOnOpening;
     internal float OverloadHoldSeconds => overloadHoldSeconds;

@@ -2768,6 +2768,13 @@ MonoBehaviour:
   - CabinFittings/Ceiling/SecurityCamera/LensBarrel
   - CabinFittings/Ceiling/SecurityCamera/Iris
   - CabinFittings/Ceiling/SecurityCamera/TintedShell
+  - CabinFittings/Ceiling/InspectionHatch/Recess
+  - CabinFittings/Ceiling/InspectionHatch/FrontTrim
+  - CabinFittings/Ceiling/InspectionHatch/RearTrim
+  - CabinFittings/Ceiling/InspectionHatch/LeftTrim
+  - CabinFittings/Ceiling/InspectionHatch/RightTrim
+  - CabinFittings/Ceiling/InspectionHatch/Hinge/Cover
+  - CabinFittings/Ceiling/InspectionHatch/Hinge/Latch
   diagnosisRise: 3.2
   revealedRise: 4.8
   riseSeconds: 3

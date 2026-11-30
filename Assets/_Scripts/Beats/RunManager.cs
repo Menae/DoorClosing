@@ -135,11 +135,12 @@ public class RunManager : MonoBehaviour
     internal void BeginCampaignEncounter(BeatDefinition definition)
     {
         awaitingHomeReturn = false;
-        if (definition.Category != AnomalyCategory.Entrapment)
+        bool inMotion = nightJourney.EncounterInMotion;
+        if (definition.Category != AnomalyCategory.Entrapment && !inMotion)
             nightJourney.PrepareEncounterEnvironment();
         currentBeat = definition;
         Debug.Log($"[Run] Night {campaign.CurrentNight}, ride {campaign.CurrentRide}: {definition.DebugLabel}", this);
-        beatStateMachine.BeginBeat(definition, true, campaign);
+        beatStateMachine.BeginBeat(definition, true, campaign, inMotion ? nightJourney : null);
     }
 
     internal void BeginCampaignDeparture(BeatDefinition definition)

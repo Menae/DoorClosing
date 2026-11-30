@@ -119,6 +119,13 @@ public class ElevatorController : MonoBehaviour
         StartDoorMove(.48f, passengerInside);
     }
 
+    internal void BeginTravel()
+    {
+        // A closed-door encounter can leave the motor running between rides.
+        driveTarget = 1f;
+        SetTravelling(true);
+    }
+
     public void SetTravelling(bool travelling)
     {
         if (isTravelling == travelling)
