@@ -24,5 +24,5 @@ MonoBehaviour:
   displayFloor: 8
   hijackDeadlineSeconds: 0
   anomalyPrefab: {fileID: 963421860191082548, guid: dbe1c7a3b49abe44c89dc519bb2fb8f5, type: 3}
-  presentationLocalPosition: {x: 0, y: 1.5, z: -6}
-  presentationLocalScale: {x: 0.65, y: 3, z: 0.65}
+  presentationLocalPosition: {x: 0.63, y: 1.2, z: -6}
+  presentationLocalScale: {x: 0.65, y: 2.4, z: 0.65}

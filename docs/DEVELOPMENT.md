@@ -71,6 +71,11 @@
   - 新しいビルドができたら、古いビルドは消す（WORK-008）。
 - **Build Windows Development**: EditorBuildSettingsの有効なシーンを使うが、今は有効なシーンが0件なので使わない。
 - **Build Homecoming Mac Playtest**: MAC-001の名残。手順はarchiveのDEVELOPMENT。
+- **見た目の作業の補助（VIS-002〜004）**:
+  - **一度きりのスクリプト**: `HomecomingCabinFit`・`HomecomingExteriorFit`・`ExteriorHallArt`・`ExteriorNightViewArt` は、その時の移設の記録。流し直さない（板が二重にでき、材質を上書きする）。
+  - **常設のインポーター**: `Assets/Editor/ExteriorCorridorArt.cs` は、`VIS004Exterior.vis004` を読む常設のインポーター（外廊下の扉・金物・手すり・配管のメッシュを作る）。消さない。編集すると再インポートされてUV2が変わるので、変えたら8階を焼き直す。
+  - **素材**: 生成スクリプトは `tools/art/`、作り方と出典は `docs/licenses/VIS-00*-*`。
+  - **性能の測定**: `tools/art/Run-HomecomingBenchmark.ps1`（測定用ビルドに同梱。測定用のデータとレジストリを片付ける）。
 - **補足**:
   - 補助コードは `Assets/Editor` にあり、製品ビルドには入らない。
   - ビルドでURP・Input System・ProBuilderが書き換える設定は、ビルド直前の値に戻す。ProBuilderが既定値を保存し直した差分は残ることがある。

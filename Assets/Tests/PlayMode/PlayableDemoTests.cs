@@ -488,8 +488,8 @@ namespace GraduationProject.Tests
     Assert.That(graceSeconds,Is.EqualTo(7f).Within(.001f),"4夜の0.7倍を使用");
     yield return WalkTo(new Vector3(0,.95f,1.5f));
     Assert.That(Revealing(),Is.False,"Walking out of the cabin is safe");
-    // The original Lure has a solid obstacle in the middle of the hall.
-    float lane = wetLure ? 0 : .9f;
+    // Pass the solid false-floor obstacle on the railing side of the exterior corridor.
+    float lane = wetLure ? 0 : -.28f;
     if(!wetLure) yield return WalkTo(new Vector3(lane,.95f,-4.7f),true);
     yield return WalkTo(new Vector3(lane,.95f,-8.45f),true);
     yield return Until(Revealing,"Passing 803 starts the presentation");

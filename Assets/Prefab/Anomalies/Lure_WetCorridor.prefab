@@ -47,8 +47,8 @@ ReflectionProbe:
   m_TimeSlicingMode: 1
   m_Resolution: 128
   m_UpdateFrequency: 0
-  m_BoxSize: {x: 3.5, y: 3.2, z: 14}
-  m_BoxOffset: {x: 0, y: 0, z: 0}
+  m_BoxSize: {x: 3.5, y: 2.65, z: 14}
+  m_BoxOffset: {x: 0, y: -0.17, z: 0}
   m_NearClip: 0.3
   m_FarClip: 1000
   m_ShadowDistance: 100
@@ -64,7 +64,7 @@ ReflectionProbe:
   m_RenderDynamicObjects: 0
   m_UseOcclusionCulling: 1
   m_Importance: 1
-  m_CustomBakedTexture: {fileID: 8900000, guid: f5e842fae895021468e97a921eb4cb15, type: 3}
+  m_CustomBakedTexture: {fileID: 8900000, guid: 3fa7046c80d72b141842d1779ed8d640, type: 3}
 --- !u!1 &6614516740940425129
 GameObject:
   m_ObjectHideFlags: 0
@@ -109,7 +109,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a54e6cada12d4995bc91ba8f4bd82fad, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LureAnomaly
   targetRenderers:
   - {fileID: 8800710109344145591}
@@ -166,7 +166,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8762052705971076496}
-  m_Mesh: {fileID: 4300000, guid: 14973f8a6f6798546a330f7d4676c595, type: 2}
+  m_Mesh: {fileID: 4300000, guid: 85825eaee039c654982235b7c4820036, type: 2}
 --- !u!23 &8800710109344145591
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -192,7 +192,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 500153ffc8e92d3488eeb790b8d48885, type: 2}
+  - {fileID: 2100000, guid: c07d9998dd736ca4db1304b7b20372f9, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

@@ -1,0 +1,15 @@
+VIS-004　八階エレベーターホールの内装・設備
+制作日　2026-11-30
+
+Codex（Astra）が本作用に、GAME_SPEC、VISUAL_REFERENCEの記述とホールの内寸を基に制作した。
+Assets/Editor/ExteriorHallArt.cs がUnity標準メッシュを組み合わせ、ホール脇の非常階段の折板枠・鉄扉・レバーハンドル・ドアクローザー、消火器の容器・ホース・圧力計、金属枠の掲示板・画鋲、100mm角タイルの腰壁と巾木を配置する。
+
+tools/art/make_hall_finishes.py で作成した画像
+・VIS004HallFittings.png（1024×1024）　鋼板の塗装と裾のさび、掲示板の日焼け跡と画鋲の穴、非常口と消火器の表示、容器の銘板と圧力計を一枚にまとめた。図記号は線と図形から独自に描いた。文字は同梱済みのNoto Sans JPを使用した。
+・VIS004HallTiles.png（1024×256）　施釉タイルの色のばらつき、目地、下端の雨じみ。
+・VIS004HallTilesNormal.png（512×128）　タイルの縁の丸みと目地の段差。タンジェント空間の法線。
+画像は乱数の種を固定し、Python、NumPy、Pillowで生成する。全画像がミップマップ付きで、Windowsでの圧縮はUnityインポーターに従う。アルベド2枚がBC1・法線がBC5の場合の全ミップ合計は約0.92MiB。アルベドがBC7なら約1.75MiB。
+
+Assets/Material/VIS004HallFinishes.asset に、上の画像を使うURP Litの材質と設備用の塗装色を収録した。掲示板の清掃案内には既存のVIS003Notice、金物・ゴム・封印には既存のSatinSteel、Charcoal、IntercomYellowを使用する。
+
+利用　本ゲームへの組み込み、改変、商用配布を想定したオリジナルのAI支援制作物。外部の写真、図面、既製モデル、実在するメーカーの標章は使用していない。Noto Sans JPのライセンスは同フォルダーの NotoSansJP-OFL.txt。清掃案内の由来と利用条件は VIS-003-cabin-surfaces.txt。

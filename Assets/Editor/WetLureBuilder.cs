@@ -10,7 +10,7 @@ namespace GraduationProject.EditorTools
     {
         public const string DefinitionPath = "Assets/Data/lure_wet.asset";
         private const string PrefabPath = "Assets/Prefab/Anomalies/Lure_WetCorridor.prefab";
-        private const string ReflectionPath = "Assets/ApartmentVisuals/WetCorridorReflection.exr";
+        private const string ReflectionPath = "Assets/Scenes/Homecoming/WetCorridorReflection.exr";
 
         [MenuItem("Tools/Unity Agent/濡れた廊下の反射を更新")]
         public static void BakeReflection()
@@ -25,23 +25,22 @@ namespace GraduationProject.EditorTools
             var originalLightData = scene.GetRootGameObjects()
                 .SelectMany(g => g.GetComponentsInChildren<UnityEngine.Rendering.Universal.UniversalAdditionalLightData>(true)).ToArray();
             GameObject capture = null;
+            int previousQuality = QualitySettings.GetQualityLevel();
+            int forwardQuality = Array.IndexOf(QualitySettings.names, "Medium");
+            if (forwardQuality < 0) throw new InvalidOperationException("Missing Forward quality level.");
             try
             {
+                // Render the probe outside the Forward+ reflection atlas that will consume it.
+                QualitySettings.SetQualityLevel(forwardQuality, true);
                 corridor.SetActive(true);
                 hall.SetActive(false);
                 capture = new GameObject("Wet reflection capture (temporary)");
                 capture.transform.position = new Vector3(0, 1.45f, -5);
-                var probe = capture.AddComponent<ReflectionProbe>();
-                probe.mode = ReflectionProbeMode.Custom;
-                probe.renderDynamicObjects = true;
-                probe.resolution = 128;
-                probe.clearFlags = ReflectionProbeClearFlags.SolidColor;
-                probe.backgroundColor = Color.black;
-                if (!Lightmapping.BakeReflectionProbe(probe, ReflectionPath))
-                    throw new InvalidOperationException("廊下の反射ベイクに失敗しました。");
+                CaptureCubeFaces(capture.AddComponent<Camera>());
             }
             finally
             {
+                QualitySettings.SetQualityLevel(previousQuality, true);
                 if (capture != null) UnityEngine.Object.DestroyImmediate(capture);
                 corridor.SetActive(corridorActive);
                 hall.SetActive(hallActive);
@@ -54,6 +53,14 @@ namespace GraduationProject.EditorTools
             }
 
             AssetDatabase.ImportAsset(ReflectionPath, ImportAssetOptions.ForceSynchronousImport);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(ReflectionPath);
+            var import = new TextureImporterSettings();
+            importer.ReadTextureSettings(import);
+            import.textureShape = TextureImporterShape.TextureCube;
+            import.generateCubemap = TextureImporterGenerateCubemap.AutoCubemap;
+            import.cubemapConvolution = TextureImporterCubemapConvolution.Specular;
+            importer.SetTextureSettings(import);
+            importer.SaveAndReimport();
             var texture = AssetDatabase.LoadAssetAtPath<Cubemap>(ReflectionPath);
             if (texture == null) throw new InvalidOperationException("反射Cubemapのimportに失敗しました。");
             var root = PrefabUtility.LoadPrefabContents(PrefabPath);
@@ -69,6 +76,45 @@ namespace GraduationProject.EditorTools
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }
         }
+
+        // A normal URP camera sees the same lights and materials as the floor. A six-face
+        // EXR also avoids submitting a synthetic probe with no component to the Forward+ atlas.
+        private static void CaptureCubeFaces(Camera camera)
+        {
+            const int side = 128;
+            camera.enabled = false;
+            camera.fieldOfView = 90;
+            camera.aspect = 1;
+            camera.nearClipPlane = .03f;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Color.black;
+            camera.allowHDR = true;
+            var directions = new[] { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back };
+            var strip = new Texture2D(side * 6, side, TextureFormat.RGBAHalf, false, true);
+            var target = RenderTexture.GetTemporary(side, side, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+            var previous = RenderTexture.active;
+            try
+            {
+                var request = new UnityEngine.Rendering.Universal.UniversalRenderPipeline.SingleCameraRequest { destination = target };
+                for (int i = 0; i < directions.Length; ++i)
+                {
+                    var up = i == 2 ? Vector3.back : i == 3 ? Vector3.forward : Vector3.up;
+                    camera.transform.rotation = Quaternion.LookRotation(directions[i], up);
+                    RenderPipeline.SubmitRenderRequest(camera, request);
+                    RenderTexture.active = target;
+                    strip.ReadPixels(new Rect(0, 0, side, side), i * side, 0, false);
+                }
+                strip.Apply(false);
+                System.IO.File.WriteAllBytes(ReflectionPath, strip.EncodeToEXR(Texture2D.EXRFlags.CompressZIP));
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+                UnityEngine.Object.DestroyImmediate(strip);
+            }
+        }
+
         [MenuItem("Tools/Unity Agent/Create Wet Lure Assets")]
         public static void Create()
         {

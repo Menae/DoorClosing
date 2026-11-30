@@ -41,8 +41,8 @@ public sealed class VisualBenchmark : MonoBehaviour
         new View("entrance", new Vector3(-.85f,1.6f,-9.05f), new Vector3(-.45f,1.5f,-5f)),
         new View("first-hall", new Vector3(-2.1f,1.6f,-3.6f), new Vector3(.15f,1.55f,1.95f)),
         new View("cabin-open", new Vector3(-.32f,1.6f,3.30f), new Vector3(.13f,1.65f,1.85f), false, true),
-        new View("eighth-hall", new Vector3(-.85f,1.6f,-1.75f), new Vector3(.35f,1.55f,1.92f), true),
-        new View("corridor-805", new Vector3(.55f,1.6f,.65f), new Vector3(-.1f,1.62f,-11.85f), true)
+        new View("eighth-hall", new Vector3(-.32f,1.6f,-1.16f), new Vector3(.35f,1.55f,1.92f), true),
+        new View("corridor-805", new Vector3(0,1.6f,-1.65f), new Vector3(0,1.5f,-11.85f), true)
     };
 
     [Serializable] private class Measurement
