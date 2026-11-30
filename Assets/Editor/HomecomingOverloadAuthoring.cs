@@ -1,4 +1,5 @@
-// One-time SYS-002 scene and data authoring. Do not rerun on an already-authored scene.
+// One-time SYS-002 scene and data authoring. ApplyReviewFixes is the one-time review-1 entry.
+// Do not rerun either entry on an already-authored scene.
 using System;
 using System.Linq;
 using TMPro;
@@ -155,29 +156,34 @@ namespace GraduationProject.EditorTools
             return notice.gameObject;
         }
 
-        private static void SetNoticeLayout(Transform notice, GameTextCollection text)
+        internal static void SetNoticeLayout(Transform notice, GameTextCollection text)
         {
-            notice.Find("MetalBacking").localScale = new Vector3(.438f, .222f, .008f);
-            notice.Find("Paper").localScale = new Vector3(.422f, .206f, .003f);
+            FitNoticeLayout(notice);
+            text.entries.Find(entry => entry.key == "cabin.buzzer_notice_body").value =
+                "ブザーが鳴ったときは\n『開』を押したまま、\nお降りになる方を\nお待ちください";
+            text.Apply();
+            EditorUtility.SetDirty(text);
+        }
+
+        internal static void FitNoticeLayout(Transform notice)
+        {
+            notice.Find("MetalBacking").localScale = new Vector3(.438f, .262f, .008f);
+            notice.Find("Paper").localScale = new Vector3(.422f, .246f, .003f);
             notice.Find("Paper").GetComponent<Renderer>().sharedMaterial =
                 Asset<Material>("Assets/ApartmentVisuals/IvoryLaminate.mat");
             var ink = new Color(.012f, .015f, .019f);
             var title = notice.Find("Heading").GetComponent<TMP_Text>();
-            title.rectTransform.anchoredPosition = new Vector2(0, .073f);
+            title.rectTransform.anchoredPosition = new Vector2(0, .087f);
             title.rectTransform.sizeDelta = new Vector2(.392f, .035f);
             title.color = ink;
             title.fontStyle = FontStyles.Bold;
             var body = notice.Find("Body").GetComponent<TMP_Text>();
-            body.rectTransform.anchoredPosition = new Vector2(0, -.02f);
-            body.rectTransform.sizeDelta = new Vector2(.397f, .136f);
+            body.rectTransform.anchoredPosition = new Vector2(0, -.029f);
+            body.rectTransform.sizeDelta = new Vector2(.397f, .162f);
             body.color = ink;
             body.fontStyle = FontStyles.Bold;
-            body.fontSize = .31f;
-            body.lineSpacing = 1;
-            text.entries.Find(entry => entry.key == "cabin.buzzer_notice_body").value =
-                "ブザーが鳴ったら\n「開」を押したまま\n降りる方をお待ちください。";
-            text.Apply();
-            EditorUtility.SetDirty(text);
+            body.fontSize = .27f;
+            body.lineSpacing = 0;
         }
 
         private static GameObject[] MakePrints(Transform parent)

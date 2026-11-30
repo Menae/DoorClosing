@@ -97,14 +97,18 @@ public partial class BeatStateMachine : MonoBehaviour
 
         CleanupCurrentAnomaly();
         ResetOverload();
+        ResetEntrapment();
         campaign = story;
         currentBeat = def;
         ClearPendingAction();
         acceptsPlayerAction = false;
         cueReady = false;
-        beatRoutine = StartCoroutine(def.Category == AnomalyCategory.Overload
-            ? RunDepartureOverload(def)
-            : RunBeat(def, travelAlreadyCompleted));
+        beatRoutine = StartCoroutine(def.Category switch
+        {
+            AnomalyCategory.Overload => RunDepartureOverload(def),
+            AnomalyCategory.Entrapment => RunEntrapment(def),
+            _ => RunBeat(def, travelAlreadyCompleted)
+        });
     }
 
     public void SubmitAction(PlayerAction action, int floorNumber = -1)
@@ -128,7 +132,8 @@ public partial class BeatStateMachine : MonoBehaviour
 
         pendingAction = new SubmittedAction(action, floorNumber);
         hasPendingAction = true;
-        if (action == PlayerAction.PressCall) panelFeedback?.PlayCall();
+        if (action == PlayerAction.PressCall && currentBeat.Category != AnomalyCategory.Entrapment)
+            panelFeedback?.PlayCall();
     }
 
     private IEnumerator RunBeat(BeatDefinition def, bool travelAlreadyCompleted)

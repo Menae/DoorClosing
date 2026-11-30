@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class ResponseEvaluator : MonoBehaviour
 {
-    internal enum Situation { ZeroTravel, Travel, ZeroHome, Home, Lure, Provocation, Hijack, Overload }
+    internal enum Situation { ZeroTravel, Travel, ZeroHome, Home, Lure, Provocation, Hijack, Overload, Entrapment }
     internal enum Response { Ignore, Continue, KeepOpen, RetryArrival, Depart, Stop, StopAndExtend, Ring, RingAndExtend, Extend, Correct, Wrong, Hold, RetryDeparture, LeaveUnresolved }
 
     internal static Response Decide(Situation situation, PlayerAction action, bool cueReady = true)
@@ -34,6 +34,10 @@ public class ResponseEvaluator : MonoBehaviour
             case Situation.Hijack:
                 if (action == PlayerAction.PressEmergencyStop) return Response.Correct;
                 return action == PlayerAction.None || action == PlayerAction.PressCall ? Response.Wrong : Response.Ignore;
+            case Situation.Entrapment:
+                if (action == PlayerAction.PressCall) return Response.Correct;
+                return action == PlayerAction.None || action == PlayerAction.PressOpen ||
+                    action == PlayerAction.PressEmergencyStop ? Response.Wrong : Response.Ignore;
             case Situation.Overload:
                 switch (action)
                 {
@@ -54,7 +58,8 @@ public class ResponseEvaluator : MonoBehaviour
     {
         var situation = category == AnomalyCategory.Lure ? Situation.Lure :
             category == AnomalyCategory.Provocation ? Situation.Provocation :
-            category == AnomalyCategory.Overload ? Situation.Overload : Situation.Hijack;
+            category == AnomalyCategory.Overload ? Situation.Overload :
+            category == AnomalyCategory.Entrapment ? Situation.Entrapment : Situation.Hijack;
         return Decide(situation, action, cueReady);
     }
 

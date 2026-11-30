@@ -21,6 +21,7 @@ namespace GraduationProject.Tests
                 yield return Aim(GameObject.Find("OverloadNotice").transform.position);
                 yield return CaptureOverload("05-notice.png");
             }
+            yield return CaptureEntrapmentNotice("OverloadNotice", "06-night3-notice.png");
             yield return CompleteOverloadHold("Open", captureHolding: true);
         }
 
@@ -243,7 +244,24 @@ namespace GraduationProject.Tests
             yield return WalkTo(CabinStandingPoint, true);
             yield return ClickAt(Control("SideRightClose"));
             yield return WaitState("Travelling");
+        }
+
+        [UnityTest, Category(SlowCategory)]
+        public IEnumerator Homecoming_UnusedOverloadChainDoesNotStartAfterWetLureGrace()
+        {
+            yield return StartThirdNightOverload(firstWetArrival: true);
+            yield return CompleteOverloadHold("SideRightOpen");
+            var story = Find("HomecomingCampaign");
+            yield return Until(() => Find("LureAnomaly") != null && EncounterState() == "Diagnosis", "wet corridor arrival", 45);
+            Assert.That(CampaignSaveTests.Field<bool>(story, "usedLureFollowUp"), Is.False);
+            yield return WalkTo(new Vector3(0, .95f, 1.25f));
+            yield return WalkTo(new Vector3(0, .95f, -8.45f), true);
+            yield return Until(() => EncounterState() == "Grace", "passing 803 starts wet lure grace");
+            yield return WalkTo(CabinStandingPoint, true);
+            yield return ClickAt(Control("SideRightClose"));
+            yield return WaitState("Travelling");
             Assert.That(OverloadCue(), Is.False, "the grace recovery does not chain");
+            Assert.That(CampaignSaveTests.Field<bool>(story, "usedLureFollowUp"), Is.False);
         }
 
         [UnityTest, Category(SlowCategory)]

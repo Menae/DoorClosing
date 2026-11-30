@@ -348,5 +348,14 @@ public partial class BeatStateMachine
         lurePresentation?.PauseEscalation(chainedOverload && (holdingOpen || !elevatorController.IsDoorOpen));
     }
 
-    private void OnDisable() => ResetOverload();
+    private void OnDisable()
+    {
+        ResetOverload();
+        if (entrapmentActive && beatRoutine != null)
+        {
+            StopCoroutine(beatRoutine);
+            beatRoutine = null;
+        }
+        ResetEntrapment();
+    }
 }

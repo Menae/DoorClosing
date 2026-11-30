@@ -74,6 +74,27 @@ public static class GeneratedTone
         return CreateClip("Overload buzzer", samples);
     }
 
+    internal static AudioClip CreateEntrapmentImpact(string name, float seconds, float attack, float frequency,
+        params float[] repeats)
+    {
+        var samples = new float[Mathf.RoundToInt(seconds * SampleRate)];
+        var noise = new System.Random(4203);
+        float filteredNoise = 0f;
+        for (int i = 0; i < samples.Length; i++)
+        {
+            float time = i / (float)SampleRate;
+            float impactTime = time;
+            foreach (float repeat in repeats)
+                if (time >= repeat) impactTime = time - repeat;
+            filteredNoise = Mathf.Lerp(filteredNoise, (float)(2 * noise.NextDouble() - 1), .075f);
+            float envelope = Mathf.SmoothStep(0, 1, Mathf.Clamp01(impactTime / attack))
+                * Mathf.Exp(-impactTime * 17f) * Mathf.Clamp01((seconds - time) / .035f);
+            float phase = impactTime * Mathf.PI * 2f * frequency;
+            samples[i] = envelope * (.30f * Mathf.Sin(phase) + .12f * Mathf.Sin(phase * 1.61f) + .23f * filteredNoise);
+        }
+        return CreateClip(name, samples);
+    }
+
     private static AudioClip CreateClip(string name, float[] samples)
     {
         AudioClip clip = AudioClip.Create(name, samples.Length, 1, SampleRate, false);

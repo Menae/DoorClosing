@@ -33,7 +33,9 @@ public class NormalJourneyController : MonoBehaviour
     private int changedFrame = -1;
     private float travelRemaining;
     private float activeTravelSeconds;
-    private bool firstRide;
+    private bool movingFloorDisplay;
+    private int travelStartFloor, travelEndFloor;
+    private float travelSampleOrigin;
     private float stopRemaining;
     private bool homePresented;
     private Vector3 nightStartPosition;
@@ -87,13 +89,16 @@ public class NormalJourneyController : MonoBehaviour
         else if (State == JourneyState.Travelling)
         {
             travelRemaining -= Time.deltaTime;
-            if (firstRide)
+            if (movingFloorDisplay)
             {
-                float progress = 1f - travelRemaining / activeTravelSeconds;
-                elevator.SetTravelProgress(progress);
-                indicator?.SetFloor(Mathf.Clamp(1 + Mathf.FloorToInt(7f * progress), 1, 8));
+                float progress = Mathf.Clamp01(1f - travelRemaining / activeTravelSeconds);
+                elevator.SetTravelProgress(Mathf.Lerp(travelSampleOrigin, (travelEndFloor - 1) / 7f, progress));
+                int difference = travelEndFloor - travelStartFloor;
+                int steps = Mathf.FloorToInt(Mathf.Abs(difference) * progress);
+                indicator?.SetFloor(travelStartFloor + (difference < 0 ? -steps : steps));
             }
-            if (travelRemaining <= 0f)
+            if (travelRemaining <= 0f || (FullStory && campaign.NextEncounterStopsDuringTravel &&
+                travelRemaining <= activeTravelSeconds * .5f))
             {
                 if (FullStory)
                 {
@@ -198,12 +203,18 @@ public class NormalJourneyController : MonoBehaviour
         else StartCoroutine(CompleteIntroduction());
     }
 
-    internal void BeginFollowingRide()
+    internal void BeginFollowingRide(bool continueFloorDisplay = false)
     {
         enabled = true;
         campaign.BeginRide();
         float duration = campaign.NextEncounterTravelSeconds;
-        StartTravel(duration > 0 ? duration : returnTravelSeconds, false);
+        if (continueFloorDisplay)
+        {
+            travelSampleOrigin = 1f - travelRemaining / activeTravelSeconds;
+            travelStartFloor = indicator != null ? indicator.CurrentDisplayedFloor : 4;
+            travelEndFloor = campaign.NextEncounterFloor;
+        }
+        StartTravel(duration > 0 ? duration : returnTravelSeconds, false, continueFloorDisplay);
     }
 
     internal void ResumeFirstRide()
@@ -288,9 +299,15 @@ public class NormalJourneyController : MonoBehaviour
         StartTravel(travelSeconds, true);
     }
 
-    private void StartTravel(float duration, bool first)
+    private void StartTravel(float duration, bool first, bool continueFloorDisplay = false)
     {
-        firstRide = first;
+        movingFloorDisplay = first || continueFloorDisplay;
+        if (first)
+        {
+            travelStartFloor = 1;
+            travelEndFloor = 8;
+            travelSampleOrigin = 0f;
+        }
         travelRemaining = activeTravelSeconds = duration;
         elevator.SetTravelling(true);
         ChangeState(JourneyState.Travelling);

@@ -19,9 +19,18 @@ public sealed class ApartmentRoomTone : MonoBehaviour
     [SerializeField] private Zone[] zones = Array.Empty<Zone>();
     [SerializeField, Min(.05f)] private float blendSeconds = .8f;
     [SerializeField, Min(.1f)] private float boundaryBlend = 1f;
+    private bool powerCut;
+
+    internal void SetPowerCut(bool cut)
+    {
+        powerCut = cut;
+        if (!cut) return;
+        Silence();
+    }
 
     private void Update()
     {
+        if (powerCut) return;
         foreach (var zone in zones)
         {
             if (zone?.source == null) continue;
@@ -40,7 +49,9 @@ public sealed class ApartmentRoomTone : MonoBehaviour
             if (zone.source.volume <= .0001f && zone.source.isPlaying) zone.source.Stop();
         }
     }
-    private void OnDisable()
+    private void OnDisable() => Silence();
+
+    private void Silence()
     {
         foreach (var zone in zones) if (zone?.source != null) { zone.source.Stop(); zone.source.volume = 0; }
     }

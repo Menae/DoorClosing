@@ -36,6 +36,9 @@ public class BeatDefinition : ScriptableObject
     [SerializeField, Min(.1f)] private float overloadReturnSeconds = 5.5f;
     [SerializeField] private bool overloadWetFootprints;
 
+    [Header("Entrapment")]
+    [SerializeField] private EntrapmentSettings entrapment = new EntrapmentSettings();
+
     public string DebugLabel => debugLabel;
     public AnomalyCategory Category => category;
     public PlayerAction CorrectAction => correctAction;
@@ -60,6 +63,26 @@ public class BeatDefinition : ScriptableObject
     internal float OverloadIntroductionMultiplier => overloadIntroductionMultiplier;
     internal float OverloadReturnSeconds => overloadReturnSeconds;
     internal bool OverloadWetFootprints => overloadWetFootprints;
+    internal EntrapmentSettings Entrapment => entrapment;
+
+    internal enum EntrapmentStopStyle { Abrupt, Gradual }
+    internal enum EntrapmentRingbackEvent { HatchKnocks, DoorGap }
+
+    [System.Serializable]
+    internal sealed class EntrapmentSettings
+    {
+        public EntrapmentStopStyle stopStyle;
+        public EntrapmentRingbackEvent ringbackEvent;
+        [Min(0f)] public float brakingSeconds;
+        [Min(1f)] public float callDeadlineSeconds = 13f;
+        [Min(1f)] public float introductionMultiplier = 1.45f;
+        [Range(0f, 1f)] public float[] emergencyLightLevels = { .9f, .58f, .32f };
+        [Range(0f, 1f)] public float graceLightLevel = .15f;
+        [Min(.1f)] public float ringSeconds = 3.6f;
+        [Min(0f)] public float answerDelaySeconds = .5f;
+        [Min(.1f)] public float restartAfterAnswerSeconds = 7.9f;
+        [Range(.5f, 1f)] public float graceCallScale = .65f;
+    }
 
     internal BeatDefinition CopyForRun(float graceScale)
     {

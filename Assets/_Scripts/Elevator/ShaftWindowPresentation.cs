@@ -163,7 +163,7 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
                 coastSeconds = 0;
             }
             coastSeconds += Time.deltaTime;
-            carFloor += .42 * Mathf.Clamp01(coastSeconds) * Time.deltaTime;
+            carFloor += .42 * Mathf.Clamp01(coastSeconds) * elevator.EntrapmentBrakeScale * Time.deltaTime;
         }
         wasDrifting = direction != 0;
         Pose(true, landingFloor);

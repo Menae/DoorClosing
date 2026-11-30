@@ -568,6 +568,7 @@ namespace GraduationProject.Tests
   {
    using var settings=new UnityEditor.SerializedObject(campaign);
    var night=settings.FindProperty("nights").GetArrayElementAtIndex(4);
+   night.FindPropertyRelative("firstEntrapment").objectReferenceValue=null;
    int lure=Convert.ToInt32(GameAccess.Enum("AnomalyCategory","Lure"));
    int voice=Convert.ToInt32(GameAccess.Enum("AnomalyCategory","Provocation"));
    foreach(string property in new[]{"shortOrder","longOrder"})
@@ -695,7 +696,12 @@ namespace GraduationProject.Tests
 
   private IEnumerator FinishEncounter(bool recoverHijack=false)
   {
-   yield return Until(()=>EncounterState()=="Diagnosis" && (Find("AnomalyBehaviour")!=null || OverloadCue()),"encounter diagnosis",45);
+   yield return Until(()=>EncounterState()=="Diagnosis" && (Find("AnomalyBehaviour")!=null || OverloadCue() || EntrapmentCue()),"encounter diagnosis",45);
+   if (EntrapmentCue())
+   {
+    yield return ResolveEntrapmentByIntercom();
+    yield break;
+   }
    if (OverloadCue())
    {
     yield return CompleteOverloadHold("SideRightOpen");
@@ -823,11 +829,10 @@ namespace GraduationProject.Tests
     if(night==4 && retryFinal)
     {
      yield return ClickEmergencyInTravel(story,false);
-     yield return Until(()=>Find("AnomalyBehaviour")!=null && EncounterState()=="Diagnosis","final night diagnosis",45);
-     yield return Until(()=>CampaignSaveTests.Field<bool>(Find("BeatStateMachine"),"cueReady"),"identifying cue");
-     yield return ClickAt(Control("Intercom"));
+     yield return Until(EntrapmentCue,"final night's first entrapment");
+     yield return ClickAt(Control("SideRightEmergency"));
      yield return Until(()=>EncounterState()=="Grace","first wrong input");
-     yield return ClickAt(Control("Intercom"));
+     yield return ClickAt(Control("SideRightEmergency"));
      yield return Until(()=>State=="WaitingForCall" && !CampaignSaveTests.Field<bool>(Find("RunManager"),"deathRestartInProgress"),"final night restarts in hall");
      Assert.That(StoryInt(story,"CurrentNight"),Is.EqualTo(4));
      Assert.That(StoryInt(story,"HomeRide"),Is.Zero,"Penalty is reset at death");
@@ -873,8 +878,9 @@ namespace GraduationProject.Tests
    for (;;)
    {
     yield return WaitState("Travelling");
-    yield return Until(()=>State=="Arrived" || (Find("AnomalyBehaviour")!=null && EncounterState()=="Diagnosis"),
-     "the next departure and travel reach a physical arrival",45);
+    yield return Until(()=>State=="Arrived" || (EncounterState()=="Diagnosis" &&
+      (Find("AnomalyBehaviour")!=null || EntrapmentCue())),
+     "the next ride reaches an arrival or an in-transit encounter",45);
     arrivals++;
     Assert.That(StoryInt(story,"CurrentRide"),Is.EqualTo(arrivals),"Each travelled arrival counts once");
     if (State=="Arrived") break;
@@ -882,7 +888,7 @@ namespace GraduationProject.Tests
     yield return FinishEncounter(recoverHijack);
    }
    Assert.That(arrivals,Is.EqualTo(planned));
-   TestContext.WriteLine($"Night {StoryInt(story,"CurrentNight")}: genuine eighth floor at physical arrival {arrivals} (planned {planned}).");
+   TestContext.WriteLine($"Night {StoryInt(story,"CurrentNight")}: genuine eighth floor on travelled ride {arrivals} (planned {planned}).");
   }
 
   private IEnumerator VerifyOutsideVoices(string evidence)

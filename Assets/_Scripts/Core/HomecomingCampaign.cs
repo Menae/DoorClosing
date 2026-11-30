@@ -14,6 +14,15 @@ public sealed class HomecomingCampaign : MonoBehaviour
         public AnomalyCategory[] extensionPool;
         public BeatDefinition firstDeparture;
         public BeatDefinition lureFollowUp;
+        public BeatDefinition firstEntrapment;
+        public BeatDefinition laterEntrapment;
+        public ConfusablePair[] confusablePairs = Array.Empty<ConfusablePair>();
+    }
+
+    [Serializable]
+    private sealed class ConfusablePair
+    {
+        public BeatDefinition[] requiredVariants;
     }
 
     public const int LastNight = 4;
@@ -53,11 +62,13 @@ public sealed class HomecomingCampaign : MonoBehaviour
     private readonly Queue<BeatDefinition> upcoming = new Queue<BeatDefinition>();
     private readonly Dictionary<BeatDefinition, BeatDefinition> copies = new Dictionary<BeatDefinition, BeatDefinition>();
     private readonly HashSet<AnomalyCategory> mixedThisRound = new HashSet<AnomalyCategory>();
+    private readonly HashSet<BeatDefinition> confusableVariants = new HashSet<BeatDefinition>();
     // Keep the draw independent of visual jitter and Editor tooling.
     private readonly System.Random random = new System.Random();
     private BeatDefinition lastPlanned;
     private bool returnOffered;
     private bool usedLureFollowUp;
+    private int intercomAnswers;
 
     public bool FullStory => enabled && playFullStory;
     public int CurrentNight { get; private set; }
@@ -67,6 +78,9 @@ public sealed class HomecomingCampaign : MonoBehaviour
     public int HomeRide { get; private set; }
     public int RemainingRides => Mathf.Max(0, HomeRide - CurrentRide);
     internal float NextEncounterTravelSeconds => upcoming.Count == 0 ? 0f : upcoming.Peek().TravelSeconds;
+    internal int NextEncounterFloor => upcoming.Count == 0 ? 8 : upcoming.Peek().DisplayFloor;
+    internal bool NextEncounterStopsDuringTravel => upcoming.Count != 0 && upcoming.Peek().Category == AnomalyCategory.Entrapment;
+    internal bool IntroducesEntrapment => Attempt == 1 && CurrentRide == 1 && nights[CurrentNight].firstEntrapment != null;
     internal bool HasFirstDeparture => nights[CurrentNight].firstDeparture != null;
 
     internal void ResetStory() => RestoreNight(0);
@@ -77,6 +91,7 @@ public sealed class HomecomingCampaign : MonoBehaviour
         CurrentNight = night;
         Attempt = 0;
         usedLureFollowUp = false;
+        intercomAnswers = 0;
     }
 
     internal void AdvanceNight()
@@ -93,6 +108,11 @@ public sealed class HomecomingCampaign : MonoBehaviour
         HomeRide = random.Next(night.homeRideRange.x, night.homeRideRange.y + 1);
         var order = HomeRide == night.homeRideRange.y ? night.longOrder : night.shortOrder;
         int encounterCount = HomeRide - 1;
+        if (night.firstEntrapment != null)
+        {
+            PlanEntrapmentNight(night, encounterCount);
+            return;
+        }
         // The entrance incident and the first arrival belong to the same ride.
         int firstLureSlot = night.firstDeparture != null ? 1 : 0;
         int lureSlot = order is { Length: > 0 } || night.lureFollowUp == null ||
@@ -122,6 +142,59 @@ public sealed class HomecomingCampaign : MonoBehaviour
 
     internal void UseLureFollowUp() => usedLureFollowUp = true;
 
+    internal int RegisterIntercomAnswer()
+    {
+        intercomAnswers = Mathf.Min(intercomAnswers + 1, 3);
+        return intercomAnswers - 1;
+    }
+
+    private void PlanEntrapmentNight(Night night, int encounterCount)
+    {
+        // The two entrapments have fixed roles. Pair data supplies the companion
+        // variants for this attempt. The ordinary draw never inserts those again.
+        var fixedBeats = new BeatDefinition[encounterCount];
+        fixedBeats[0] = night.firstEntrapment;
+        fixedBeats[random.Next((encounterCount + 1) / 2, encounterCount)] = night.laterEntrapment;
+        var freeSlots = new List<int>();
+        for (int i = 1; i < fixedBeats.Length; i++)
+            if (fixedBeats[i] == null) freeSlots.Add(i);
+
+        foreach (var pair in night.confusablePairs)
+            foreach (var definition in pair.requiredVariants)
+                confusableVariants.Add(definition);
+        var required = night.confusablePairs.Length == 0 ? Array.Empty<BeatDefinition>() :
+            night.confusablePairs[random.Next(night.confusablePairs.Length)].requiredVariants;
+        foreach (var definition in required)
+        {
+            if (Array.IndexOf(fixedBeats, definition) >= 0) continue;
+            int slot = random.Next(freeSlots.Count);
+            fixedBeats[freeSlots[slot]] = definition;
+            freeSlots.RemoveAt(slot);
+        }
+
+        // Place the marked false arrival in the remaining mix so the overload
+        // can still follow a qualifying close. Its existing once-per-night rule applies.
+        int lureSlot = night.lureFollowUp != null && freeSlots.Count != 0
+            ? freeSlots[random.Next(freeSlots.Count)] : -1;
+        for (int i = 0; i < encounterCount; i++)
+        {
+            if (fixedBeats[i] != null)
+            {
+                lastPlanned = fixedBeats[i];
+                mixedThisRound.Add(lastPlanned.Category);
+                upcoming.Enqueue(lastPlanned);
+            }
+            else
+            {
+                AnomalyCategory? nextFixed = i + 1 == lureSlot ? AnomalyCategory.Lure :
+                    i + 1 < fixedBeats.Length ? fixedBeats[i + 1]?.Category : null;
+                Enqueue(night, i == lureSlot ? AnomalyCategory.Lure : (AnomalyCategory?)null,
+                    preferOpeningCue: i == lureSlot, avoidOpeningCue: i != lureSlot,
+                    avoidAdjacentCategories: true, nextFixedCategory: nextFixed);
+            }
+        }
+    }
+
     private BeatDefinition GetRunCopy(BeatDefinition definition)
     {
         if (!copies.TryGetValue(definition, out var copy))
@@ -139,7 +212,8 @@ public sealed class HomecomingCampaign : MonoBehaviour
         // At an already-open true arrival, that ride has been used. Only the
         // newly inserted rides strictly before the next true arrival get encounters.
         int desired = returnOffered ? HomeRide - CurrentRide - 1 : upcoming.Count + rides;
-        while (upcoming.Count < desired) Enqueue(nights[CurrentNight], null);
+        var night = nights[CurrentNight];
+        while (upcoming.Count < desired) Enqueue(night, null, avoidAdjacentCategories: night.firstEntrapment != null);
     }
 
     internal void OfferReturn() => returnOffered = true;
@@ -151,22 +225,32 @@ public sealed class HomecomingCampaign : MonoBehaviour
         copies.Clear();
         upcoming.Clear();
         mixedThisRound.Clear();
+        confusableVariants.Clear();
         lastPlanned = null;
         returnOffered = false;
         CurrentRide = HomeRide = 0;
     }
 
     private void Enqueue(Night night, AnomalyCategory? category, bool preferOpeningCue = false,
-        bool avoidOpeningCue = false, bool avoidLure = false)
+        bool avoidOpeningCue = false, bool avoidLure = false, bool avoidAdjacentCategories = false,
+        AnomalyCategory? nextFixedCategory = null)
     {
         var candidates = new List<BeatDefinition>();
         foreach (var bank in new[] { firstNight, secondNight })
         foreach (var definition in bank)
         {
-            if (definition == null || definition == lastPlanned || candidates.Contains(definition)) continue;
+            if (definition == null || definition == lastPlanned || candidates.Contains(definition) ||
+                confusableVariants.Contains(definition)) continue;
             if (category.HasValue ? definition.Category == category :
                 Array.IndexOf(night.extensionPool, definition.Category) >= 0)
                 candidates.Add(definition);
+        }
+        if (avoidAdjacentCategories && !category.HasValue)
+        {
+            if (lastPlanned != null && candidates.Exists(b => b.Category != lastPlanned.Category))
+                candidates.RemoveAll(b => b.Category == lastPlanned.Category);
+            if (nextFixedCategory.HasValue && candidates.Exists(b => b.Category != nextFixedCategory.Value))
+                candidates.RemoveAll(b => b.Category == nextFixedCategory.Value);
         }
         if (preferOpeningCue && candidates.Exists(b => b.LureCueVisibleOnOpening))
             candidates.RemoveAll(b => !b.LureCueVisibleOnOpening);
@@ -178,7 +262,7 @@ public sealed class HomecomingCampaign : MonoBehaviour
         {
             if (!candidates.Exists(b => !mixedThisRound.Contains(b.Category))) mixedThisRound.Clear();
             candidates.RemoveAll(b => mixedThisRound.Contains(b.Category));
-            if (lastPlanned != null && candidates.Exists(b => b.Category != lastPlanned.Category))
+            if (!avoidAdjacentCategories && lastPlanned != null && candidates.Exists(b => b.Category != lastPlanned.Category))
                 candidates.RemoveAll(b => b.Category == lastPlanned.Category);
         }
         if (candidates.Count == 0) throw new InvalidOperationException("No encounter variants match the night plan.");

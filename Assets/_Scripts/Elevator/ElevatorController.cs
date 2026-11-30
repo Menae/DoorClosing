@@ -32,6 +32,7 @@ public class ElevatorController : MonoBehaviour
     public float ArrivalDoorDelay => tuning != null ? tuning.チャイムから開扉まで : 0f;
     private float driveEnvelope;
     private float driveTarget = 1f;
+    private float travelShakeScale = 1f;
     // Sample supplied to the motor sound and the view through the car doors.
     internal int TravelSampleFrame { get; private set; } = -1;
     internal float TravelSample { get; private set; }
@@ -125,6 +126,7 @@ public class ElevatorController : MonoBehaviour
 
         isTravelling = travelling;
         driveTarget = 1f;
+        travelShakeScale = 1f;
 
         if (travelLoopAudioSource != null)
         {
@@ -139,6 +141,31 @@ public class ElevatorController : MonoBehaviour
         {
             ResetCameraShake();
         }
+    }
+
+    internal void SetEntrapmentBrake(float speed)
+    {
+        driveTarget = travelShakeScale = Mathf.Clamp01(speed);
+    }
+    internal float EntrapmentBrakeScale => travelShakeScale;
+
+    internal void StopForEntrapment()
+    {
+        SetTravelling(false);
+        driveEnvelope = 0f;
+        if (travelLoopAudioSource != null) travelLoopAudioSource.Stop();
+    }
+
+    internal float EntrapmentDoorGap => leftDoor != null && rightDoor != null
+        ? Vector3.Distance(leftDoor.localPosition, leftDoorClosedLocalPosition) +
+            Vector3.Distance(rightDoor.localPosition, rightDoorClosedLocalPosition)
+        : 0f;
+
+    internal void MoveEntrapmentDoorGap(float metres)
+    {
+        float fullGap = leftDoorOpenLocalOffset.magnitude + rightDoorOpenLocalOffset.magnitude;
+        StartDoorMove(fullGap > 0f ? Mathf.Clamp01(metres / fullGap) : 0f,
+            observeSafety: false, slideSeconds: .32f);
     }
 
     public void ResetDoorsClosed()
@@ -160,7 +187,8 @@ public class ElevatorController : MonoBehaviour
         LastCloseObstructed = false;
     }
 
-    private void StartDoorMove(float targetOpenAmount, System.Func<bool> canDepart = null)
+    private void StartDoorMove(float targetOpenAmount, System.Func<bool> canDepart = null,
+        bool observeSafety = true, float? slideSeconds = null)
     {
         if (doorRoutine != null)
         {
@@ -168,11 +196,13 @@ public class ElevatorController : MonoBehaviour
         }
 
         IsDoorMoving = true;
-        doorRoutine = StartCoroutine(MoveDoors(targetOpenAmount, canDepart));
+        doorRoutine = StartCoroutine(MoveDoors(targetOpenAmount, canDepart, observeSafety, slideSeconds));
     }
 
-    private IEnumerator MoveDoors(float targetOpenAmount, System.Func<bool> canDepart = null)
+    private IEnumerator MoveDoors(float targetOpenAmount, System.Func<bool> canDepart = null,
+        bool observeSafety = true, float? slideSeconds = null)
     {
+        float duration = slideSeconds ?? doorSlideSeconds;
         bool closing = targetOpenAmount < 1f;
         Vector3 leftStart = leftDoor != null ? leftDoor.localPosition : Vector3.zero;
         Vector3 rightStart = rightDoor != null ? rightDoor.localPosition : Vector3.zero;
@@ -181,8 +211,8 @@ public class ElevatorController : MonoBehaviour
         bool hasDistance = (leftStart-leftTarget).sqrMagnitude + (rightStart-rightTarget).sqrMagnitude > .00001f;
         // A repeated close on an already closed door must not reopen it during travel.
         // Keep obstruction handling for real movement and reference-free test fixtures.
-        bool checkBeforeMoving = canDepart == null || doorSlideSeconds <= 0f || (!hasDistance && leftDoor != null && rightDoor != null);
-        if (closing && checkBeforeMoving &&
+        bool checkBeforeMoving = canDepart == null || duration <= 0f || (!hasDistance && leftDoor != null && rightDoor != null);
+        if (observeSafety && closing && checkBeforeMoving &&
             ((canDepart != null && !canDepart()) ||
              ((hasDistance || leftDoor == null || rightDoor == null) && IsDoorwayOccupied())))
         {
@@ -190,9 +220,9 @@ public class ElevatorController : MonoBehaviour
             yield return MoveDoors(1f);
             yield break;
         }
-        if (doorAudioSource != null && hasDistance && doorSlideSeconds > 0f) { if(tuning!=null) doorAudioSource.volume=0; doorAudioSource.Play(); }
+        if (doorAudioSource != null && hasDistance && duration > 0f) { if(tuning!=null) doorAudioSource.volume=0; doorAudioSource.Play(); }
 
-        if (doorSlideSeconds <= 0f || (!hasDistance && leftDoor != null && rightDoor != null))
+        if (duration <= 0f || (!hasDistance && leftDoor != null && rightDoor != null))
         {
             if (doorAudioSource != null) doorAudioSource.Stop();
             ApplyDoorPositions(leftTarget, rightTarget);
@@ -203,11 +233,11 @@ public class ElevatorController : MonoBehaviour
         }
 
         float elapsedSeconds = 0f;
-        while (elapsedSeconds < doorSlideSeconds)
+        while (elapsedSeconds < duration)
         {
             // Let a departure attempt begin closing, then check both the door sensor
             // and whether the passenger stayed fully in the cabin.
-            if (closing && (canDepart == null || elapsedSeconds > 0f) &&
+            if (observeSafety && closing && (canDepart == null || elapsedSeconds > 0f) &&
                 (IsDoorwayOccupied() || (canDepart != null && !canDepart())))
             {
                 LastCloseObstructed = true;
@@ -215,7 +245,7 @@ public class ElevatorController : MonoBehaviour
                 yield break;
             }
             elapsedSeconds += Time.deltaTime;
-            float normalizedTime = Mathf.Clamp01(elapsedSeconds / doorSlideSeconds);
+            float normalizedTime = Mathf.Clamp01(elapsedSeconds / duration);
             if (doorAudioSource != null && tuning != null)
                 doorAudioSource.volume = tuning.扉の動作音 * Mathf.SmoothStep(0,1,Mathf.Min(normalizedTime*6,(1-normalizedTime)*6));
             float eased = doorCurve != null ? doorCurve.Evaluate(normalizedTime) : normalizedTime;
@@ -278,7 +308,8 @@ public class ElevatorController : MonoBehaviour
 
         float verticalOffset = Mathf.Sin(Time.time * cameraShakeFrequency) * cameraShakeAmplitude;
         float horizontalOffset = Mathf.Cos(Time.time * cameraShakeFrequency * 0.73f) * cameraShakeAmplitude * 0.5f;
-        cameraShakeTarget.localPosition = cameraShakeBaseLocalPosition + new Vector3(horizontalOffset, verticalOffset + overloadDrop, 0f);
+        cameraShakeTarget.localPosition = cameraShakeBaseLocalPosition +
+            new Vector3(horizontalOffset * travelShakeScale, verticalOffset * travelShakeScale + overloadDrop, 0f);
     }
 
     private void ResetCameraShake()

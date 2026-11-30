@@ -22,16 +22,30 @@ public sealed class CabinPowerPresentation : MonoBehaviour
     private float originalIntensity, scale = 1, target = 1;
     private readonly Queue<int> pendingPenalties = new Queue<int>();
     private AudioClip callTone, penaltyTone;
+    private float cachedCallSeconds;
     private float pulseTime, pulseDepth, restingIntensity;
     private bool pulsing;
 
-    internal void PlayCall()
+    internal void PlayCall() => PlayCall(callSeconds);
+
+    internal void PlayCall(float seconds)
     {
         if (callAudio == null) return;
-        if (callTone == null) callTone = GeneratedTone.CreatePanelTone("Intercom ringback", callSeconds, true);
+        if (callTone == null || cachedCallSeconds != seconds)
+        {
+            callAudio.Stop();
+            if (callTone != null) Destroy(callTone);
+            cachedCallSeconds = seconds;
+            callTone = GeneratedTone.CreatePanelTone("Intercom ringback", seconds, true);
+        }
         callAudio.clip = callTone;
         callAudio.volume = callVolume;
         callAudio.Play();
+    }
+
+    internal void StopCall()
+    {
+        if (callAudio != null) callAudio.Stop();
     }
 
     internal void PlayPenalty(int rides)

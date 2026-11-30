@@ -55,12 +55,17 @@ public class FloorIndicator : MonoBehaviour
     internal void RestoreFloor(int floor)
     {
         SetFloor(floor);
+        SetEntrapmentDisplay(true);
+    }
+
+    internal void SetEntrapmentDisplay(bool visible)
+    {
         if (flickerRoutine != null)
         {
             StopCoroutine(flickerRoutine);
             flickerRoutine = null;
         }
-        SetDisplaysEnabled(true);
+        SetDisplaysEnabled(visible);
     }
 
     public void StartDrift(int targetFloor, float interval)
@@ -104,13 +109,19 @@ public class FloorIndicator : MonoBehaviour
     }
 
     public void Flicker()
+        => StartFlicker(untilStopped: false);
+
+    internal void StartEntrapmentFlicker()
+        => StartFlicker(untilStopped: true);
+
+    private void StartFlicker(bool untilStopped)
     {
         if (flickerRoutine != null)
         {
             StopCoroutine(flickerRoutine);
         }
 
-        flickerRoutine = StartCoroutine(FlickerRoutine());
+        flickerRoutine = StartCoroutine(FlickerRoutine(untilStopped));
     }
 
     private IEnumerator DriftToFloor(int targetFloor, float interval)
@@ -138,14 +149,14 @@ public class FloorIndicator : MonoBehaviour
         driftRoutine = null;
     }
 
-    private IEnumerator FlickerRoutine()
+    private IEnumerator FlickerRoutine(bool untilStopped)
     {
         if (floorText == null)
         {
             yield break;
         }
 
-        for (int i = 0; i < flickerCount; i++)
+        for (int i = 0; untilStopped || i < flickerCount; i++)
         {
             SetDisplaysEnabled(false);
             yield return new WaitForSeconds(flickerIntervalSeconds);

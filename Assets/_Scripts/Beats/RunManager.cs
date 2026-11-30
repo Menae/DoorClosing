@@ -135,7 +135,8 @@ public class RunManager : MonoBehaviour
     internal void BeginCampaignEncounter(BeatDefinition definition)
     {
         awaitingHomeReturn = false;
-        nightJourney.PrepareEncounterEnvironment();
+        if (definition.Category != AnomalyCategory.Entrapment)
+            nightJourney.PrepareEncounterEnvironment();
         currentBeat = definition;
         Debug.Log($"[Run] Night {campaign.CurrentNight}, ride {campaign.CurrentRide}: {definition.DebugLabel}", this);
         beatStateMachine.BeginBeat(definition, true, campaign);
@@ -265,9 +266,10 @@ public class RunManager : MonoBehaviour
         if (campaign != null && campaign.FullStory && nightJourney != null)
         {
             bool firstDeparture = currentBeat != null && currentBeat.Category == AnomalyCategory.Overload;
+            bool continueFloorDisplay = currentBeat != null && currentBeat.Category == AnomalyCategory.Entrapment && campaign.CurrentRide == 1;
             currentBeat = null;
             if (firstDeparture) nightJourney.ResumeFirstRide();
-            else nightJourney.BeginFollowingRide();
+            else nightJourney.BeginFollowingRide(continueFloorDisplay);
             return;
         }
 
@@ -342,6 +344,7 @@ public class RunManager : MonoBehaviour
         if (blackFadeImage == null)
         {
             Debug.Log("[Run] Death fade image is not assigned. Restarting immediately.", this);
+            beatStateMachine?.ResetEntrapment();
             StartRunFromBeginning();
             deathRoutine = null;
             yield break;
@@ -355,6 +358,7 @@ public class RunManager : MonoBehaviour
         blackFadeImage.gameObject.SetActive(true);
         yield return FadeBlackImage(0f, 1f, deathFadeOutSeconds);
         yield return WaitForSecondsFromDefinition(deathBlackHoldSeconds);
+        beatStateMachine?.ResetEntrapment();
 
         if (nightJourney != null)
         {

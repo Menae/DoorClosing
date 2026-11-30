@@ -141,6 +141,74 @@ namespace GraduationProject.Tests
         }
 
         [UnityTest]
+        public IEnumerator FourthNight_EntrapmentOrderAndOneConfusablePairSurviveExtensions()
+        {
+            ConfigureOverloadNights();
+            var abrupt = AssetDatabase.LoadMainAssetAtPath("Assets/Data/entrapment_abrupt.asset");
+            var slow = AssetDatabase.LoadMainAssetAtPath("Assets/Data/entrapment_slow.asset");
+            using (var settings = new SerializedObject(campaign))
+            {
+                var night = settings.FindProperty("nights").GetArrayElementAtIndex(4);
+                night.FindPropertyRelative("firstEntrapment").objectReferenceValue = abrupt;
+                night.FindPropertyRelative("laterEntrapment").objectReferenceValue = slow;
+                var pairs = night.FindPropertyRelative("confusablePairs");
+                pairs.arraySize = 1;
+                var members = pairs.GetArrayElementAtIndex(0).FindPropertyRelative("requiredVariants");
+                members.arraySize = 2;
+                members.GetArrayElementAtIndex(0).objectReferenceValue = abrupt;
+                members.GetArrayElementAtIndex(1).objectReferenceValue = originals[2];
+                settings.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            Call("RestoreNight", 4);
+            var laterSlots = new HashSet<int>();
+            var cutoffRides = new HashSet<int>();
+            string Label(Object definition) => (string)CampaignSaveTests.Get(definition, "DebugLabel");
+            for (int trial = 0; trial < 48; trial++)
+            {
+                Call("StartAttempt");
+                var homeRide = Count("HomeRide");
+                cutoffRides.Add(homeRide);
+                Call("ExtendReturn", 3);
+                var chosen = new List<Object>();
+                for (int ride = 1; ride < homeRide + 3; ride++)
+                    chosen.Add((Object)Call("TakeEncounter"));
+                var labels = chosen.Select(Label).ToList();
+                Assert.That(labels[0], Is.EqualTo(Label(abrupt)));
+                int laterRide = labels.IndexOf(Label(slow)) + 1;
+                Assert.That(laterRide, Is.InRange(homeRide / 2 + 1, homeRide - 1));
+                laterSlots.Add(laterRide);
+                Assert.That(labels.Count(label => label == Label(abrupt)), Is.EqualTo(1));
+                Assert.That(labels.Count(label => label == Label(slow)), Is.EqualTo(1));
+                Assert.That(labels.Count(label => label == Label(originals[2])), Is.EqualTo(1));
+                Assert.That(labels.Take(homeRide - 1), Does.Contain(Label(originals[3])));
+                for (int i = 1; i < chosen.Count; i++)
+                    Assert.That(Category(chosen[i]), Is.Not.EqualTo(Category(chosen[i - 1])),
+                        $"Night 4 repeated a category on ride {i + 1}: {string.Join(", ", labels)}");
+                Assert.That(Call("TakeEncounter"), Is.Null);
+                yield return null;
+            }
+            Assert.That(cutoffRides, Is.EquivalentTo(new[] { 6, 7 }));
+            Assert.That(laterSlots.Count, Is.GreaterThan(1));
+        }
+
+        [Test]
+        public void FourthNight_IntercomResponsesAdvanceAcrossAttemptsAndResetWithTheNight()
+        {
+            Call("RestoreNight", 4);
+            Call("StartAttempt");
+            Assert.That(Call("RegisterIntercomAnswer"), Is.EqualTo(0));
+            Call("ResetAttempt");
+            Call("StartAttempt");
+            Assert.That(Call("RegisterIntercomAnswer"), Is.EqualTo(1));
+            Assert.That(Call("RegisterIntercomAnswer"), Is.EqualTo(2));
+            Assert.That(Call("RegisterIntercomAnswer"), Is.EqualTo(2));
+            Call("RestoreNight", 4);
+            Call("StartAttempt");
+            Assert.That(Call("RegisterIntercomAnswer"), Is.EqualTo(0));
+        }
+
+        [UnityTest]
         public IEnumerator NightDraw_RespectsRangesCategoryOrderAndGrace_PreservesAssets()
         {
             var json = originals.Select(EditorJsonUtility.ToJson).ToArray();
