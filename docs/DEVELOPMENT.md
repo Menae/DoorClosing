@@ -95,6 +95,8 @@
 ## 困ったとき
 
 - **MCPが切れた**: `./tools/UnityAgent.ps1 Status` を見てから、Unityの Tools > Unity Agent > Connect Local MCP を実行する。起動直後・compile中・Playの切り替え中は待つ。
+  - **Editorの再起動後に、背面のままでつながらない**（2026-11-30、15分待っても0件）: 接続の開始が、Editorが前面に来るまで進まない。PowerShellの `(New-Object -ComObject WScript.Shell).AppActivate(<EditorのPID>)` で一度だけ前面に出すと、数秒でつながる。
+  - **Solの起動が失敗する**: Solの起動前の確認（`--unity`）が「No GraduationProject instance reached the MCP server」で失敗したら、上を行ってから起動し直す。
 - **新規スクリプトが認識されない**: `refresh_unity` を `scope=all, mode=force` で実行し、その後compileの完了を確認する。
 - **ビルドが始まらない**: ビルドのメニューは `EditorApplication.delayCall` で予約するが、Editorが背面にあると予約が実行されない（2026-11-30）。
   - Editorを前面にして待つか、MCPの `execute_code` で `EditorApplication` の内部メソッド `Internal_CallDelayFunctions` をリフレクションで呼ぶ（Unityが予約を流すときと同じ処理）。後者はユーザーのフォーカスを奪わない。
