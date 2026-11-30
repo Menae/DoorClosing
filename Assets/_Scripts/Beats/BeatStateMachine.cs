@@ -499,7 +499,7 @@ public partial class BeatStateMachine : MonoBehaviour
         currentAnomaly = currentAnomalyInstance.GetComponentInChildren<AnomalyBehaviour>();
         if (currentAnomaly is WireCreakAnomaly wire) wire.BindHatch(wireCreakHatch);
         if (currentAnomaly is ProvocationAnomaly provocation) provocation.BindMountedDisplay(informationDisplay);
-        if (currentAnomaly is LureAnomaly lure) lure.BindPresentation(lurePresentation);
+        if (currentAnomaly is LureAnomaly lure) lure.BindPresentation(lurePresentation, def);
         if (currentAnomaly is HijackAnomaly hijack) hijack.BindCabinPower(GetComponent<CabinPowerPresentation>());
 
         if (currentAnomaly == null)

@@ -23,6 +23,12 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     [SerializeField] private AudioSource drone;
     [SerializeField, Range(0, 1)] private float droneVolume = .12f;
     [SerializeField, Min(0)] private float soundFadeSeconds = 1.2f;
+    [Header("偽8階の見せ場")]
+    [SerializeField] private Transform corridor;
+    [SerializeField] private Light streetlight;
+    private BeatDefinition showcase;
+    private ShowcaseCorridorLighting lightingRig;
+    private ShowcaseScenery scenery;
 
     private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
     private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
@@ -44,11 +50,11 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         elapsed = 0;
     }
 
-    internal void Begin(LureAnomaly source)
+    internal void Begin(LureAnomaly source, BeatDefinition world = null)
     {
         RestoreState();
         owner = source; hasSnapshot = true; revealing = false;
-        wetReflection = source.GetComponentInChildren<ReflectionProbe>(true);
+        wetReflection = source != null ? source.GetComponentInChildren<ReflectionProbe>(true) : null;
         if (wetReflection != null) originalReflection = wetReflection.intensity;
         foreach (var lamp in lamps)
         {
@@ -62,7 +68,35 @@ public sealed class LureCorridorPresentation : MonoBehaviour
             lamp.emission = material != null && material.HasProperty(EmissionColor) ? material.GetColor(EmissionColor) : Color.black;
         }
         if (drone != null) { previousVolume = drone.volume; drone.Stop(); }
+        showcase = world;
+        if (showcase != null)
+        {
+            lightingRig ??= new ShowcaseCorridorLighting(corridor, streetlight);
+            scenery ??= new ShowcaseScenery(corridor);
+            lightingRig.Begin(showcase.Showcase);
+            ApplyWorld(0);
+        }
     }
+
+    private void ApplyWorld(float progress)
+    {
+        lightingRig.Apply(showcase.Showcase, progress, showcase.ExteriorIntensity);
+        scenery.Apply(showcase.Showcase, progress, showcase.ExteriorIntensity, showcase.ExteriorIntensity);
+    }
+
+#if VIS_BENCHMARK || UNITY_EDITOR
+    internal void PreviewWorld(BeatDefinition world, float elapsedFraction = 0)
+    {
+        RestoreState();
+        if (world == null) return;
+        Begin(null, world);
+        if (elapsedFraction > 0)
+        {
+            elapsed = elapsedFraction * world.EscalationSeconds;
+            UpdateLighting();
+        }
+    }
+#endif
 
     internal void Reveal(LureAnomaly source)
     {
@@ -78,11 +112,29 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     {
         if ((!revealing && !overloadEscalation) || escalationPaused) return;
         elapsed += Time.deltaTime;
+        UpdateLighting();
+        if (revealing)
+        {
+            soundElapsed += Time.deltaTime;
+            if (drone != null) drone.volume = droneVolume * Progress(soundElapsed, soundFadeSeconds);
+        }
+    }
+
+    private void UpdateLighting()
+    {
+        float lampTime = elapsed;
+        if (showcase != null)
+        {
+            float progress = Mathf.Clamp01(elapsed / showcase.EscalationSeconds);
+            ApplyWorld(progress);
+            if (showcase.Showcase == ShowcaseWorld.Daylight) return;
+            lampTime = progress * (Mathf.Max(0, lamps.Length - 1) * lampInterval + fadeSeconds);
+        }
         float originalOutput = 0, currentOutput = 0;
         for (int i = 0; i < lamps.Length; i++)
         {
             var lamp = lamps[i]; if (lamp == null) continue;
-            float t = Progress(elapsed - i * lampInterval, fadeSeconds);
+            float t = Progress(lampTime - i * lampInterval, fadeSeconds);
             float scale = Mathf.Lerp(1, remainingLight, t);
             if (lamp.light != null)
             {
@@ -101,11 +153,6 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         // The puddle's authored cubemap contains bright images of the overhead tubes.
         if (wetReflection != null && originalOutput > 0)
             wetReflection.intensity = originalReflection * currentOutput / originalOutput;
-        if (revealing)
-        {
-            soundElapsed += Time.deltaTime;
-            if (drone != null) drone.volume = droneVolume * Progress(soundElapsed, soundFadeSeconds);
-        }
     }
 
     private static float Progress(float elapsed, float seconds) => elapsed < 0 ? 0 :
@@ -123,6 +170,9 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         overloadEscalation = false;
         escalationPaused = false;
         if (!hasSnapshot) return;
+        lightingRig?.Restore();
+        scenery?.Restore();
+        showcase = null;
         foreach (var lamp in lamps)
         {
             if (lamp == null) continue;
@@ -135,5 +185,10 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         hasSnapshot = false; owner = null;
     }
     private void OnDisable() => RestoreState();
-    private void OnDestroy() => RestoreState();
+    private void OnDestroy()
+    {
+        RestoreState();
+        scenery?.Dispose();
+        lightingRig?.Dispose();
+    }
 }

@@ -1,0 +1,7 @@
+SYS-006　偽8階の暗闇・昼の住宅街・雪景色
+
+制作日　2026-12-01
+制作　Codex（Astra）。既存のVIS-004の住宅街と空・丘のメッシュを再利用し、昼の空、消灯した住宅、雪を受けた屋根・街路のシェーディングを作成。外廊下とホールの寸法に合わせ、床への吹き込み、腰壁と手すりの積雪、風に運ばれる雪粒と吹雪の立体モデルを手続き生成した。
+作成元　tools/art/make_sys006_snow.py の deposits と airborne がそれぞれ Assets/Models/Resources/SYS006Deposits.obj と SYS006SnowAir.obj の内容を標準出力する。OBJファイルの単位はメートル。乱数シード固定。空・屋根・雪面の色と粒状感、および雪の動きは Assets/Material/Resources/SYS006Exterior.shader と SYS006Spindrift.shader。
+使用先　Assets/_Scripts/ShowcaseScenery.cs が本編の HomeCorridor/NightView のマテリアルを切り替え、雪のときだけ外廊下に積雪と吹雪を表示する。VIS-004メッシュの出典は VIS-004-night-view.txt。
+利用　プロジェクト用のAI生成モデルと表示用コード。外部素材・テクスチャ・フォント・音源は使用していない。

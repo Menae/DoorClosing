@@ -140,6 +140,63 @@ namespace GraduationProject.Tests
             settings.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        [Test]
+        public void ShowcaseDraw_PreservesIntroductionsPairsAndExtensions()
+        {
+            ConfigureOverloadNights();
+            Object Asset(string n) => AssetDatabase.LoadMainAssetAtPath("Assets/Data/" + n + ".asset");
+            string Label(Object beat) => (string)CampaignSaveTests.Get(beat, "DebugLabel");
+            using var setup = new SerializedObject(campaign);
+            var pool = setup.FindProperty("showcases");
+            var worlds = new[] { "lure_blackout", "lure_daylight", "lure_snow" }.Select(Asset).ToArray();
+            pool.arraySize = worlds.Length;
+            for (int i = 0; i < worlds.Length; i++) pool.GetArrayElementAtIndex(i).objectReferenceValue = worlds[i];
+            var fourth = setup.FindProperty("nights").GetArrayElementAtIndex(4);
+            var abrupt = Asset("entrapment_abrupt");
+            fourth.FindPropertyRelative("firstEntrapment").objectReferenceValue = abrupt;
+            fourth.FindPropertyRelative("laterEntrapment").objectReferenceValue = Asset("entrapment_slow");
+            var pairs = fourth.FindPropertyRelative("confusablePairs");
+            pairs.arraySize = 1;
+            var members = pairs.GetArrayElementAtIndex(0).FindPropertyRelative("requiredVariants");
+            members.arraySize = 2;
+            members.GetArrayElementAtIndex(0).objectReferenceValue = abrupt;
+            members.GetArrayElementAtIndex(1).objectReferenceValue = originals[2];
+            var seen = new HashSet<string>();
+            foreach (float chance in new[] { 0f, 1f })
+            {
+                setup.FindProperty("showcaseChance").floatValue = chance;
+                setup.ApplyModifiedPropertiesWithoutUndo();
+                for (int night = 1; night <= 4; night++)
+                {
+                    Call("RestoreNight", night);
+                    for (int trial = 0; trial < 32; trial++)
+                    {
+                        Call("StartAttempt");
+                        int home = Count("HomeRide");
+                        Assert.That(home, Is.InRange(night + 2, night + 3));
+                        if (night == 3) Assert.That(Label((Object)Call("FirstDeparture")), Is.EqualTo(Label(Asset("overload_single"))));
+                        Call("ExtendReturn", 3);
+                        var plan = Enumerable.Range(0, home + 2).Select(_ => (Object)Call("TakeEncounter")).ToArray();
+                        Assert.That(Call("TakeEncounter"), Is.Null);
+                        var hits = plan.Where(b => worlds.Any(w => Label(w) == Label(b))).ToArray();
+                        Assert.That(hits.Length, Is.LessThanOrEqualTo(night == 1 || chance == 0 ? 0 : 1));
+                        foreach (var beat in hits)
+                        {
+                            seen.Add(Label(beat));
+                            Assert.That((int)CampaignSaveTests.Get(beat, "DisplayFloor"), Is.EqualTo(8));
+                            Assert.That((bool)CampaignSaveTests.Get(beat, "LureCueVisibleOnOpening"), Is.True);
+                        }
+                        if (night == 1) Assert.That(Label(plan[0]), Is.EqualTo(Label(originals[0])));
+                        if (night != 4) continue;
+                        Assert.That(Label(plan[0]), Is.EqualTo(Label(abrupt)));
+                        Assert.That(plan.Count(b => Label(b) == Label(originals[2])), Is.EqualTo(1));
+                        for (int i = 1; i < plan.Length; i++) Assert.That(Category(plan[i]), Is.Not.EqualTo(Category(plan[i-1])));
+                    }
+                }
+            }
+            Assert.That(seen, Is.EquivalentTo(worlds.Select(Label)));
+        }
+
         [UnityTest, Category("Slow")]
         public IEnumerator OtherHomeDraw_KeepsPhysicalArrivalCountAndFamilySpacing()
         {

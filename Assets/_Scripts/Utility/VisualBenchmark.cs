@@ -37,8 +37,14 @@ public sealed class VisualBenchmark : MonoBehaviour
         public string name;
         public Vector3 eye, target;
         public bool upstairs, open, shaft;
-        public View(string name, Vector3 eye, Vector3 target, bool upstairs = false, bool open = false, bool shaft = false)
-        { this.name = name; this.eye = eye; this.target = target; this.upstairs = upstairs; this.open = open; this.shaft = shaft; }
+        public ShowcaseWorld world;
+        public float progression;
+        public View(string name, Vector3 eye, Vector3 target, bool upstairs = false, bool open = false, bool shaft = false,
+            ShowcaseWorld world = ShowcaseWorld.None, float progression = 0)
+        {
+            this.name = name; this.eye = eye; this.target = target; this.upstairs = upstairs;
+            this.open = open; this.shaft = shaft; this.world = world; this.progression = progression;
+        }
     }
 
     // Positions are camera eye points in the two mutually exclusive floor layouts.
@@ -50,7 +56,12 @@ public sealed class VisualBenchmark : MonoBehaviour
         new View("corridor-805", new Vector3(0,1.6f,-1.65f), new Vector3(0,1.5f,-11.85f), true),
         new View("cabin-windows", new Vector3(.035f,1.58f,2.86f), new Vector3(0,1.51f,1.95f)),
         new View("cabin-moving-shaft", new Vector3(.035f,1.58f,2.86f), new Vector3(0,1.51f,1.95f), shaft: true),
-        new View("open-805", new Vector3(-.25f,1.58f,-11.16f), new Vector3(-.09f,1.04f,-13.1f), true, true)
+        new View("open-805", new Vector3(-.25f,1.58f,-11.16f), new Vector3(-.09f,1.04f,-13.1f), true, true),
+        new View("blackout-opening", new Vector3(0,1.58f,2.89f), new Vector3(-.18f,1.48f,-5), true, true, world: ShowcaseWorld.Blackout),
+        new View("daylight-exterior", new Vector3(.24f,1.58f,-4.1f), new Vector3(-5f,1.24f,-9f), true, true, world: ShowcaseWorld.Daylight),
+        new View("snow-exterior", new Vector3(.24f,1.58f,-4.1f), new Vector3(-5f,1.24f,-9f), true, true, world: ShowcaseWorld.Snow),
+        new View("snow-squall", new Vector3(0,1.58f,-6.9f), new Vector3(-.2f,1.44f,-11.8f), true, true,
+            world: ShowcaseWorld.Snow, progression: .65f)
     };
 
     [Serializable] private class Measurement
@@ -183,8 +194,11 @@ public sealed class VisualBenchmark : MonoBehaviour
         roots.Single(root => root.name == "HomeCorridor").SetActive(view.upstairs);
         var home = FindFirstObjectByType<OtherHomePresentation>();
         home.Restore();
+        var campaign = FindFirstObjectByType<HomecomingCampaign>();
+        var lure = FindFirstObjectByType<LureCorridorPresentation>();
+        lure.PreviewWorld(view.world == ShowcaseWorld.None ? null : campaign.BenchmarkShowcase(view.world), view.progression);
         if (view.name == "open-805")
-            home.PreviewOpen(FindFirstObjectByType<HomecomingCampaign>().BenchmarkOtherHome);
+            home.PreviewOpen(campaign.BenchmarkOtherHome);
         var doors = FindFirstObjectByType<ElevatorController>();
         doors.SetTravelling(view.shaft);
         if (view.open) doors.OpenDoors(); else doors.ResetDoorsClosed();

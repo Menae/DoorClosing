@@ -52092,6 +52092,8 @@ MonoBehaviour:
   drone: {fileID: 1914731071}
   droneVolume: 0.518
   soundFadeSeconds: 1.2
+  corridor: {fileID: 1444219853}
+  streetlight: {fileID: 281076175}
 --- !u!4 &725285342
 Transform:
   m_ObjectHideFlags: 0
@@ -104969,6 +104971,11 @@ MonoBehaviour:
   otherHomes:
   - {fileID: 11400000, guid: 122f39681ebea5d469d634d0e39e016b, type: 2}
   - {fileID: 11400000, guid: 9c82bd220abc06046a8ae45d1e9a8f2d, type: 2}
+  showcases:
+  - {fileID: 11400000, guid: 6e8804ab3cd79ee4da937e71702faf82, type: 2}
+  - {fileID: 11400000, guid: 2d46cb8c659ad26488e74bdafa7673f9, type: 2}
+  - {fileID: 11400000, guid: 6f6561d73972723469f33f8d537fb2e6, type: 2}
+  showcaseChance: 0.5
   nights:
   - homeRideRange: {x: 1, y: 1}
     graceScale: 1

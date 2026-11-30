@@ -567,6 +567,7 @@ namespace GraduationProject.Tests
   private static void ConfigureLateLure(Component campaign,bool wet)
   {
    using var settings=new UnityEditor.SerializedObject(campaign);
+   settings.FindProperty("showcaseChance").floatValue=0;
    var night=settings.FindProperty("nights").GetArrayElementAtIndex(4);
    night.FindPropertyRelative("firstEntrapment").objectReferenceValue=null;
    int lure=Convert.ToInt32(GameAccess.Enum("AnomalyCategory","Lure"));

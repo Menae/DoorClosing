@@ -35,6 +35,9 @@ public sealed class HomecomingCampaign : MonoBehaviour
     [SerializeField] private BeatDefinition[] firstNight;
     [SerializeField] private BeatDefinition[] secondNight;
     [SerializeField] private BeatDefinition[] otherHomes = Array.Empty<BeatDefinition>();
+    [SerializeField] private BeatDefinition[] showcases = Array.Empty<BeatDefinition>();
+    [SerializeField, Range(0, 1), Tooltip("2〜4夜で置き換え可能な偽8階がある挑戦に、見せ場を1回置く確率。")]
+    private float showcaseChance = .5f;
     [SerializeField] private Night[] nights =
     {
         new Night { homeRideRange = new Vector2Int(1, 1) },
@@ -91,6 +94,7 @@ public sealed class HomecomingCampaign : MonoBehaviour
     internal bool HasFirstDeparture => nights[CurrentNight].firstDeparture != null;
 #if VIS_BENCHMARK || UNITY_EDITOR
     internal BeatDefinition BenchmarkOtherHome => otherHomes[0];
+    internal BeatDefinition BenchmarkShowcase(ShowcaseWorld world) => Array.Find(showcases, b => b.Showcase == world);
 #endif
 
     internal void ResetStory() => RestoreNight(0);
@@ -140,6 +144,26 @@ public sealed class HomecomingCampaign : MonoBehaviour
             mixedThisRound.Clear();
             lastPlanned = null;
         }
+        PlaceShowcase();
+    }
+
+    private void PlaceShowcase()
+    {
+        if (CurrentNight < 2 || showcases.Length == 0 || random.NextDouble() >= showcaseChance) return;
+        var plan = upcoming.ToArray();
+        var slots = new List<int>();
+        for (int i = 0; i < plan.Length; i++)
+        {
+            var beat = plan[i];
+            if (beat.Category == AnomalyCategory.Lure && !beat.IsOtherHome && !confusableVariants.Contains(beat) &&
+                (nights[CurrentNight].firstDeparture == null || i > 0))
+                slots.Add(i);
+        }
+        if (slots.Count == 0) return;
+        plan[slots[random.Next(slots.Count)]] = showcases[random.Next(showcases.Length)];
+        upcoming.Clear();
+        foreach (var beat in plan) upcoming.Enqueue(beat);
+        lastPlanned = plan[plan.Length - 1];
     }
 
     private bool HasSeparatedFamilies()
@@ -216,7 +240,7 @@ public sealed class HomecomingCampaign : MonoBehaviour
         for (int i = 0; i < encounterCount; i++)
         {
             var category = order != null && i < order.Length ? order[i] : (AnomalyCategory?)null;
-            Enqueue(night, category, preferOpeningCue: i == lureSlot, avoidOpeningCue: lureSlot > i,
+            Enqueue(night, category, preferOpeningCue: i == lureSlot, avoidOpeningCue: lureSlot > i || CurrentNight == 1 && i == 0,
                 avoidLure: lureSlot == i + 1);
         }
     }

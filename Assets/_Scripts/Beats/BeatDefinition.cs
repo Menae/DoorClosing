@@ -21,6 +21,14 @@ public class BeatDefinition : ScriptableObject
     [Header("Floor Display")]
     [SerializeField] private int displayFloor = 1;
 
+    [Header("偽8階の見せ場")]
+    [SerializeField] private ShowcaseWorld showcase;
+    [SerializeField, Min(.05f)] private float escalationSeconds = 1.3f;
+    [SerializeField, Min(0f)] private float exteriorIntensity = 1f;
+    internal ShowcaseWorld Showcase => showcase;
+    internal float EscalationSeconds => Mathf.Max(.05f, escalationSeconds);
+    internal float ExteriorIntensity => exteriorIntensity;
+
     [Header("別階の自宅")]
     [SerializeField] private OtherHomeSettings otherHome = new OtherHomeSettings();
 

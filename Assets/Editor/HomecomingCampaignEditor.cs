@@ -13,6 +13,8 @@ public sealed class HomecomingCampaignEditor : Editor
         EditorGUILayout.PropertyField(serializedObject.FindProperty("firstNight"), new GUIContent("怪異の候補 A"), true);
         EditorGUILayout.PropertyField(serializedObject.FindProperty("secondNight"), new GUIContent("怪異の候補 B"), true);
         EditorGUILayout.PropertyField(serializedObject.FindProperty("otherHomes"), new GUIContent("別階の自宅の候補"), true);
+        EditorGUILayout.PropertyField(serializedObject.FindProperty("showcases"), new GUIContent("偽8階の見せ場"), true);
+        EditorGUILayout.PropertyField(serializedObject.FindProperty("showcaseChance"), new GUIContent("空き枠がある挑戦での出現率"));
         EditorGUILayout.PropertyField(serializedObject.FindProperty("nights"), new GUIContent("零夜〜4夜の構成"), true);
         if (Application.isPlaying)
         {

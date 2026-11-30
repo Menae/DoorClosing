@@ -20,7 +20,14 @@ public class LureAnomaly : AnomalyBehaviour
     private bool usesGeneratedRevealLight;
     private LureCorridorPresentation presentation;
 
-    internal void BindPresentation(LureCorridorPresentation value) => presentation = value;
+    private BeatDefinition definition;
+    internal void BindPresentation(LureCorridorPresentation value, BeatDefinition beat)
+    {
+        presentation = value;
+        definition = beat;
+    }
+
+    private bool IsShowcase => definition != null && definition.Showcase != ShowcaseWorld.None;
 
     protected override void Awake()
     {
@@ -37,12 +44,18 @@ public class LureAnomaly : AnomalyBehaviour
     // owned by Diagnosis, so looking through the first gap cannot advance the timer.
     internal void PrepareArrival()
     {
+        if (IsShowcase)
+        {
+            presentation.Begin(this, definition);
+            return;
+        }
         SetActiveIfPresent(hallwayRoot, nameof(hallwayRoot), true);
         SetTextOrLog(plateText, nameof(plateText), GameTextCollection.Get(this, "lure.plate", fakePlateString));
     }
 
     public override void OnDiagnosisStart()
     {
+        if (IsShowcase) return;
         base.OnDiagnosisStart();
         PrepareArrival();
         if (presentation != null) presentation.Begin(this);
