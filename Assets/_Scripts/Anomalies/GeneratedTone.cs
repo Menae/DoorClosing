@@ -59,6 +59,21 @@ public static class GeneratedTone
         return CreateClip(name, samples);
     }
 
+    internal static AudioClip CreateOverloadBuzzer()
+    {
+        var samples = new float[SampleRate];
+        for (int i = 0; i < samples.Length; i++)
+        {
+            float time = i / (float)SampleRate;
+            float phase = time * Mathf.PI * 2f;
+            float envelope = Mathf.SmoothStep(0f, 1f, time / .085f);
+            envelope *= Mathf.SmoothStep(0f, 1f, (1f - time) / .11f);
+            samples[i] = envelope * (.12f * Mathf.Sin(440f * phase) + .025f * Mathf.Sin(880f * phase)
+                + .018f * Mathf.Sin(1320f * phase));
+        }
+        return CreateClip("Overload buzzer", samples);
+    }
+
     private static AudioClip CreateClip(string name, float[] samples)
     {
         AudioClip clip = AudioClip.Create(name, samples.Length, 1, SampleRate, false);

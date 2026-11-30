@@ -26,3 +26,10 @@ MonoBehaviour:
   anomalyPrefab: {fileID: 6614516740940425129, guid: 111f4ecc650e4eb48ba179d81a668d88, type: 3}
   presentationLocalPosition: {x: 0, y: 0, z: 0}
   presentationLocalScale: {x: 1, y: 1, z: 1}
+  lureCueVisibleOnOpening: 1
+  overloadHoldSeconds: 4
+  overloadRetrySeconds: 3.5
+  overloadUnattendedAttempts: 3
+  overloadIntroductionMultiplier: 1.45
+  overloadReturnSeconds: 5.5
+  overloadWetFootprints: 0

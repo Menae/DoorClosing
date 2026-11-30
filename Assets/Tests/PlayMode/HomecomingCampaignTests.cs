@@ -75,6 +75,71 @@ namespace GraduationProject.Tests
             Assert.That(Count("Attempt"), Is.EqualTo(2));
         }
 
+        [Test]
+        public void OverloadChain_RequiresMarkedLureAndIsLimitedToOncePerNight()
+        {
+            ConfigureOverloadNights();
+            Call("RestoreNight", 3);
+            Call("StartAttempt");
+            Assert.That(Call("GetLureFollowUp", originals[0]), Is.Null, "Unmarked fake floor");
+            Assert.That(Call("GetLureFollowUp", originals[3]), Is.Not.Null);
+            Call("UseLureFollowUp");
+            Assert.That(Call("GetLureFollowUp", originals[3]), Is.Null);
+            Call("StartAttempt");
+            Assert.That(Call("GetLureFollowUp", originals[3]), Is.Null, "The same night after a restart");
+            Call("AdvanceNight");
+            Assert.That(Call("GetLureFollowUp", originals[3]), Is.Not.Null, "A new night resets the allowance");
+        }
+
+        [UnityTest]
+        public IEnumerator OverloadNightDraws_RandomizeTheMarkedArrivalAndPreserveTheFullRideCount()
+        {
+            ConfigureOverloadNights();
+            for (int night = 3; night <= 4; night++)
+            {
+                Call("RestoreNight", night);
+                var wetPositions = new HashSet<int>();
+                var homeRides = new HashSet<int>();
+                for (int trial = 0; trial < 32; trial++)
+                {
+                    Call("StartAttempt");
+                    int homeRide = Count("HomeRide");
+                    homeRides.Add(homeRide);
+                    if (night == 3) Assert.That(Category((Object)Call("FirstDeparture")), Is.EqualTo("Overload"));
+                    int firstWetRide = 0;
+                    Object previous = null;
+                    for (int ride = 1; ride < homeRide; ride++)
+                    {
+                        var selected = (Object)Call("TakeEncounter");
+                        Assert.That(selected, Is.Not.Null);
+                        Assert.That(selected, Is.Not.SameAs(previous), "No adjacent identical encounters");
+                        if (firstWetRide == 0 && (string)CampaignSaveTests.Get(selected, "DebugLabel") ==
+                            (string)CampaignSaveTests.Get(originals[3], "DebugLabel")) firstWetRide = ride;
+                        previous = selected;
+                    }
+                    Assert.That(Call("TakeEncounter"), Is.Null);
+                    Assert.That(firstWetRide, Is.InRange(night == 3 ? 2 : 1, homeRide - 1));
+                    wetPositions.Add(firstWetRide);
+                    yield return null;
+                }
+                Assert.That(homeRides, Is.EquivalentTo(new[] { night + 2, night + 3 }));
+                Assert.That(wetPositions.Count, Is.GreaterThan(1));
+            }
+        }
+
+        private void ConfigureOverloadNights()
+        {
+            using var settings = new SerializedObject(campaign);
+            var nights = settings.FindProperty("nights");
+            var third = nights.GetArrayElementAtIndex(3);
+            third.FindPropertyRelative("firstDeparture").objectReferenceValue =
+                AssetDatabase.LoadMainAssetAtPath("Assets/Data/overload_single.asset");
+            var wetOverload = AssetDatabase.LoadMainAssetAtPath("Assets/Data/overload_wet.asset");
+            third.FindPropertyRelative("lureFollowUp").objectReferenceValue = wetOverload;
+            nights.GetArrayElementAtIndex(4).FindPropertyRelative("lureFollowUp").objectReferenceValue = wetOverload;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         [UnityTest]
         public IEnumerator NightDraw_RespectsRangesCategoryOrderAndGrace_PreservesAssets()
         {

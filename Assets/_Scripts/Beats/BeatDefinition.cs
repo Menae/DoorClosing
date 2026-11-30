@@ -27,6 +27,15 @@ public class BeatDefinition : ScriptableObject
     [SerializeField] private Vector3 presentationLocalPosition;
     [SerializeField] private Vector3 presentationLocalScale = Vector3.one;
 
+    [Header("Overload")]
+    [SerializeField] private bool lureCueVisibleOnOpening;
+    [SerializeField, Min(.1f)] private float overloadHoldSeconds = 4f;
+    [SerializeField, Min(.1f)] private float overloadRetrySeconds = 3.5f;
+    [SerializeField, Min(1)] private int overloadUnattendedAttempts = 3;
+    [SerializeField, Min(1f)] private float overloadIntroductionMultiplier = 1.45f;
+    [SerializeField, Min(.1f)] private float overloadReturnSeconds = 5.5f;
+    [SerializeField] private bool overloadWetFootprints;
+
     public string DebugLabel => debugLabel;
     public AnomalyCategory Category => category;
     public PlayerAction CorrectAction => correctAction;
@@ -43,6 +52,14 @@ public class BeatDefinition : ScriptableObject
     public Vector3 PresentationLocalScale => presentationLocalScale == Vector3.zero ? Vector3.one : presentationLocalScale;
     public bool HasHijackDeadline => category == AnomalyCategory.Hijack && hijackDeadlineSeconds > 0f;
     public bool HasPassiveSuccess => category == AnomalyCategory.Provocation && passiveSuccessSeconds > 0f;
+
+    internal bool LureCueVisibleOnOpening => category == AnomalyCategory.Lure && lureCueVisibleOnOpening;
+    internal float OverloadHoldSeconds => overloadHoldSeconds;
+    internal float OverloadRetrySeconds => overloadRetrySeconds;
+    internal int OverloadUnattendedAttempts => overloadUnattendedAttempts;
+    internal float OverloadIntroductionMultiplier => overloadIntroductionMultiplier;
+    internal float OverloadReturnSeconds => overloadReturnSeconds;
+    internal bool OverloadWetFootprints => overloadWetFootprints;
 
     internal BeatDefinition CopyForRun(float graceScale)
     {

@@ -81,8 +81,9 @@ namespace GraduationProject.Tests
         {
             yield return null;
             yield return Click("PressOpen");
-            yield return new WaitForSeconds(0.15f);
-            Assert.That(State, Is.EqualTo("Boarding"));
+            yield return Until(() => State == "Boarding" &&
+                (bool)CampaignSaveTests.Get(elevator, "IsDoorOpen") &&
+                !(bool)CampaignSaveTests.Get(elevator, "IsDoorMoving"), "boarding doors have opened");
             MoveBody(Origin);
         }
 

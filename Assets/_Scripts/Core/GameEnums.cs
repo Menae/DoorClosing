@@ -15,7 +15,8 @@ public enum AnomalyCategory
     Lure,
     Provocation,
     Hijack,
-    Normal
+    Normal,
+    Overload
 }
 
 public enum PlayerAction

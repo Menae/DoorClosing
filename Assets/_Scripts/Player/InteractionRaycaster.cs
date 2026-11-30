@@ -16,6 +16,7 @@ public class InteractionRaycaster : MonoBehaviour
     [SerializeField] private LayerMask interactableLayers;
 
     private Interactable currentTarget;
+    private Interactable pressedOpenTarget;
     internal Interactable CurrentTarget => currentTarget;
     internal float InteractionDistance => interactDistance;
     private int stateChangedFrame = -1;
@@ -40,18 +41,27 @@ public class InteractionRaycaster : MonoBehaviour
     {
         GameEvents.OnBeatStateChanged -= HandleBeatStateChanged;
         SetCurrentTarget(null);
+        EndOpenHold();
         HideLegacyGauge();
     }
 
     private void Update()
     {
-        if (DemoSession.BlocksGameplay) { SetCurrentTarget(null); return; }
+        if (DemoSession.BlocksGameplay) { SetCurrentTarget(null); EndOpenHold(); return; }
         ScanForInteractable();
         var mouse = Mouse.current;
+        if (pressedOpenTarget != null && (mouse == null || !mouse.leftButton.isPressed ||
+            mouse.leftButton.wasReleasedThisFrame || currentTarget != pressedOpenTarget))
+            EndOpenHold();
+        if (mouse != null && mouse.leftButton.wasPressedThisFrame && mouse.leftButton.isPressed &&
+            processedPressFrame != Time.frameCount && currentTarget != null && currentTarget.ActionType == PlayerAction.PressOpen)
+            pressedOpenTarget = currentTarget;
+        if (pressedOpenTarget != null && beatStateMachine != null)
+            pressedOpenTarget.SetHeldOpen(beatStateMachine.OpenHoldActive || beatStateMachine.TryStartOpenHold());
         if (mouse == null || !mouse.leftButton.wasPressedThisFrame || processedPressFrame == Time.frameCount)
             return;
 
-        // Consume the edge even if the target/state is invalid. Never buffer a held press.
+        // The click stays edge-triggered. Only a continuously aimed open press can wait for the cue.
         processedPressFrame = Time.frameCount;
         // Input is processed before Update; a state opened this frame must not inherit that input.
         if (Time.frameCount == stateChangedFrame || currentTarget == null)
@@ -63,6 +73,13 @@ public class InteractionRaycaster : MonoBehaviour
             normalJourney.SubmitAction(currentTarget.ActionType, currentTarget.FloorNumber);
         else if (beatStateMachine != null)
             beatStateMachine.SubmitAction(currentTarget.ActionType, currentTarget.FloorNumber);
+    }
+
+    private void EndOpenHold()
+    {
+        if (pressedOpenTarget != null) pressedOpenTarget.SetHeldOpen(false);
+        pressedOpenTarget = null;
+        if (beatStateMachine != null) beatStateMachine.EndOpenHold();
     }
 
     private void ScanForInteractable()
@@ -93,7 +110,12 @@ public class InteractionRaycaster : MonoBehaviour
         if (currentTarget != null && currentTarget.ActionType != PlayerAction.PressCall) currentTarget.SetHovered(true);
     }
 
-    private void HandleBeatStateChanged(BeatState newState) => stateChangedFrame = Time.frameCount;
+    private void HandleBeatStateChanged(BeatState newState)
+    {
+        stateChangedFrame = Time.frameCount;
+        if (pressedOpenTarget != null && beatStateMachine != null)
+            pressedOpenTarget.SetHeldOpen(beatStateMachine.OpenHoldActive);
+    }
 
     private void HideLegacyGauge()
     {

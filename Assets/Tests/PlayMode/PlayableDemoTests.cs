@@ -677,24 +677,39 @@ namespace GraduationProject.Tests
 
   private string EncounterState() => CampaignSaveTests.Field<object>(Find("BeatStateMachine"),"currentState").ToString();
 
-  private IEnumerator BoardFromHall()
+  private IEnumerator BoardFromHall(bool waitForTravel = true)
+  {
+   yield return BoardCabin();
+   yield return ClickAt(Control("Floor8"));
+   if (waitForTravel) yield return WaitState("Travelling");
+  }
+
+  private IEnumerator BoardCabin()
   {
    yield return WalkTo(new Vector3(0,.95f,.5f));
    yield return ClickAt(new Vector3(1.25f,1.5f,1.82f));
    yield return WaitState("Boarding");
    yield return WaitForDoors();
    yield return WalkTo(CabinStandingPoint);
-   yield return ClickAt(Control("Floor8"));
-   yield return WaitState("Travelling");
   }
 
   private IEnumerator FinishEncounter(bool recoverHijack=false)
   {
-   yield return Until(()=>Find("AnomalyBehaviour")!=null && EncounterState()=="Diagnosis","encounter diagnosis",45);
+   yield return Until(()=>EncounterState()=="Diagnosis" && (Find("AnomalyBehaviour")!=null || OverloadCue()),"encounter diagnosis",45);
+   if (OverloadCue())
+   {
+    yield return CompleteOverloadHold("SideRightOpen");
+    yield break;
+   }
    var anomaly=Find("AnomalyBehaviour");
    var machine=Find("BeatStateMachine");
    yield return Until(()=>CampaignSaveTests.Field<bool>(machine,"cueReady"),"identifying cue");
-   if(Find("LureAnomaly")!=null) yield return ClickAt(Control("SideRightClose"));
+   if(Find("LureAnomaly")!=null)
+   {
+    yield return ClickAt(Control("SideRightClose"));
+    yield return Until(()=>anomaly==null || OverloadCue(),"lure closes or presents a departure cue");
+    if (OverloadCue()) yield return CompleteOverloadHold("SideRightOpen");
+   }
    else if(Find("HijackAnomaly")!=null)
    {
     var floor=Find("FloorIndicator");
@@ -803,7 +818,8 @@ namespace GraduationProject.Tests
    for(int night=startNight;night<=4;night++)
    {
     Assert.That(StoryInt(story,"CurrentNight"),Is.EqualTo(night));
-    yield return BoardFromHall();
+    yield return BoardFromHall(waitForTravel:night!=3);
+    if (night == 3) yield return Until(OverloadCue, "third-night plan starts at the first overload");
     if(night==4 && retryFinal)
     {
      yield return ClickEmergencyInTravel(story,false);
@@ -821,9 +837,8 @@ namespace GraduationProject.Tests
     }
     int planned=StoryInt(story,"HomeRide");
     Assert.That(planned,Is.InRange(night+2,night+3));
-    for(int ride=1;ride<planned;ride++) yield return FinishEncounter(recoverHijack:night>=3);
-    yield return WaitState("Arrived");
-    Assert.That(StoryInt(story,"CurrentRide"),Is.EqualTo(planned));
+    if (night == 3) yield return CompleteOverloadHold("SideRightOpen");
+    yield return VerifyPhysicalArrivals(story, planned, recoverHijack:night>=3);
     yield return WalkTo(new Vector3(0,.95f,-10.7f));
     yield return ClickAt(Control("HomeDoor"));
     if(night<4)
@@ -850,6 +865,24 @@ namespace GraduationProject.Tests
      Assert.That(oldText.gameObject.activeSelf,Is.False,"Legacy completion text stays behind the result");
     }
    }
+  }
+
+  private IEnumerator VerifyPhysicalArrivals(Component story, int planned, bool recoverHijack)
+  {
+   int arrivals=0;
+   for (;;)
+   {
+    yield return WaitState("Travelling");
+    yield return Until(()=>State=="Arrived" || (Find("AnomalyBehaviour")!=null && EncounterState()=="Diagnosis"),
+     "the next departure and travel reach a physical arrival",45);
+    arrivals++;
+    Assert.That(StoryInt(story,"CurrentRide"),Is.EqualTo(arrivals),"Each travelled arrival counts once");
+    if (State=="Arrived") break;
+    Assert.That(arrivals,Is.LessThan(planned),"The planned arrival must be genuine");
+    yield return FinishEncounter(recoverHijack);
+   }
+   Assert.That(arrivals,Is.EqualTo(planned));
+   TestContext.WriteLine($"Night {StoryInt(story,"CurrentNight")}: genuine eighth floor at physical arrival {arrivals} (planned {planned}).");
   }
 
   private IEnumerator VerifyOutsideVoices(string evidence)

@@ -33,6 +33,7 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
     private bool braking;
     private float brakeDistance, brakeTime;
     private GameObject insert;
+    private float? overloadReturnRise;
 
     private void Awake()
     {
@@ -43,6 +44,7 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
 
     // Park at the opaque concrete between two landing openings until released.
     public void HoldBetweenFloors(bool hold) => held = hold;
+    internal void SetOverloadReturnTravel(float? rise) => overloadReturnRise = rise;
 
     // A caller-owned, positioned view (for example a hand behind the car glass).
     // Its parent controls placement. Passing null restores the usual view.
@@ -61,6 +63,12 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
         if (insert)
         {
             Pose(false, floor, true);
+            return;
+        }
+        if (overloadReturnRise.HasValue)
+        {
+            carFloor = (landingFloor == 8 ? 8 : 1) + overloadReturnRise.Value;
+            Pose(true, landingFloor);
             return;
         }
         if (held)
@@ -177,6 +185,7 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
         for (int i = 0; i < storeys.Length; i++)
         {
             Transform tile = storeys[i];
+            if (tile == null) continue;
             if (tile.gameObject.activeSelf != showShaft) tile.gameObject.SetActive(showShaft);
             if (!showShaft) continue;
             double level = nearest + i - 1;
@@ -195,12 +204,13 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
         for (int i = 0; i < landingLeaves.Length; i++)
         {
             Transform leaf = landingLeaves[i];
+            if (leaf == null) continue;
             if (leaf.gameObject.activeSelf != visible) leaf.gameObject.SetActive(visible);
             if (!visible) continue;
             // Homecoming switches the playable hall just before the doors open.
             // The view through the still-closed eighth-floor door arrives earlier.
-            bool preview = clearLanding == 8 && !eighthHall.activeSelf;
-            if (arrivalViews[i].activeSelf != preview) arrivalViews[i].SetActive(preview);
+            bool preview = clearLanding == 8 && eighthHall != null && !eighthHall.activeSelf;
+            if (arrivalViews[i] != null && arrivalViews[i].activeSelf != preview) arrivalViews[i].SetActive(preview);
             Vector3 offset = showShaft ? Vector3.up * (float)((clearLanding - carFloor) * Pitch) : Vector3.zero;
             leaf.localPosition = landingOrigins[i] + leaf.parent.InverseTransformVector(offset);
         }
@@ -208,7 +218,8 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
 
     private void OnDisable()
     {
-        if (landingOrigins != null) Pose(false, indicator.CurrentDisplayedFloor);
+        // Scene unload can destroy the hall and its fittings before disabling this component.
+        if (landingOrigins != null && indicator != null) Pose(false, indicator.CurrentDisplayedFloor);
         if (insert) insert.SetActive(false);
     }
 }

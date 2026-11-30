@@ -138,7 +138,14 @@ public class RunManager : MonoBehaviour
         nightJourney.PrepareEncounterEnvironment();
         currentBeat = definition;
         Debug.Log($"[Run] Night {campaign.CurrentNight}, ride {campaign.CurrentRide}: {definition.DebugLabel}", this);
-        beatStateMachine.BeginBeat(definition, true);
+        beatStateMachine.BeginBeat(definition, true, campaign);
+    }
+
+    internal void BeginCampaignDeparture(BeatDefinition definition)
+    {
+        awaitingHomeReturn = false;
+        currentBeat = definition;
+        beatStateMachine.BeginBeat(definition, true, campaign);
     }
 
     internal void OfferCampaignHome() => awaitingHomeReturn = true;
@@ -257,8 +264,10 @@ public class RunManager : MonoBehaviour
 
         if (campaign != null && campaign.FullStory && nightJourney != null)
         {
+            bool firstDeparture = currentBeat != null && currentBeat.Category == AnomalyCategory.Overload;
             currentBeat = null;
-            nightJourney.BeginFollowingRide();
+            if (firstDeparture) nightJourney.ResumeFirstRide();
+            else nightJourney.BeginFollowingRide();
             return;
         }
 

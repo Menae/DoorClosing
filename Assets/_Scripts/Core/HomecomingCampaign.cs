@@ -12,6 +12,8 @@ public sealed class HomecomingCampaign : MonoBehaviour
         public AnomalyCategory[] shortOrder;
         public AnomalyCategory[] longOrder;
         public AnomalyCategory[] extensionPool;
+        public BeatDefinition firstDeparture;
+        public BeatDefinition lureFollowUp;
     }
 
     public const int LastNight = 4;
@@ -55,6 +57,7 @@ public sealed class HomecomingCampaign : MonoBehaviour
     private readonly System.Random random = new System.Random();
     private BeatDefinition lastPlanned;
     private bool returnOffered;
+    private bool usedLureFollowUp;
 
     public bool FullStory => enabled && playFullStory;
     public int CurrentNight { get; private set; }
@@ -64,6 +67,7 @@ public sealed class HomecomingCampaign : MonoBehaviour
     public int HomeRide { get; private set; }
     public int RemainingRides => Mathf.Max(0, HomeRide - CurrentRide);
     internal float NextEncounterTravelSeconds => upcoming.Count == 0 ? 0f : upcoming.Peek().TravelSeconds;
+    internal bool HasFirstDeparture => nights[CurrentNight].firstDeparture != null;
 
     internal void ResetStory() => RestoreNight(0);
     internal void RestoreNight(int night)
@@ -72,6 +76,7 @@ public sealed class HomecomingCampaign : MonoBehaviour
         ResetAttempt();
         CurrentNight = night;
         Attempt = 0;
+        usedLureFollowUp = false;
     }
 
     internal void AdvanceNight()
@@ -87,16 +92,38 @@ public sealed class HomecomingCampaign : MonoBehaviour
         var night = nights[CurrentNight];
         HomeRide = random.Next(night.homeRideRange.x, night.homeRideRange.y + 1);
         var order = HomeRide == night.homeRideRange.y ? night.longOrder : night.shortOrder;
-        for (int i = 0; i < HomeRide - 1; i++)
-            Enqueue(night, order != null && i < order.Length ? order[i] : (AnomalyCategory?)null);
+        int encounterCount = HomeRide - 1;
+        // The entrance incident and the first arrival belong to the same ride.
+        int firstLureSlot = night.firstDeparture != null ? 1 : 0;
+        int lureSlot = order is { Length: > 0 } || night.lureFollowUp == null ||
+            firstLureSlot >= encounterCount ? -1 : random.Next(firstLureSlot, encounterCount);
+        for (int i = 0; i < encounterCount; i++)
+        {
+            var category = order != null && i < order.Length ? order[i] : (AnomalyCategory?)null;
+            Enqueue(night, category, preferOpeningCue: i == lureSlot, avoidOpeningCue: lureSlot > i,
+                avoidLure: lureSlot == i + 1);
+        }
     }
 
     internal void BeginRide() => CurrentRide++;
 
     internal BeatDefinition TakeEncounter()
     {
-        if (upcoming.Count == 0) return null;
-        var definition = upcoming.Dequeue();
+        return upcoming.Count == 0 ? null : GetRunCopy(upcoming.Dequeue());
+    }
+
+    internal BeatDefinition FirstDeparture() => GetRunCopy(nights[CurrentNight].firstDeparture);
+
+    internal BeatDefinition GetLureFollowUp(BeatDefinition lure)
+    {
+        var definition = nights[CurrentNight].lureFollowUp;
+        return !usedLureFollowUp && definition != null && lure.LureCueVisibleOnOpening ? GetRunCopy(definition) : null;
+    }
+
+    internal void UseLureFollowUp() => usedLureFollowUp = true;
+
+    private BeatDefinition GetRunCopy(BeatDefinition definition)
+    {
         if (!copies.TryGetValue(definition, out var copy))
         {
             copy = definition.CopyForRun(nights[CurrentNight].graceScale);
@@ -129,7 +156,8 @@ public sealed class HomecomingCampaign : MonoBehaviour
         CurrentRide = HomeRide = 0;
     }
 
-    private void Enqueue(Night night, AnomalyCategory? category)
+    private void Enqueue(Night night, AnomalyCategory? category, bool preferOpeningCue = false,
+        bool avoidOpeningCue = false, bool avoidLure = false)
     {
         var candidates = new List<BeatDefinition>();
         foreach (var bank in new[] { firstNight, secondNight })
@@ -140,6 +168,12 @@ public sealed class HomecomingCampaign : MonoBehaviour
                 Array.IndexOf(night.extensionPool, definition.Category) >= 0)
                 candidates.Add(definition);
         }
+        if (preferOpeningCue && candidates.Exists(b => b.LureCueVisibleOnOpening))
+            candidates.RemoveAll(b => !b.LureCueVisibleOnOpening);
+        if (avoidOpeningCue && candidates.Exists(b => !b.LureCueVisibleOnOpening))
+            candidates.RemoveAll(b => b.LureCueVisibleOnOpening);
+        if (avoidLure && candidates.Exists(b => b.Category != AnomalyCategory.Lure))
+            candidates.RemoveAll(b => b.Category == AnomalyCategory.Lure);
         if (!category.HasValue)
         {
             if (!candidates.Exists(b => !mixedThisRound.Contains(b.Category))) mixedThisRound.Clear();

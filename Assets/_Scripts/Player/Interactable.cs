@@ -15,6 +15,7 @@ public class Interactable : MonoBehaviour
     private Color[] originalColors;
     private Color[] originalEmissionColors;
     private bool isHovered;
+    private bool isHeldOpen;
 
     public PlayerAction ActionType => actionType;
     public int FloorNumber => floorNumber;
@@ -37,6 +38,13 @@ public class Interactable : MonoBehaviour
         }
 
         isHovered = hovered;
+        ApplyHoverState();
+    }
+
+    internal void SetHeldOpen(bool held)
+    {
+        if (isHeldOpen == held) return;
+        isHeldOpen = held;
         ApplyHoverState();
     }
 
@@ -95,14 +103,15 @@ public class Interactable : MonoBehaviour
                 continue;
             }
 
-            if (isHovered)
+            if (isHovered || isHeldOpen)
             {
-                SetMaterialColor(material, hoverColor);
+                Color surface = isHeldOpen ? new Color(1f, .63f, .26f) : hoverColor;
+                SetMaterialColor(material, surface);
 
                 if (material.HasProperty("_EmissionColor"))
                 {
                     material.EnableKeyword("_EMISSION");
-                    material.SetColor("_EmissionColor", hoverColor * hoverEmissionIntensity);
+                    material.SetColor("_EmissionColor", surface * (isHeldOpen ? 1.2f : hoverEmissionIntensity));
                 }
             }
             else

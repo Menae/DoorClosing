@@ -41,6 +41,13 @@ public class ElevatorController : MonoBehaviour
     private Vector3 cameraShakeBaseLocalPosition;
     private Coroutine doorRoutine;
     private bool isTravelling;
+    private float overloadDrop;
+
+    internal void SetOverloadDrop(float offset)
+    {
+        overloadDrop = offset;
+        if (!isTravelling) ResetCameraShake();
+    }
 
     private void Awake()
     {
@@ -103,6 +110,12 @@ public class ElevatorController : MonoBehaviour
         StartDoorMove(0f, () => startedInside && passengerInside());
     }
 
+    internal void CloseDoorsToOverloadCue(System.Func<bool> passengerInside)
+    {
+        LastCloseObstructed = false;
+        StartDoorMove(.48f, passengerInside);
+    }
+
     public void SetTravelling(bool travelling)
     {
         if (isTravelling == travelling)
@@ -160,6 +173,7 @@ public class ElevatorController : MonoBehaviour
 
     private IEnumerator MoveDoors(float targetOpenAmount, System.Func<bool> canDepart = null)
     {
+        bool closing = targetOpenAmount < 1f;
         Vector3 leftStart = leftDoor != null ? leftDoor.localPosition : Vector3.zero;
         Vector3 rightStart = rightDoor != null ? rightDoor.localPosition : Vector3.zero;
         Vector3 leftTarget = Vector3.Lerp(leftDoorClosedLocalPosition, leftDoorClosedLocalPosition + leftDoorOpenLocalOffset, targetOpenAmount);
@@ -168,7 +182,7 @@ public class ElevatorController : MonoBehaviour
         // A repeated close on an already closed door must not reopen it during travel.
         // Keep obstruction handling for real movement and reference-free test fixtures.
         bool checkBeforeMoving = canDepart == null || doorSlideSeconds <= 0f || (!hasDistance && leftDoor != null && rightDoor != null);
-        if (targetOpenAmount == 0f && checkBeforeMoving &&
+        if (closing && checkBeforeMoving &&
             ((canDepart != null && !canDepart()) ||
              ((hasDistance || leftDoor == null || rightDoor == null) && IsDoorwayOccupied())))
         {
@@ -193,7 +207,7 @@ public class ElevatorController : MonoBehaviour
         {
             // Let a departure attempt begin closing, then check both the door sensor
             // and whether the passenger stayed fully in the cabin.
-            if (targetOpenAmount == 0f && (canDepart == null || elapsedSeconds > 0f) &&
+            if (closing && (canDepart == null || elapsedSeconds > 0f) &&
                 (IsDoorwayOccupied() || (canDepart != null && !canDepart())))
             {
                 LastCloseObstructed = true;
@@ -264,14 +278,14 @@ public class ElevatorController : MonoBehaviour
 
         float verticalOffset = Mathf.Sin(Time.time * cameraShakeFrequency) * cameraShakeAmplitude;
         float horizontalOffset = Mathf.Cos(Time.time * cameraShakeFrequency * 0.73f) * cameraShakeAmplitude * 0.5f;
-        cameraShakeTarget.localPosition = cameraShakeBaseLocalPosition + new Vector3(horizontalOffset, verticalOffset, 0f);
+        cameraShakeTarget.localPosition = cameraShakeBaseLocalPosition + new Vector3(horizontalOffset, verticalOffset + overloadDrop, 0f);
     }
 
     private void ResetCameraShake()
     {
         if (cameraShakeTarget != null)
         {
-            cameraShakeTarget.localPosition = cameraShakeBaseLocalPosition;
+            cameraShakeTarget.localPosition = cameraShakeBaseLocalPosition + Vector3.up * overloadDrop;
         }
     }
 }

@@ -2,8 +2,8 @@ using UnityEngine;
 
 public class ResponseEvaluator : MonoBehaviour
 {
-    internal enum Situation { ZeroTravel, Travel, ZeroHome, Home, Lure, Provocation, Hijack }
-    internal enum Response { Ignore, Continue, KeepOpen, RetryArrival, Depart, Stop, StopAndExtend, Ring, RingAndExtend, Extend, Correct, Wrong }
+    internal enum Situation { ZeroTravel, Travel, ZeroHome, Home, Lure, Provocation, Hijack, Overload }
+    internal enum Response { Ignore, Continue, KeepOpen, RetryArrival, Depart, Stop, StopAndExtend, Ring, RingAndExtend, Extend, Correct, Wrong, Hold, RetryDeparture, LeaveUnresolved }
 
     internal static Response Decide(Situation situation, PlayerAction action, bool cueReady = true)
     {
@@ -34,6 +34,17 @@ public class ResponseEvaluator : MonoBehaviour
             case Situation.Hijack:
                 if (action == PlayerAction.PressEmergencyStop) return Response.Correct;
                 return action == PlayerAction.None || action == PlayerAction.PressCall ? Response.Wrong : Response.Ignore;
+            case Situation.Overload:
+                switch (action)
+                {
+                    case PlayerAction.PressOpen: return Response.Hold;
+                    case PlayerAction.None: return Response.RetryDeparture;
+                    case PlayerAction.ExitCab: return Response.LeaveUnresolved;
+                    case PlayerAction.PressClose:
+                    case PlayerAction.PressEmergencyStop:
+                    case PlayerAction.PressCall: return Response.Wrong;
+                    default: return Response.Ignore;
+                }
             default:
                 return Response.Ignore;
         }
@@ -42,7 +53,8 @@ public class ResponseEvaluator : MonoBehaviour
     internal static Response DecideEncounter(AnomalyCategory category, PlayerAction action, bool cueReady)
     {
         var situation = category == AnomalyCategory.Lure ? Situation.Lure :
-            category == AnomalyCategory.Provocation ? Situation.Provocation : Situation.Hijack;
+            category == AnomalyCategory.Provocation ? Situation.Provocation :
+            category == AnomalyCategory.Overload ? Situation.Overload : Situation.Hijack;
         return Decide(situation, action, cueReady);
     }
 

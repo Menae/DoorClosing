@@ -67,6 +67,7 @@ namespace GraduationProject.Tests.Editor
         [TestCase("Lure", "Ignore Ignore Correct Ignore Wrong Wrong Wrong Wrong")]
         [TestCase("Provocation", "Correct Ignore Ignore Ignore Wrong Wrong Ignore Ignore")]
         [TestCase("Hijack", "Wrong Ignore Ignore Ignore Correct Wrong Ignore Ignore")]
+        [TestCase("Overload", "RetryDeparture Hold Wrong Ignore Wrong Wrong LeaveUnresolved Ignore")]
         public void ResponseTable_CoversAllInputs(string situation, string expected)
         {
             var actions = new[] { "None", "PressOpen", "PressClose", "PressFloor", "PressEmergencyStop", "PressCall", "ExitCab", "TouchHomeDoor" };
@@ -78,6 +79,7 @@ namespace GraduationProject.Tests.Editor
         [TestCase("Lure")]
         [TestCase("Provocation")]
         [TestCase("Hijack")]
+        [TestCase("Overload")]
         public void ResponseTable_IgnoresInputBeforeDecisiveCue(string situation)
         {
             foreach (string action in Enum.GetNames(GameAssembly.GetType("PlayerAction", true)))

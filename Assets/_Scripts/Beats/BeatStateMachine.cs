@@ -1,7 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
-public class BeatStateMachine : MonoBehaviour
+public partial class BeatStateMachine : MonoBehaviour
 {
     private const float MaxHijackStopSeconds = .8f;
     [SerializeField] private CabinInformationDisplay informationDisplay;
@@ -37,6 +37,7 @@ public class BeatStateMachine : MonoBehaviour
     private bool acceptsPlayerAction;
     private bool cueReady;
     private CabinPowerPresentation panelFeedback;
+    private HomecomingCampaign campaign;
 
     public bool IsPassengerInsideCabin => CabinOccupancy.FullyContains(cabin, passenger);
 
@@ -81,7 +82,7 @@ public class BeatStateMachine : MonoBehaviour
 
     public void BeginBeat(BeatDefinition def) => BeginBeat(def, false);
 
-    internal void BeginBeat(BeatDefinition def, bool travelAlreadyCompleted)
+    internal void BeginBeat(BeatDefinition def, bool travelAlreadyCompleted, HomecomingCampaign story = null)
     {
         if (def == null)
         {
@@ -95,15 +96,25 @@ public class BeatStateMachine : MonoBehaviour
         }
 
         CleanupCurrentAnomaly();
+        ResetOverload();
+        campaign = story;
         currentBeat = def;
         ClearPendingAction();
         acceptsPlayerAction = false;
         cueReady = false;
-        beatRoutine = StartCoroutine(RunBeat(def, travelAlreadyCompleted));
+        beatRoutine = StartCoroutine(def.Category == AnomalyCategory.Overload
+            ? RunDepartureOverload(def)
+            : RunBeat(def, travelAlreadyCompleted));
     }
 
     public void SubmitAction(PlayerAction action, int floorNumber = -1)
     {
+        if (overloadActive)
+        {
+            SubmitOverloadAction(action);
+            return;
+        }
+
         if (!acceptsPlayerAction || hasPendingAction)
         {
             return;
@@ -157,17 +168,34 @@ public class BeatStateMachine : MonoBehaviour
                 bool lureDoorsClosed = false;
                 if (def.Category == AnomalyCategory.Lure)
                 {
-                    yield return TryCloseLureDoors(closed => lureDoorsClosed = closed);
+                    var followUp = campaign?.GetLureFollowUp(def);
+                    yield return TryCloseLureDoors(closed => lureDoorsClosed = closed, forOverload: followUp != null);
                     if (!lureDoorsClosed)
                     {
                         reArrive = false;
                         continue;
                     }
+                    if (followUp != null)
+                    {
+                        campaign.UseLureFollowUp();
+                        OverloadResult result = OverloadResult.Death;
+                        yield return RunOverload(followUp, false, true, value => result = value);
+                        if (result != OverloadResult.ReturnToLure)
+                        {
+                            FinishOverload(result);
+                            yield break;
+                        }
+                        cueReady = true;
+                        diagnosisOutcome = BeatOutcome.WrongRevealed;
+                    }
                 }
 
-                yield return ResolveAndDepart(def, lureDoorsClosed);
-                GameEvents.RaiseBeatResolved(BeatOutcome.Correct);
-                yield break;
+                if (diagnosisOutcome == BeatOutcome.Correct)
+                {
+                    yield return ResolveAndDepart(def, lureDoorsClosed);
+                    GameEvents.RaiseBeatResolved(BeatOutcome.Correct);
+                    yield break;
+                }
             }
 
             if (diagnosisOutcome == BeatOutcome.Represented)
@@ -402,7 +430,7 @@ public class BeatStateMachine : MonoBehaviour
         onComplete?.Invoke(def.HasPassiveSuccess, false);
     }
 
-    private IEnumerator TryCloseLureDoors(System.Action<bool> onComplete, float deadline = float.PositiveInfinity)
+    private IEnumerator TryCloseLureDoors(System.Action<bool> onComplete, float deadline = float.PositiveInfinity, bool forOverload = false)
     {
         if (elevatorController == null)
         {
@@ -411,7 +439,8 @@ public class BeatStateMachine : MonoBehaviour
         }
 
         bool startedInside = IsPassengerInsideCabin;
-        elevatorController.CloseDoorsForDeparture(() => IsPassengerInsideCabin);
+        if (forOverload) elevatorController.CloseDoorsToOverloadCue(() => IsPassengerInsideCabin);
+        else elevatorController.CloseDoorsForDeparture(() => IsPassengerInsideCabin);
         // A valid departure may finish closing after the deadline. If the sensor
         // reopens the doors, the original deadline still applies.
         while (elevatorController.IsDoorMoving)

@@ -206,6 +206,12 @@ public class NormalJourneyController : MonoBehaviour
         StartTravel(duration > 0 ? duration : returnTravelSeconds, false);
     }
 
+    internal void ResumeFirstRide()
+    {
+        enabled = true;
+        StartTravel(travelSeconds, true);
+    }
+
     public void PresentHomeAfterEncounters()
     {
         if (!routeThroughEncounterRun)
@@ -257,7 +263,9 @@ public class NormalJourneyController : MonoBehaviour
     private IEnumerator CloseAndTravel()
     {
         ChangeState(JourneyState.Closing);
-        elevator.CloseDoors();
+        bool departureEncounter = FullStory && campaign.HasFirstDeparture;
+        if (departureEncounter && elevator.IsDoorOpen) elevator.CloseDoorsToOverloadCue(() => IsBodyInside);
+        else elevator.CloseDoors();
         while (elevator.IsDoorMoving) yield return null;
         if (elevator.LastCloseObstructed || !IsBodyInside)
         {
@@ -270,6 +278,12 @@ public class NormalJourneyController : MonoBehaviour
         {
             campaign.StartAttempt();
             campaign.BeginRide();
+            if (departureEncounter)
+            {
+                enabled = false;
+                encounterRun.BeginCampaignDeparture(campaign.FirstDeparture());
+                yield break;
+            }
         }
         StartTravel(travelSeconds, true);
     }

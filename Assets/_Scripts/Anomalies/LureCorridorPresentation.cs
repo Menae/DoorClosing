@@ -27,12 +27,22 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
     private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
     private LureAnomaly owner;
-    private bool hasSnapshot, revealing;
+    private bool hasSnapshot, revealing, overloadEscalation, escalationPaused;
     private float elapsed;
+    private float soundElapsed;
     private float previousVolume;
     private ReflectionProbe wetReflection;
     private float originalReflection;
     public bool IsRevealing => revealing;
+    internal void PauseEscalation(bool paused) => escalationPaused = paused;
+
+    internal void BeginOverloadEscalation()
+    {
+        if (!hasSnapshot || revealing) return;
+        overloadEscalation = true;
+        escalationPaused = true;
+        elapsed = 0;
+    }
 
     internal void Begin(LureAnomaly source)
     {
@@ -57,13 +67,16 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     internal void Reveal(LureAnomaly source)
     {
         if (!hasSnapshot || source != owner || revealing) return;
-        revealing = true; elapsed = 0;
+        revealing = true;
+        if (!overloadEscalation) elapsed = 0;
+        overloadEscalation = false;
+        soundElapsed = 0;
         if (drone != null && drone.clip != null) { drone.volume = 0; drone.Play(); }
     }
 
     private void Update()
     {
-        if (!revealing) return;
+        if ((!revealing && !overloadEscalation) || escalationPaused) return;
         elapsed += Time.deltaTime;
         float originalOutput = 0, currentOutput = 0;
         for (int i = 0; i < lamps.Length; i++)
@@ -88,7 +101,11 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         // The puddle's authored cubemap contains bright images of the overhead tubes.
         if (wetReflection != null && originalOutput > 0)
             wetReflection.intensity = originalReflection * currentOutput / originalOutput;
-        if (drone != null) drone.volume = droneVolume * Progress(elapsed, soundFadeSeconds);
+        if (revealing)
+        {
+            soundElapsed += Time.deltaTime;
+            if (drone != null) drone.volume = droneVolume * Progress(soundElapsed, soundFadeSeconds);
+        }
     }
 
     private static float Progress(float elapsed, float seconds) => elapsed < 0 ? 0 :
@@ -103,6 +120,8 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     private void RestoreState()
     {
         revealing = false;
+        overloadEscalation = false;
+        escalationPaused = false;
         if (!hasSnapshot) return;
         foreach (var lamp in lamps)
         {
