@@ -35,7 +35,6 @@ public class NormalJourneyController : MonoBehaviour
     private float activeTravelSeconds;
     private bool movingFloorDisplay;
     private int travelStartFloor, travelEndFloor;
-    private float travelSampleOrigin;
     private float stopRemaining;
     private bool homePresented;
     private Vector3 nightStartPosition;
@@ -83,20 +82,14 @@ public class NormalJourneyController : MonoBehaviour
             if (stopRemaining <= 0f)
             {
                 elevator.SetTravelling(true);
+                UpdateMovingFloorDisplay();
                 ChangeState(JourneyState.Travelling);
             }
         }
         else if (State == JourneyState.Travelling)
         {
             travelRemaining -= Time.deltaTime;
-            if (movingFloorDisplay)
-            {
-                float progress = Mathf.Clamp01(1f - travelRemaining / activeTravelSeconds);
-                elevator.SetTravelProgress(Mathf.Lerp(travelSampleOrigin, (travelEndFloor - 1) / 7f, progress));
-                int difference = travelEndFloor - travelStartFloor;
-                int steps = Mathf.FloorToInt(Mathf.Abs(difference) * progress);
-                indicator?.SetFloor(travelStartFloor + (difference < 0 ? -steps : steps));
-            }
+            UpdateMovingFloorDisplay();
             if (travelRemaining <= 0f || (FullStory && campaign.NextEncounterStopsDuringTravel &&
                 travelRemaining <= activeTravelSeconds * .5f))
             {
@@ -135,6 +128,8 @@ public class NormalJourneyController : MonoBehaviour
         if (Time.frameCount == changedFrame || State == JourneyState.Complete || elevator == null || encounterRun?.Restarting == true) return;
         if (State == JourneyState.Travelling || State == JourneyState.EmergencyStopped)
         {
+            if (movingFloorDisplay && travelEndFloor is >= 2 and <= 7 &&
+                indicator != null && indicator.CurrentDisplayedFloor != 8) return;
             var response = ResponseEvaluator.Decide(FullStory && routeThroughEncounterRun ?
                 ResponseEvaluator.Situation.Travel : ResponseEvaluator.Situation.ZeroTravel, action);
             if (State == JourneyState.EmergencyStopped &&
@@ -208,11 +203,13 @@ public class NormalJourneyController : MonoBehaviour
         enabled = true;
         campaign.BeginRide();
         float duration = campaign.NextEncounterTravelSeconds;
-        if (continueFloorDisplay)
+        travelStartFloor = indicator != null ? indicator.CurrentDisplayedFloor : 8;
+        travelEndFloor = campaign.NextEncounterFloor;
+        if (travelStartFloor != travelEndFloor)
         {
-            travelSampleOrigin = 1f - travelRemaining / activeTravelSeconds;
-            travelStartFloor = indicator != null ? indicator.CurrentDisplayedFloor : 4;
-            travelEndFloor = campaign.NextEncounterFloor;
+            // Short trips use 70% of the first 1-to-8 ride's time per floor.
+            duration = Mathf.Abs(travelEndFloor - travelStartFloor) * travelSeconds * .7f / 7f;
+            continueFloorDisplay = true;
         }
         StartTravel(duration > 0 ? duration : returnTravelSeconds, false, continueFloorDisplay);
     }
@@ -306,11 +303,21 @@ public class NormalJourneyController : MonoBehaviour
         {
             travelStartFloor = 1;
             travelEndFloor = 8;
-            travelSampleOrigin = 0f;
         }
         travelRemaining = activeTravelSeconds = duration;
         elevator.SetTravelling(true);
+        UpdateMovingFloorDisplay();
         ChangeState(JourneyState.Travelling);
+    }
+
+    private void UpdateMovingFloorDisplay()
+    {
+        if (!movingFloorDisplay) return;
+        float progress = Mathf.Clamp01(1f - travelRemaining / activeTravelSeconds);
+        elevator.SetTravelProgress(progress, travelEndFloor, travelStartFloor);
+        int difference = travelEndFloor - travelStartFloor;
+        int steps = Mathf.FloorToInt(Mathf.Abs(difference) * progress);
+        indicator?.SetFloor(travelStartFloor + (difference < 0 ? -steps : steps));
     }
 
     private IEnumerator DepartFromHome()

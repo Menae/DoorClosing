@@ -6,6 +6,7 @@ public partial class BeatStateMachine : MonoBehaviour
     private const float MaxHijackStopSeconds = .8f;
     [SerializeField] private CabinInformationDisplay informationDisplay;
     [SerializeField] private LureCorridorPresentation lurePresentation;
+    [SerializeField] private OtherHomePresentation otherHome;
     [Header("References")]
     [SerializeField] private BeatDefinition initialBeat;
     [SerializeField] private ResponseEvaluator responseEvaluator;
@@ -125,7 +126,7 @@ public partial class BeatStateMachine : MonoBehaviour
         }
 
         if (action == PlayerAction.None || action == PlayerAction.PressFloor || (currentBeat.Category != AnomalyCategory.Normal &&
-            ResponseEvaluator.DecideEncounter(currentBeat.Category, action, cueReady) == ResponseEvaluator.Response.Ignore))
+            ResponseEvaluator.DecideEncounter(currentBeat, action, cueReady) == ResponseEvaluator.Response.Ignore))
         {
             return;
         }
@@ -153,6 +154,7 @@ public partial class BeatStateMachine : MonoBehaviour
             if (reArrive) yield return ArriveForDiagnosis(def);
             SetState(BeatState.Diagnosis);
             if (reArrive) currentAnomaly?.OnDiagnosisStart();
+            if (reArrive && def.IsOtherHome) otherHome.StartInvitation();
             reArrive = true;
             bool completedPassively = false;
             yield return WaitForDiagnosisCommit(def, value => completedPassively = value);
@@ -212,6 +214,7 @@ public partial class BeatStateMachine : MonoBehaviour
             GameEvents.RaiseBeatResolved(BeatOutcome.WrongRevealed);
 
             SetState(BeatState.Reveal);
+            if (def.IsOtherHome) otherHome.Reveal();
             currentAnomaly?.OnReveal();
             yield return WaitForSecondsFromDefinition(def.RevealSeconds);
 
@@ -234,7 +237,8 @@ public partial class BeatStateMachine : MonoBehaviour
             }
 
             currentAnomaly?.OnGraceEnd(false);
-            CleanupCurrentAnomaly();
+            if (def.IsOtherHome) otherHome.HoldForDeathFade();
+            else CleanupCurrentAnomaly();
             GameEvents.RaiseBeatResolved(BeatOutcome.Death);
             beatRoutine = null;
             yield break;
@@ -246,9 +250,10 @@ public partial class BeatStateMachine : MonoBehaviour
         cueReady = false;
         SetState(BeatState.Arrive);
         SpawnAnomaly(def);
+        if (def.IsOtherHome) otherHome.Prepare(def);
         if (currentAnomaly is LureAnomaly arrivingLure) arrivingLure.PrepareArrival();
         floorIndicator?.SetFloor(def.DisplayFloor);
-        floorIndicator?.Flicker();
+        if (!def.IsOtherHome) floorIndicator?.Flicker();
 
         if (def.DoorsStayClosed)
         {
@@ -373,7 +378,7 @@ public partial class BeatStateMachine : MonoBehaviour
 
     private bool IsPastLureBoundary()
     {
-        if (passenger == null || cabin == null || lureSafetyBoundary == null) return false;
+        if (currentBeat.IsOtherHome || passenger == null || cabin == null || lureSafetyBoundary == null) return false;
         return Vector3.Dot(passenger.bounds.center - lureSafetyBoundary.position, lureSafetyBoundary.forward) > 0f;
     }
 
@@ -494,6 +499,7 @@ public partial class BeatStateMachine : MonoBehaviour
 
     private void CleanupCurrentAnomaly()
     {
+        if (otherHome != null) otherHome.Restore();
         if (currentAnomaly != null)
         {
             currentAnomaly.OnCleanup();
@@ -507,6 +513,8 @@ public partial class BeatStateMachine : MonoBehaviour
         currentAnomaly = null;
         currentAnomalyInstance = null;
     }
+
+    internal void ResetOtherHome() => otherHome?.Restore();
 
     private void SetState(BeatState newState)
     {

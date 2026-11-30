@@ -1,0 +1,8 @@
+SYS-004 別の階の玄関セット
+
+生成元　Assets/Editor/OtherHomeEntranceArt.cs（戸の金物の微小面を再照明できるよう法線を補正。敷居に漏れる光は影付きの補助灯で表現）
+生成先　Assets/Prefab/OtherHomeEntrance.prefab、Assets/Models/SYS004/
+
+元の805号室の鉄扉・室番号・プレートを転用。元のVIS-004メッシュから可動金物と伊藤の表札、固定枠・壁付け機器・ドアマットを分離。玄関脇の傘は既存802号室のモデルを複製。出典・利用条件はVIS-004-exterior.txt、室番号のフォントはNotoSansJP-OFL.txtによる。
+
+上がり框・靴箱・内廊下・奥の建具・照明器具は、Unity標準の立方体と既存のVIS-003・VIS-004・ApartmentVisualsの材質から構成。スリッポンの靴は断面から新規生成。SYS-004の新規形状・配置は生成AIによる本作向けの制作。新たな外部モデル・画像・素材の取り込みなし。既存材質の出典・利用条件はVIS-003-cabin-surfaces.txt、VIS-004-exterior.txt、およびSOURCES.txtによる。

@@ -36,6 +36,8 @@ public class ElevatorController : MonoBehaviour
     // Sample supplied to the motor sound and the view through the car doors.
     internal int TravelSampleFrame { get; private set; } = -1;
     internal float TravelSample { get; private set; }
+    internal int TravelOrigin { get; private set; } = 1;
+    internal int TravelDestination { get; private set; } = 8;
 
     private Vector3 leftDoorClosedLocalPosition;
     private Vector3 rightDoorClosedLocalPosition;
@@ -273,8 +275,12 @@ public class ElevatorController : MonoBehaviour
     }
 
     // Normal travel supplies its final braking envelope; encounters retain their own timing.
-    public void SetTravelProgress(float progress)
+    public void SetTravelProgress(float progress) => SetTravelProgress(progress, 8, 1);
+
+    internal void SetTravelProgress(float progress, int destination, int origin)
     {
+        TravelOrigin = origin;
+        TravelDestination = destination;
         TravelSampleFrame = Time.frameCount;
         TravelSample = Mathf.Clamp01(progress);
         driveTarget = Mathf.Lerp(1f, .15f, Mathf.InverseLerp(.88f, 1f, progress));

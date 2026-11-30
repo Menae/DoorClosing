@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 87e5e7fc8b334193b0f5575d786e27ac, type: 3}
+  m_Name: other_home_5
+  m_EditorClassIdentifier: Assembly-CSharp::BeatDefinition
+  debugLabel: Other home - 5
+  category: 0
+  correctAction: 1
+  correctFloorNumber: -1
+  travelSeconds: 2
+  revealSeconds: 1.5
+  graceSeconds: 11
+  passiveSuccessSeconds: 0
+  doorsStayClosed: 0
+  displayFloor: 5
+  otherHome:
+    firstInvitationSeconds: 3
+    finalInvitationSeconds: 9
+    ajarDegrees: 12
+    finalDegrees: 43
+    roomSuffix: 5
+    umbrella: 0
+    domesticLoop: {fileID: 8300000, guid: 103c36c146d7dc3408f6fdb87795b33a, type: 3}
+  hijackDeadlineSeconds: 0
+  anomalyPrefab: {fileID: 0}
+  presentationLocalPosition: {x: 0.63, y: 1.2, z: -6}
+  presentationLocalScale: {x: 0.65, y: 2.4, z: 0.65}
+  lureCueVisibleOnOpening: 0
+  overloadHoldSeconds: 4
+  overloadRetrySeconds: 3.5
+  overloadUnattendedAttempts: 3
+  overloadIntroductionMultiplier: 1.45
+  overloadReturnSeconds: 5.5
+  overloadWetFootprints: 0
+  entrapment:
+    stopStyle: 0
+    ringbackEvent: 0
+    brakingSeconds: 0
+    callDeadlineSeconds: 13
+    introductionMultiplier: 1.45
+    emergencyLightLevels:
+    - 0.9
+    - 0.58
+    - 0.32
+    graceLightLevel: 0.15
+    ringSeconds: 3.6
+    answerDelaySeconds: 0.5
+    restartAfterAnswerSeconds: 7.9
+    graceCallScale: 0.65

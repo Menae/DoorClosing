@@ -99,5 +99,28 @@ namespace GraduationProject.Tests.Editor
                 ready
             }).ToString();
         }
+
+        [TestCase(5)]
+        [TestCase(3)]
+        public void OtherHomeData_UsesTheEntireLureInputRow(int floor)
+        {
+            var beat = AssetDatabase.LoadMainAssetAtPath($"Assets/Data/other_home_{floor}.asset");
+            Assert.That(beat, Is.Not.Null);
+            var type = beat.GetType();
+            Assert.That(type.GetProperty("DisplayFloor").GetValue(beat), Is.EqualTo(floor));
+            Assert.That(type.GetProperty("GraceSeconds").GetValue(beat), Is.EqualTo(11f));
+            var decide = GameAssembly.GetType("ResponseEvaluator").GetMethod("DecideEncounter", BindingFlags.NonPublic | BindingFlags.Static);
+            foreach (string action in Enum.GetNames(GameAssembly.GetType("PlayerAction")))
+            {
+                object input = Enum.Parse(GameAssembly.GetType("PlayerAction"), action);
+                string expected = action switch {
+                    "PressClose" => "Correct",
+                    "TouchHomeDoor" or "PressEmergencyStop" or "PressCall" => "Wrong",
+                    _ => "Ignore"
+                };
+                Assert.That(decide.Invoke(null, new object[] { beat, input, true }).ToString(), Is.EqualTo(expected), action);
+                Assert.That(decide.Invoke(null, new object[] { beat, input, false }).ToString(), Is.EqualTo("Ignore"), action);
+            }
+        }
     }
 }

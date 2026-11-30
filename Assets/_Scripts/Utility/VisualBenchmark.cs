@@ -13,6 +13,11 @@ public sealed class VisualBenchmark : MonoBehaviour
 {
     private static readonly string[] Arguments = Environment.GetCommandLineArgs();
     public static bool Requested => Array.IndexOf(Arguments, "-vis-benchmark") >= 0;
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void MuteMeasurement()
+    {
+        if (Requested) AudioListener.volume = 0f;
+    }
 #if UNITY_EDITOR
     public const string PreviewKey = "Homecoming.VisualPreview";
 #endif
@@ -44,7 +49,8 @@ public sealed class VisualBenchmark : MonoBehaviour
         new View("eighth-hall", new Vector3(-.32f,1.6f,-1.16f), new Vector3(.35f,1.55f,1.92f), true),
         new View("corridor-805", new Vector3(0,1.6f,-1.65f), new Vector3(0,1.5f,-11.85f), true),
         new View("cabin-windows", new Vector3(.035f,1.58f,2.86f), new Vector3(0,1.51f,1.95f)),
-        new View("cabin-moving-shaft", new Vector3(.035f,1.58f,2.86f), new Vector3(0,1.51f,1.95f), shaft: true)
+        new View("cabin-moving-shaft", new Vector3(.035f,1.58f,2.86f), new Vector3(0,1.51f,1.95f), shaft: true),
+        new View("open-805", new Vector3(-.25f,1.58f,-11.16f), new Vector3(-.09f,1.04f,-13.1f), true, true)
     };
 
     [Serializable] private class Measurement
@@ -58,6 +64,7 @@ public sealed class VisualBenchmark : MonoBehaviour
     {
         public string utc, gpu, graphicsApi, quality, unity, scene;
         public int width, height;
+        public float listenerVolume;
         public List<Measurement> views = new List<Measurement>();
     }
 
@@ -115,7 +122,8 @@ public sealed class VisualBenchmark : MonoBehaviour
         yield return null;
         var report = new Report { utc = DateTime.UtcNow.ToString("o"), gpu = SystemInfo.graphicsDeviceName,
             graphicsApi = SystemInfo.graphicsDeviceType.ToString(), unity = Application.unityVersion,
-            quality = QualitySettings.names[index], scene = SceneManager.GetActiveScene().path };
+            quality = QualitySettings.names[index], scene = SceneManager.GetActiveScene().path,
+            listenerVolume = AudioListener.volume };
         var samples = new List<double>(8192);
         var timer = new Stopwatch();
         var gameCamera = Camera.main;
@@ -173,6 +181,10 @@ public sealed class VisualBenchmark : MonoBehaviour
         var roots = SceneManager.GetActiveScene().GetRootGameObjects();
         roots.Single(root => root.name == "EntranceHall").SetActive(!view.upstairs);
         roots.Single(root => root.name == "HomeCorridor").SetActive(view.upstairs);
+        var home = FindFirstObjectByType<OtherHomePresentation>();
+        home.Restore();
+        if (view.name == "open-805")
+            home.PreviewOpen(FindFirstObjectByType<HomecomingCampaign>().BenchmarkOtherHome);
         var doors = FindFirstObjectByType<ElevatorController>();
         doors.SetTravelling(view.shaft);
         if (view.open) doors.OpenDoors(); else doors.ResetDoorsClosed();

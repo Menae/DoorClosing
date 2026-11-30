@@ -140,6 +140,69 @@ namespace GraduationProject.Tests
             settings.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        [UnityTest, Category("Slow")]
+        public IEnumerator OtherHomeDraw_KeepsPhysicalArrivalCountAndFamilySpacing()
+        {
+            ConfigureOverloadNights();
+            using var setup = new SerializedObject(campaign);
+            var variants = setup.FindProperty("otherHomes");
+            variants.arraySize = 2;
+            for (int i = 0; i < 2; i++)
+                variants.GetArrayElementAtIndex(i).objectReferenceValue = AssetDatabase.LoadMainAssetAtPath(
+                    "Assets/Data/other_home_" + (i == 0 ? 5 : 3) + ".asset");
+            var nights = setup.FindProperty("nights");
+            var fourth = nights.GetArrayElementAtIndex(4);
+            fourth.FindPropertyRelative("firstEntrapment").objectReferenceValue =
+                AssetDatabase.LoadMainAssetAtPath("Assets/Data/entrapment_abrupt.asset");
+            fourth.FindPropertyRelative("laterEntrapment").objectReferenceValue =
+                AssetDatabase.LoadMainAssetAtPath("Assets/Data/entrapment_slow.asset");
+            for (int night = 1; night <= 4; night++)
+            {
+                Call("RestoreNight", night);
+                var seen = new HashSet<int>();
+                var positions = new HashSet<int>();
+                foreach (float chance in new[] { 0f, 1f })
+                {
+                    nights.GetArrayElementAtIndex(night).FindPropertyRelative("otherHomeChance").floatValue = chance;
+                    setup.ApplyModifiedPropertiesWithoutUndo();
+                    for (int attempt = 0; attempt < 64; attempt++)
+                    {
+                        Call("StartAttempt");
+                        int home = Count("HomeRide");
+                        Call("ExtendReturn", 2);
+                        int occurrences = 0;
+                        bool lastOther = false;
+                        string lastCategory = "";
+                        for (int ride = 1; ride < home + 2; ride++)
+                        {
+                            var beat = (Object)Call("TakeEncounter");
+                            int floor = (int)CampaignSaveTests.Get(beat, "DisplayFloor");
+                            bool other = (bool)CampaignSaveTests.Get(beat, "IsOtherHome");
+                            if (other)
+                            {
+                                Assert.That(lastCategory, Is.Not.EqualTo("Lure"));
+                                Assert.That(ride, Is.InRange(2, home - 1));
+                                Assert.That(Call("GetLureFollowUp", beat), Is.Null);
+                                seen.Add(floor);
+                                positions.Add(ride);
+                                occurrences++;
+                            }
+                            if (lastOther) Assert.That(Category(beat), Is.Not.EqualTo("Lure"));
+                            if (night == 2 && occurrences != 0 && ride == home - 1)
+                                Assert.That(Category(beat), Is.EqualTo("Hijack"), "Keep the authored final hijack");
+                            lastOther = other;
+                            lastCategory = Category(beat);
+                        }
+                        Assert.That(Call("TakeEncounter"), Is.Null);
+                        Assert.That(occurrences, Is.LessThanOrEqualTo(chance == 0 || night == 1 ? 0 : 1));
+                        yield return null;
+                    }
+                }
+                if (night >= 2) Assert.That(seen, Is.EquivalentTo(new[] { 3, 5 }));
+                if (night == 2) Assert.That(positions, Is.EquivalentTo(new[] { 2 }));
+            }
+        }
+
         [UnityTest]
         public IEnumerator FourthNight_EntrapmentOrderAndOneConfusablePairSurviveExtensions()
         {

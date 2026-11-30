@@ -27,6 +27,7 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
     private int driftOrigin;
     private double driftStart;
     private bool wasDrifting, stoppedInShaft, held;
+    private double? releasedCarFloor;
     private bool coasting;
     private double coastOrigin;
     private float coastSeconds;
@@ -43,7 +44,11 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
     }
 
     // Park at the opaque concrete between two landing openings until released.
-    public void HoldBetweenFloors(bool hold) => held = hold;
+    public void HoldBetweenFloors(bool hold)
+    {
+        if (held && !hold) releasedCarFloor = carFloor;
+        held = hold;
+    }
     internal void SetOverloadReturnTravel(float? rise) => overloadReturnRise = rise;
 
     // A caller-owned, positioned view (for example a hand behind the car glass).
@@ -82,6 +87,7 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
 
         if (!travelling)
         {
+            if (journey.State != NormalJourneyController.JourneyState.EmergencyStopped) releasedCarFloor = null;
             if (wasDrifting) stoppedInShaft = true;
             bool parked = elevator.IsDoorMoving || elevator.IsDoorOpen ||
                 journey.State == NormalJourneyController.JourneyState.WaitingForCall;
@@ -126,6 +132,7 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
         braking = false;
         if (direction != 0)
         {
+            releasedCarFloor = null;
             if (!wasDrifting || direction != previousDirection)
             {
                 driftOrigin = indicator.DriftOrigin;
@@ -147,14 +154,20 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
         else if (elevator.TravelSampleFrame == Time.frameCount)
         {
             coasting = false;
-            float distance = 7f * elevator.TravelSample;
-            carFloor = NormalCarFloor(distance);
-            landingFloor = distance < 3.5f ? 1 : 8;
+            int start = elevator.TravelOrigin, end = elevator.TravelDestination;
+            int span = Mathf.Abs(end - start);
+            float distance = span * elevator.TravelSample;
+            // A resumed ride starts with the car physically between the displayed storey and the next.
+            double origin = releasedCarFloor ?? start;
+            carFloor = span == 0 ? end : origin + (end - origin) * TravelDistance(distance, span) / span;
+            landingFloor = distance < span * .5f ? start : end;
+            if (elevator.TravelSample >= 1f) releasedCarFloor = null;
         }
         else
         {
             // No intermediate numerals on this ride. Follow the last landing with
             // uninterrupted concrete and pipes until the indicator resumes.
+            releasedCarFloor = null;
             if (!coasting)
             {
                 coasting = true;
@@ -169,14 +182,14 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
         Pose(true, landingFloor);
     }
 
-    private static double NormalCarFloor(float distance)
+    private static double TravelDistance(float distance, int span)
     {
         float sill = WindowHeight / Pitch;
-        if (distance < 1f) return 1 + (1f - sill) * distance * distance;
-        if (distance < 6f) return 1 + distance - sill;
-        // Hermite braking: match cruise velocity on entry, stop flush with floor 8.
-        float t = Mathf.Clamp01(distance - 6f);
-        return 7 - sill + t * (1 - t) * (1 - t) + (1 + sill) * t * t * (3 - 2 * t);
+        if (span <= 1) return Mathf.SmoothStep(0, span, distance);
+        if (distance < 1f) return (1f - sill) * distance * distance;
+        if (distance < span - 1) return distance - sill;
+        float t = Mathf.Clamp01(distance - (span - 1));
+        return span - 1 - sill + t * (1 - t) * (1 - t) + (1 + sill) * t * t * (3 - 2 * t);
     }
 
     private void Pose(bool showShaft, int clearLanding, bool hideLanding = false)

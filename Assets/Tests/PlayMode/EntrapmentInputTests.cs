@@ -16,6 +16,12 @@ namespace GraduationProject.Tests
         public IEnumerator Homecoming_EntrapmentAbruptStopIntercomAndRestart()
         {
             yield return LoadSavedNight(4);
+            // This test follows the intercom stop specifically to floor eight.
+            using (var setup = new SerializedObject(Find("HomecomingCampaign")))
+            {
+                setup.FindProperty("nights").GetArrayElementAtIndex(4).FindPropertyRelative("otherHomeChance").floatValue = 0;
+                setup.ApplyModifiedPropertiesWithoutUndo();
+            }
             yield return BoardFromHall();
             yield return CaptureEntrapmentNotice("EntrapmentNotice", "05-night4-notice.png");
             var motor = CampaignSaveTests.Field<AudioSource>(Find("ElevatorController"), "travelLoopAudioSource");

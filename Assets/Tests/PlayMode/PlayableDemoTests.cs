@@ -696,7 +696,13 @@ namespace GraduationProject.Tests
 
   private IEnumerator FinishEncounter(bool recoverHijack=false)
   {
-   yield return Until(()=>EncounterState()=="Diagnosis" && (Find("AnomalyBehaviour")!=null || OverloadCue() || EntrapmentCue()),"encounter diagnosis",45);
+   yield return Until(()=>EncounterState()=="Diagnosis" && (Find("AnomalyBehaviour")!=null || OtherHomeShowing() || OverloadCue() || EntrapmentCue()),"encounter diagnosis",45);
+   if (OtherHomeShowing())
+   {
+    yield return ClickAt(Control("SideRightClose"));
+    yield return Until(()=>!OtherHomeShowing(),"depart other home");
+    yield break;
+   }
    if (EntrapmentCue())
    {
     yield return ResolveEntrapmentByIntercom();
@@ -879,7 +885,7 @@ namespace GraduationProject.Tests
    {
     yield return WaitState("Travelling");
     yield return Until(()=>State=="Arrived" || (EncounterState()=="Diagnosis" &&
-      (Find("AnomalyBehaviour")!=null || EntrapmentCue())),
+      (Find("AnomalyBehaviour")!=null || OtherHomeShowing() || EntrapmentCue())),
      "the next ride reaches an arrival or an in-transit encounter",45);
     arrivals++;
     Assert.That(StoryInt(story,"CurrentRide"),Is.EqualTo(arrivals),"Each travelled arrival counts once");

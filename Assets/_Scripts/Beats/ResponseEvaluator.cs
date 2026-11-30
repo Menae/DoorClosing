@@ -54,8 +54,10 @@ public class ResponseEvaluator : MonoBehaviour
         }
     }
 
-    internal static Response DecideEncounter(AnomalyCategory category, PlayerAction action, bool cueReady)
+    internal static Response DecideEncounter(BeatDefinition definition, PlayerAction action, bool cueReady)
     {
+        if (definition.IsOtherHome && action == PlayerAction.ExitCab) return Response.Ignore;
+        var category = definition.Category;
         var situation = category == AnomalyCategory.Lure ? Situation.Lure :
             category == AnomalyCategory.Provocation ? Situation.Provocation :
             category == AnomalyCategory.Overload ? Situation.Overload :
@@ -76,7 +78,7 @@ public class ResponseEvaluator : MonoBehaviour
         }
 
         if (beatDefinition.Category != AnomalyCategory.Normal)
-            return DecideEncounter(beatDefinition.Category, action, true) == Response.Correct
+            return DecideEncounter(beatDefinition, action, true) == Response.Correct
                 ? BeatOutcome.Correct : BeatOutcome.WrongRevealed;
 
         if (action == PlayerAction.None)

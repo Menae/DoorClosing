@@ -21,6 +21,9 @@ public class BeatDefinition : ScriptableObject
     [Header("Floor Display")]
     [SerializeField] private int displayFloor = 1;
 
+    [Header("別階の自宅")]
+    [SerializeField] private OtherHomeSettings otherHome = new OtherHomeSettings();
+
     [Header("Anomaly")]
     [SerializeField, Min(0f)] private float hijackDeadlineSeconds;
     [SerializeField] private GameObject anomalyPrefab;
@@ -49,6 +52,20 @@ public class BeatDefinition : ScriptableObject
     public float PassiveSuccessSeconds => passiveSuccessSeconds;
     public bool DoorsStayClosed => doorsStayClosed;
     public int DisplayFloor => displayFloor;
+    internal bool IsOtherHome => category == AnomalyCategory.Lure && displayFloor >= 2 && displayFloor <= 7;
+    internal OtherHomeSettings OtherHome => otherHome;
+
+    [System.Serializable]
+    internal sealed class OtherHomeSettings
+    {
+        [Min(0)] public float firstInvitationSeconds = 3f;
+        [Min(0)] public float finalInvitationSeconds = 9f;
+        [Range(1, 30)] public float ajarDegrees = 12f;
+        [Range(1, 85)] public float finalDegrees = 43f;
+        [Range(0, 99)] public int roomSuffix = 5;
+        public bool umbrella;
+        public AudioClip domesticLoop;
+    }
     public float HijackDeadlineSeconds => hijackDeadlineSeconds;
     public GameObject AnomalyPrefab => anomalyPrefab;
     public Vector3 PresentationLocalPosition => presentationLocalPosition;
@@ -56,7 +73,7 @@ public class BeatDefinition : ScriptableObject
     public bool HasHijackDeadline => category == AnomalyCategory.Hijack && hijackDeadlineSeconds > 0f;
     public bool HasPassiveSuccess => category == AnomalyCategory.Provocation && passiveSuccessSeconds > 0f;
 
-    internal bool LureCueVisibleOnOpening => category == AnomalyCategory.Lure && lureCueVisibleOnOpening;
+    internal bool LureCueVisibleOnOpening => category == AnomalyCategory.Lure && !IsOtherHome && lureCueVisibleOnOpening;
     internal float OverloadHoldSeconds => overloadHoldSeconds;
     internal float OverloadRetrySeconds => overloadRetrySeconds;
     internal int OverloadUnattendedAttempts => overloadUnattendedAttempts;

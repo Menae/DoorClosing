@@ -16,6 +16,8 @@ public sealed class HomecomingCampaign : MonoBehaviour
         public BeatDefinition lureFollowUp;
         public BeatDefinition firstEntrapment;
         public BeatDefinition laterEntrapment;
+        [Tooltip("1回の挑戦で別階の自宅が1度出る確率。2夜は暴走で終わる並びの空き枠が上限。")]
+        [Range(0f, 1f)] public float otherHomeChance;
         public ConfusablePair[] confusablePairs = Array.Empty<ConfusablePair>();
     }
 
@@ -30,6 +32,7 @@ public sealed class HomecomingCampaign : MonoBehaviour
     // The two existing author banks are also the variant pool for every night.
     [SerializeField] private BeatDefinition[] firstNight;
     [SerializeField] private BeatDefinition[] secondNight;
+    [SerializeField] private BeatDefinition[] otherHomes = Array.Empty<BeatDefinition>();
     [SerializeField] private Night[] nights =
     {
         new Night { homeRideRange = new Vector2Int(1, 1) },
@@ -78,10 +81,14 @@ public sealed class HomecomingCampaign : MonoBehaviour
     public int HomeRide { get; private set; }
     public int RemainingRides => Mathf.Max(0, HomeRide - CurrentRide);
     internal float NextEncounterTravelSeconds => upcoming.Count == 0 ? 0f : upcoming.Peek().TravelSeconds;
-    internal int NextEncounterFloor => upcoming.Count == 0 ? 8 : upcoming.Peek().DisplayFloor;
+    // Entrapment interrupts the journey between floors. Its displayFloor is not a landing.
+    internal int NextEncounterFloor => upcoming.Count == 0 || NextEncounterStopsDuringTravel ? 8 : upcoming.Peek().DisplayFloor;
     internal bool NextEncounterStopsDuringTravel => upcoming.Count != 0 && upcoming.Peek().Category == AnomalyCategory.Entrapment;
     internal bool IntroducesEntrapment => Attempt == 1 && CurrentRide == 1 && nights[CurrentNight].firstEntrapment != null;
     internal bool HasFirstDeparture => nights[CurrentNight].firstDeparture != null;
+#if VIS_BENCHMARK || UNITY_EDITOR
+    internal BeatDefinition BenchmarkOtherHome => otherHomes[0];
+#endif
 
     internal void ResetStory() => RestoreNight(0);
     internal void RestoreNight(int night)
@@ -108,6 +115,48 @@ public sealed class HomecomingCampaign : MonoBehaviour
         HomeRide = random.Next(night.homeRideRange.x, night.homeRideRange.y + 1);
         var order = HomeRide == night.homeRideRange.y ? night.longOrder : night.shortOrder;
         int encounterCount = HomeRide - 1;
+        bool includeOtherHome = CurrentNight >= 2 && otherHomes.Length != 0 && RollOtherHome(night);
+        // Keep the physical arrival count. For a selected mixed night, draw a legal
+        // arrangement around its introductions, confusable pair and marked false floor.
+        // A custom Inspector composition may have no legal slot at all.
+        for (int draw = 0; ; draw++)
+        {
+            PlanEncounters(night, order, encounterCount);
+            if (!includeOtherHome || TryPlaceOtherHome(night) || CurrentNight == 2 || draw >= 63) break;
+            upcoming.Clear();
+            mixedThisRound.Clear();
+            confusableVariants.Clear();
+            lastPlanned = null;
+        }
+    }
+
+    private bool RollOtherHome(Night night)
+    {
+        if (CurrentNight != 2) return random.NextDouble() < night.otherHomeChance;
+        // Only some authored ride counts have a replaceable lure before the final hijack.
+        // Keep the uniform ride-count draw and distribute the per-attempt chance over those counts.
+        int eligible = 0;
+        bool thisCountEligible = false;
+        for (int ride = night.homeRideRange.x; ride <= night.homeRideRange.y; ride++)
+        {
+            var order = ride == night.homeRideRange.y ? night.longOrder : night.shortOrder;
+            int last = ride - 2;
+            if (last < 2 || order == null || last >= order.Length || order[last] != AnomalyCategory.Hijack) continue;
+            for (int i = 1; i < last; i++)
+            {
+                if (order[i] != AnomalyCategory.Lure || order[i - 1] == AnomalyCategory.Lure ||
+                    order[i + 1] == AnomalyCategory.Lure) continue;
+                eligible++;
+                if (ride == HomeRide) thisCountEligible = true;
+                break;
+            }
+        }
+        int counts = night.homeRideRange.y - night.homeRideRange.x + 1;
+        return thisCountEligible && random.NextDouble() < night.otherHomeChance * counts / eligible;
+    }
+
+    private void PlanEncounters(Night night, AnomalyCategory[] order, int encounterCount)
+    {
         if (night.firstEntrapment != null)
         {
             PlanEntrapmentNight(night, encounterCount);
@@ -123,6 +172,31 @@ public sealed class HomecomingCampaign : MonoBehaviour
             Enqueue(night, category, preferOpeningCue: i == lureSlot, avoidOpeningCue: lureSlot > i,
                 avoidLure: lureSlot == i + 1);
         }
+    }
+
+    private bool TryPlaceOtherHome(Night night)
+    {
+        // Substitute one optional arrival, preserving introductions, the marked chain and confusable pair.
+        var plan = upcoming.ToArray();
+        var slots = new List<int>();
+        for (int i = 1; i < plan.Length; i++)
+        {
+            var beat = plan[i];
+            if (beat.LureCueVisibleOnOpening && night.lureFollowUp != null ||
+                beat.Category == AnomalyCategory.Entrapment || confusableVariants.Contains(beat)) continue;
+            if (CurrentNight == 2 && beat.Category != AnomalyCategory.Lure) continue;
+            if (plan[i - 1].Category == AnomalyCategory.Lure ||
+                i + 1 < plan.Length && plan[i + 1].Category == AnomalyCategory.Lure) continue;
+            if (beat.Category != AnomalyCategory.Lure && Array.FindAll(plan, b => b.Category == beat.Category).Length == 1)
+                continue;
+            slots.Add(i);
+        }
+        if (slots.Count == 0) return false;
+        plan[slots[random.Next(slots.Count)]] = otherHomes[random.Next(otherHomes.Length)];
+        upcoming.Clear();
+        foreach (var beat in plan) upcoming.Enqueue(beat);
+        lastPlanned = plan[plan.Length - 1];
+        return true;
     }
 
     internal void BeginRide() => CurrentRide++;
@@ -213,7 +287,8 @@ public sealed class HomecomingCampaign : MonoBehaviour
         // newly inserted rides strictly before the next true arrival get encounters.
         int desired = returnOffered ? HomeRide - CurrentRide - 1 : upcoming.Count + rides;
         var night = nights[CurrentNight];
-        while (upcoming.Count < desired) Enqueue(night, null, avoidAdjacentCategories: night.firstEntrapment != null);
+        while (upcoming.Count < desired)
+            Enqueue(night, null, avoidAdjacentCategories: night.firstEntrapment != null || lastPlanned?.IsOtherHome == true);
     }
 
     internal void OfferReturn() => returnOffered = true;

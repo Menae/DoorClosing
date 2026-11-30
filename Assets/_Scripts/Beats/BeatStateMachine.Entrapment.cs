@@ -49,7 +49,7 @@ public partial class BeatStateMachine
         PlayerAction action = hasPendingAction ? pendingAction.Action : PlayerAction.None;
         SetState(BeatState.Committed);
         if (action != PlayerAction.None) GameEvents.RaisePlayerCommitted(action);
-        bool recovering = ResponseEvaluator.DecideEncounter(definition.Category, action, true) != ResponseEvaluator.Response.Correct;
+        bool recovering = ResponseEvaluator.DecideEncounter(definition, action, true) != ResponseEvaluator.Response.Correct;
         if (recovering)
         {
             GameEvents.RaiseBeatResolved(BeatOutcome.WrongRevealed);
