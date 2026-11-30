@@ -45,6 +45,20 @@ namespace GraduationProject.Tests.Editor
             }
         }
 
+        [TestCase("CommonFluorescent")]
+        [TestCase("AgingFluorescent")]
+        [TestCase("CabinLightPanel")]
+        public void FixtureMaterials_UseTheirAuthoredEmission(string assetName)
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>("Assets/Material/" + assetName + ".mat");
+            Assert.That(material, Is.Not.Null);
+            Assert.That(material.IsKeywordEnabled("_EMISSION"), Is.True,
+                "A positive emission color alone leaves a URP Lit diffuser unlit.");
+            Assert.That(material.GetColor("_EmissionColor").maxColorComponent, Is.GreaterThan(0));
+            if (assetName == "AgingFluorescent")
+                Assert.That(material.GetTexture("_EmissionMap"), Is.Not.Null);
+        }
+
         // Columns: wait, open, close, floor, emergency stop, intercom, cross 803, touch 805.
         [TestCase("ZeroTravel", "Continue Ignore Ignore Ignore Stop Ring Ignore Ignore")]
         [TestCase("Travel", "Continue Ignore Ignore Ignore StopAndExtend RingAndExtend Ignore Ignore")]

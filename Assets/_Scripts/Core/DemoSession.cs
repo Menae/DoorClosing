@@ -62,6 +62,15 @@ public sealed partial class DemoSession : MonoBehaviour
         colorAdjustments.postExposure.overrideState = true;
         view.GetUniversalAdditionalCameraData().renderPostProcessing = true;
         CreateCanvas();
+#if VIS_BENCHMARK || UNITY_EDITOR
+        if (VisualBenchmark.Active)
+        {
+            // The measurement and capture fixture never opens a player's save or takes the cursor.
+            player.enabled = false;
+            overlay.SetActive(false);
+            return;
+        }
+#endif
         InitializePersistence();
         SetMenu(true);
         ShowTitle();
@@ -83,6 +92,9 @@ public sealed partial class DemoSession : MonoBehaviour
 
     private void OnApplicationFocus(bool focused)
     {
+#if VIS_BENCHMARK || UNITY_EDITOR
+        if (VisualBenchmark.Active) return;
+#endif
 #if UNITY_EDITOR
         if (IgnoreFocusForTests) return;
 #endif

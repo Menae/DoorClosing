@@ -6,7 +6,7 @@ public sealed class CabinPowerPresentation : MonoBehaviour
 {
     [SerializeField] private Light cabinLight;
     [SerializeField, Range(.35f, 1)] private float diagnosisBrightness = .85f;
-    [SerializeField, Range(.35f, 1)] private float revealedBrightness = .65f;
+    [SerializeField, Range(0, 1)] private float revealedBrightness = .65f;
     [SerializeField, Min(.1f)] private float fadeSeconds = 1.1f;
     [Header("通話とダメだった合図")]
     [SerializeField] private AudioSource callAudio;

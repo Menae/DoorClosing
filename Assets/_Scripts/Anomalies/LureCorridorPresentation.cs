@@ -30,12 +30,16 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     private bool hasSnapshot, revealing;
     private float elapsed;
     private float previousVolume;
+    private ReflectionProbe wetReflection;
+    private float originalReflection;
     public bool IsRevealing => revealing;
 
     internal void Begin(LureAnomaly source)
     {
         RestoreState();
         owner = source; hasSnapshot = true; revealing = false;
+        wetReflection = source.GetComponentInChildren<ReflectionProbe>(true);
+        if (wetReflection != null) originalReflection = wetReflection.intensity;
         foreach (var lamp in lamps)
         {
             if (lamp == null) continue;
@@ -61,12 +65,18 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     {
         if (!revealing) return;
         elapsed += Time.deltaTime;
+        float originalOutput = 0, currentOutput = 0;
         for (int i = 0; i < lamps.Length; i++)
         {
             var lamp = lamps[i]; if (lamp == null) continue;
             float t = Progress(elapsed - i * lampInterval, fadeSeconds);
             float scale = Mathf.Lerp(1, remainingLight, t);
-            if (lamp.light != null) lamp.light.intensity = lamp.intensity * scale;
+            if (lamp.light != null)
+            {
+                lamp.light.intensity = lamp.intensity * scale;
+                originalOutput += lamp.intensity;
+                currentOutput += lamp.light.intensity;
+            }
             if (lamp.diffuser != null)
             {
                 lamp.diffuser.GetPropertyBlock(lamp.working);
@@ -75,6 +85,9 @@ public sealed class LureCorridorPresentation : MonoBehaviour
                 lamp.diffuser.SetPropertyBlock(lamp.working);
             }
         }
+        // The puddle's authored cubemap contains bright images of the overhead tubes.
+        if (wetReflection != null && originalOutput > 0)
+            wetReflection.intensity = originalReflection * currentOutput / originalOutput;
         if (drone != null) drone.volume = droneVolume * Progress(elapsed, soundFadeSeconds);
     }
 
@@ -98,6 +111,8 @@ public sealed class LureCorridorPresentation : MonoBehaviour
             if (lamp.diffuser != null) lamp.diffuser.SetPropertyBlock(lamp.original);
         }
         if (drone != null) { drone.Stop(); drone.volume = previousVolume; }
+        if (wetReflection != null) wetReflection.intensity = originalReflection;
+        wetReflection = null;
         hasSnapshot = false; owner = null;
     }
     private void OnDisable() => RestoreState();

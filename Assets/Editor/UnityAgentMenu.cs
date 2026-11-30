@@ -25,6 +25,8 @@ namespace GraduationProject.EditorTools
         };
         private static readonly string[] BuildSettingsFiles = {
             "Assets/Settings/PC_RPAsset.asset",
+            "Assets/Settings/Mobile_RPAsset.asset",
+            "Assets/Settings/Medium_RPAsset.asset",
             "Assets/Settings/UniversalRenderPipelineGlobalSettings.asset",
             "ProjectSettings/ProjectSettings.asset",
             "ProjectSettings/UnityConnectSettings.asset",
@@ -36,6 +38,12 @@ namespace GraduationProject.EditorTools
         {
             Runner = ScriptableObject.CreateInstance<TestRunnerApi>();
             Runner.RegisterCallbacks(new Results());
+            EditorApplication.playModeStateChanged += state =>
+            {
+                if (state == PlayModeStateChange.EnteredEditMode) SessionState.EraseBool(VisualBenchmark.PreviewKey);
+            };
+            UnityEditor.Compilation.CompilationPipeline.compilationFinished += _ => SessionState.EraseBool(VisualBenchmark.PreviewKey);
+            if (!EditorApplication.isPlayingOrWillChangePlaymode) SessionState.EraseBool(VisualBenchmark.PreviewKey);
             EditorApplication.update += ArchiveGeneratedTestMetadata;
             EditorApplication.delayCall += TryConnectLocalMcp;
         }
@@ -247,10 +255,26 @@ namespace GraduationProject.EditorTools
             RequireCleanEditMode();
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64 || !File.Exists(HomecomingSceneBuilder.ScenePath))
                 throw new InvalidOperationException("Requires Windows64 and the saved Homecoming scene.");
-            EditorApplication.delayCall += () => BuildWindows(new[] { HomecomingSceneBuilder.ScenePath }, false);
+            EditorApplication.delayCall += () => BuildWindows(new[] { HomecomingSceneBuilder.ScenePath }, BuildOptions.None);
         }
 
-        private static void BuildWindows(string[] requestedScenes, bool development = true)
+        [MenuItem("Tools/Unity Agent/Build Homecoming Benchmark")]
+        public static void RequestHomecomingBenchmark()
+        {
+            RequireCleanEditMode();
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64)
+                throw new InvalidOperationException("Requires Windows64.");
+            EditorApplication.update -= BuildBenchmark;
+            EditorApplication.update += BuildBenchmark;
+        }
+
+        private static void BuildBenchmark()
+        {
+            EditorApplication.update -= BuildBenchmark;
+            BuildWindows(new[] { HomecomingSceneBuilder.ScenePath }, BuildOptions.None, new[] { "VIS_BENCHMARK" });
+        }
+
+        private static void BuildWindows(string[] requestedScenes, BuildOptions options = BuildOptions.Development, string[] extraDefines = null)
         {
             RequireCleanEditMode();
             if (TestMetadata.Any(p => File.Exists(Path.Combine(Root, p))))
@@ -261,7 +285,8 @@ namespace GraduationProject.EditorTools
             Directory.CreateDirectory(directory);
             var statusFile = Path.Combine(directory, "build.json");
             var info = new BuildInfo { utc = DateTime.UtcNow.ToString("o"), unity = Application.unityVersion,
-                project = Root, scenes = scenes, development = development, status = "Running", executable = Path.Combine(directory, "GraduationProject.exe") };
+                project = Root, scenes = scenes, development = (options & BuildOptions.Development) != 0,
+                extraScriptingDefines = extraDefines ?? Array.Empty<string>(), status = "Running", executable = Path.Combine(directory, "GraduationProject.exe") };
             File.WriteAllText(statusFile, JsonUtility.ToJson(info, true));
             var originalSettings = BuildSettingsFiles.Where(p => File.Exists(Path.Combine(Root, p)))
                 .ToDictionary(p => p, p => File.ReadAllBytes(Path.Combine(Root, p)));
@@ -277,7 +302,8 @@ namespace GraduationProject.EditorTools
                 {
                     scenes = scenes, locationPathName = info.executable,
                     target = BuildTarget.StandaloneWindows64,
-                    options = (development ? BuildOptions.Development : BuildOptions.None) | BuildOptions.StrictMode | BuildOptions.DetailedBuildReport
+                    extraScriptingDefines = info.extraScriptingDefines,
+                    options = options | BuildOptions.StrictMode | BuildOptions.DetailedBuildReport
                 });
                 info.status = report.summary.result.ToString();
                 info.errors = report.summary.totalErrors;
@@ -341,7 +367,7 @@ namespace GraduationProject.EditorTools
         {
             public bool development;
             public string utc, unity, project, status, executable, error;
-            public string[] scenes;
+            public string[] scenes, extraScriptingDefines;
             public int errors, warnings;
             public double seconds;
             public ulong bytes;

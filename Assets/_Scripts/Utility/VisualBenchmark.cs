@@ -1,0 +1,172 @@
+#if VIS_BENCHMARK || UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public sealed class VisualBenchmark : MonoBehaviour
+{
+    private static readonly string[] Arguments = Environment.GetCommandLineArgs();
+    public static bool Requested => Array.IndexOf(Arguments, "-vis-benchmark") >= 0;
+#if UNITY_EDITOR
+    public const string PreviewKey = "Homecoming.VisualPreview";
+#endif
+    public static bool Active
+    {
+        get
+        {
+#if UNITY_EDITOR
+            if (UnityEditor.SessionState.GetBool(PreviewKey, false)) return true;
+#endif
+            return Requested;
+        }
+    }
+
+    private struct View
+    {
+        public string name;
+        public Vector3 eye, target;
+        public bool upstairs, open;
+        public View(string name, Vector3 eye, Vector3 target, bool upstairs = false, bool open = false)
+        { this.name = name; this.eye = eye; this.target = target; this.upstairs = upstairs; this.open = open; }
+    }
+
+    // Positions are camera eye points in the two mutually exclusive floor layouts.
+    private static readonly View[] Views = {
+        new View("entrance", new Vector3(-.85f,1.6f,-9.05f), new Vector3(-.45f,1.5f,-5f)),
+        new View("first-hall", new Vector3(-2.1f,1.6f,-3.6f), new Vector3(.15f,1.55f,1.95f)),
+        new View("cabin-open", new Vector3(-.70f,1.6f,4.65f), new Vector3(.25f,1.7f,1.85f), false, true),
+        new View("eighth-hall", new Vector3(-.85f,1.6f,-1.75f), new Vector3(.35f,1.55f,1.92f), true),
+        new View("corridor-805", new Vector3(.55f,1.6f,.65f), new Vector3(-.1f,1.62f,-11.85f), true)
+    };
+
+    [Serializable] private class Measurement
+    {
+        public string view;
+        public int frames;
+        public double seconds, averageFps, p95Milliseconds;
+    }
+
+    [Serializable] private class Report
+    {
+        public string utc, gpu, graphicsApi, quality, unity, scene;
+        public int width, height;
+        public List<Measurement> views = new List<Measurement>();
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void StartIfRequested()
+    {
+        if (Requested && SceneManager.GetActiveScene().name == "Homecoming")
+            new GameObject("VIS benchmark").AddComponent<VisualBenchmark>();
+    }
+
+    private static string Argument(string key, string fallback)
+    {
+        int index = Array.IndexOf(Arguments, key);
+        if (index < 0) return fallback;
+        if (index + 1 >= Arguments.Length || Arguments[index + 1].StartsWith("-"))
+            throw new ArgumentException("Missing value for " + key);
+        return Arguments[index + 1];
+    }
+
+    private IEnumerator Start()
+    {
+        // Propagate invalid configurations and I/O errors as a failing process, even in windowed runs.
+        var run = Measure();
+        while (true)
+        {
+            object instruction;
+            try
+            {
+                if (!run.MoveNext()) break;
+                instruction = run.Current;
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogException(ex);
+                Application.Quit(1);
+                yield break;
+            }
+            yield return instruction;
+        }
+        Application.Quit(0);
+    }
+
+    private IEnumerator Measure()
+    {
+        Application.runInBackground = true;
+        string quality = Argument("-vis-quality", "High");
+        int index = Array.FindIndex(QualitySettings.names, n => string.Equals(n, quality, StringComparison.OrdinalIgnoreCase));
+        if (index < 0) throw new ArgumentException("Unknown quality: " + quality);
+        QualitySettings.SetQualityLevel(index, true);
+        QualitySettings.vSyncCount = 0;
+        Application.targetFrameRate = -1;
+        int width = int.Parse(Argument("-screen-width", "1920"));
+        int height = int.Parse(Argument("-screen-height", "1080"));
+        Screen.SetResolution(width, height, FullScreenMode.Windowed);
+        yield return null;
+        var report = new Report { utc = DateTime.UtcNow.ToString("o"), gpu = SystemInfo.graphicsDeviceName,
+            graphicsApi = SystemInfo.graphicsDeviceType.ToString(), unity = Application.unityVersion,
+            quality = QualitySettings.names[index], scene = SceneManager.GetActiveScene().path };
+        var samples = new List<double>(8192);
+        var timer = new Stopwatch();
+        foreach (var view in Views)
+        {
+            SetView(view);
+            if (view.open)
+            {
+                var doors = FindFirstObjectByType<ElevatorController>();
+                double deadline = Time.realtimeSinceStartupAsDouble + 8;
+                while (!doors.IsDoorOpen && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+                if (!doors.IsDoorOpen) throw new InvalidOperationException("Cabin door did not open before sampling.");
+            }
+            yield return new WaitForSecondsRealtime(2f);
+            if (Screen.width != width || Screen.height != height)
+                throw new InvalidOperationException($"Requested {width}x{height}, drawable is {Screen.width}x{Screen.height}");
+            samples.Clear();
+            timer.Restart();
+            double previous = 0;
+            while (previous < 3)
+            {
+                yield return null;
+                double now = timer.Elapsed.TotalSeconds;
+                samples.Add((now - previous) * 1000);
+                previous = now;
+            }
+            timer.Stop();
+            samples.Sort();
+            report.views.Add(new Measurement { view = view.name, frames = samples.Count, seconds = previous,
+                averageFps = samples.Count / previous, p95Milliseconds = samples[(int)Math.Ceiling(samples.Count * .95) - 1] });
+        }
+        report.width = Screen.width;
+        report.height = Screen.height;
+        string path = Path.GetFullPath(Argument("-vis-output", "vis-benchmark.json"));
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        File.WriteAllText(path, JsonUtility.ToJson(report, true));
+    }
+
+    private static void SetView(View view)
+    {
+        var roots = SceneManager.GetActiveScene().GetRootGameObjects();
+        roots.Single(root => root.name == "EntranceHall").SetActive(!view.upstairs);
+        roots.Single(root => root.name == "HomeCorridor").SetActive(view.upstairs);
+        var doors = FindFirstObjectByType<ElevatorController>();
+        if (view.open) doors.OpenDoors(); else doors.ResetDoorsClosed();
+        var cam = Camera.main;
+        cam.transform.SetPositionAndRotation(view.eye, Quaternion.LookRotation(view.target - view.eye));
+    }
+
+#if UNITY_EDITOR
+    public static void Preview(int index)
+    {
+        if (!Application.isPlaying || !Active) throw new InvalidOperationException("Requires a visual preview in Play Mode.");
+        SetView(Views[index]);
+    }
+#endif
+}
+#endif
