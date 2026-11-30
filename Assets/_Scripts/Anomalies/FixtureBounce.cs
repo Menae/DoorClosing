@@ -6,10 +6,10 @@ using UnityEngine;
 public sealed class FixtureBounce : MonoBehaviour
 {
     [SerializeField] private Light reflectedLight;
-    [SerializeField] private float nominalIntensity = 1f;
-    [SerializeField] private float reflectedIntensity = 1f;
     [SerializeField] private Renderer[] diffusers;
+    [SerializeField] private ReflectionProbe reflection;
     private Light source;
+    private float nominalIntensity, reflectedIntensity, probeIntensity;
     private MaterialPropertyBlock block;
     private float lastScale = -1;
     private Color lastColor;
@@ -19,6 +19,9 @@ public sealed class FixtureBounce : MonoBehaviour
     private void Awake()
     {
         source = GetComponent<Light>();
+        nominalIntensity = source != null ? source.intensity : 0;
+        reflectedIntensity = reflectedLight != null ? reflectedLight.intensity : 0;
+        probeIntensity = reflection != null ? reflection.intensity : 0;
         block = new MaterialPropertyBlock();
     }
 
@@ -26,15 +29,23 @@ public sealed class FixtureBounce : MonoBehaviour
 
     private void LateUpdate()
     {
-        float scale = source.enabled ? source.intensity / Mathf.Max(.001f, nominalIntensity) : 0;
+        if (source == null) return;
+        float scale = source.enabled && nominalIntensity > 0 ? source.intensity / nominalIntensity : 0;
         if (scale == lastScale && source.color == lastColor) return;
         lastScale = scale;
         lastColor = source.color;
-        reflectedLight.intensity = reflectedIntensity * scale;
-        reflectedLight.color = source.color;
+        if (reflection != null) reflection.intensity = probeIntensity * scale;
+        if (reflectedLight != null)
+        {
+            reflectedLight.intensity = reflectedIntensity * scale;
+            reflectedLight.color = source.color;
+        }
+        if (diffusers == null) return;
         foreach (var diffuser in diffusers)
         {
+            if (diffuser == null) continue;
             var material = diffuser.sharedMaterial;
+            if (material == null) continue;
             diffuser.GetPropertyBlock(block);
             block.SetColor(Emission, material.GetColor(Emission) * scale);
             block.SetColor(Surface, material.GetColor(Surface) * Mathf.Lerp(.1f, 1f, scale));

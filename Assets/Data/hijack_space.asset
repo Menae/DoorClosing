@@ -23,6 +23,6 @@ MonoBehaviour:
   doorsStayClosed: 1
   displayFloor: 8
   hijackDeadlineSeconds: 6
-  anomalyPrefab: {fileID: 6867225402724260556, guid: d2d226f7fbf84254299f5b6d48954c50, type: 3}
+  anomalyPrefab: {fileID: 7703879864652680008, guid: ded90f9ec1288d246a6bdd5eaed00eaa, type: 3}
   presentationLocalPosition: {x: 0, y: 0, z: 0}
   presentationLocalScale: {x: 1, y: 1, z: 1}

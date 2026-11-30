@@ -21,6 +21,7 @@ namespace GraduationProject.Tests
   // At Homecoming's 4 m/s sprint speed, each step stays inside the 0.24 m waypoint diameter.
   private const float MaxFastForwardStep = .05f;
   private const float RecoveryMeasurementStep = .008f;
+  private static readonly Vector3 CabinStandingPoint = new Vector3(0, .95f, 2.89f);
   private Scene fixtureScene;
   private Mouse mouse;
   private Keyboard keyboard;
@@ -219,6 +220,41 @@ namespace GraduationProject.Tests
    yield return VerifyFiveNights(Find("HomecomingCampaign"),1,true);
   }
 
+  [UnityTest, Category(SlowCategory)] public IEnumerator Homecoming_MountedAnnouncementApproachAndPanelClick_UseInputSystem()
+  {
+   yield return LoadSavedNight(2);
+   // Night two starts with a provocation. Select the mounted-display variant for this play instance.
+   using (var settings = new UnityEditor.SerializedObject(Find("HomecomingCampaign")))
+   {
+    var mounted = UnityEditor.AssetDatabase.LoadMainAssetAtPath("Assets/Data/provocation.asset");
+    Assert.That(mounted, Is.Not.Null);
+    foreach (string name in new[] { "firstNight", "secondNight" })
+    {
+     var bank = settings.FindProperty(name);
+     for (int i = 0; i < bank.arraySize; i++)
+     {
+      var entry = bank.GetArrayElementAtIndex(i);
+      if (entry.objectReferenceValue?.name == "provocation_voice") entry.objectReferenceValue = mounted;
+     }
+    }
+    settings.ApplyModifiedPropertiesWithoutUndo();
+   }
+   yield return BoardFromHall();
+   var display = Find("CabinInformationDisplay");
+   bool Announcing() => (bool)CampaignSaveTests.Get(display, "IsShowingAnnouncement");
+   yield return Until(Announcing, "mounted announcement starts", 45);
+   var frontLeft = new Vector3(-.46f, player.position.y, display.transform.position.z);
+   yield return WalkTo(frontLeft);
+   Assert.That(player.position.x, Is.LessThan(-.35f), "The player's head must pass the old stand-in collider");
+   Assert.That(player.position.z, Is.EqualTo(frontLeft.z).Within(.14f));
+   yield return Aim(display.transform.position);
+   Assert.That(Announcing(), Is.True);
+   TestContext.WriteLine($"Mounted announcement reached at {player.position:F3}, eye {camera.transform.position:F3}");
+   Assert.That(EncounterState(), Is.EqualTo("Diagnosis"));
+   yield return ClickAt(Control("Emergency"));
+   yield return Until(() => EncounterState() == "Grace", "physical emergency button triggers the revealed announcement");
+  }
+
   [UnityTest, Category(SlowCategory)] public IEnumerator Homecoming_NormalStopAndIntercom_ExtendReturnByOneEach_UseInputSystem()
   {
    yield return LoadSavedNight(1);
@@ -358,7 +394,7 @@ namespace GraduationProject.Tests
    yield return WalkTo(new Vector3(0,.95f,-6.2f)); yield return WalkTo(new Vector3(0,.95f,-3.5f));
    yield return Aim(new Vector3(-2.55f,1.75f,1.85f)); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"05-hall.png"));
    yield return WalkTo(new Vector3(0,.95f,.5f)); yield return ClickAt(new Vector3(1.25f,1.5f,1.82f));
-   yield return WaitState("Boarding"); yield return WaitForDoors(); yield return WalkTo(new Vector3(0,.95f,3.6f));
+   yield return WaitState("Boarding"); yield return WaitForDoors(); yield return WalkTo(CabinStandingPoint);
    if(closeWithoutFloor)
    {
     var lift=Find("ElevatorController");
@@ -368,6 +404,7 @@ namespace GraduationProject.Tests
     Assert.That(DoorOpen(),Is.False,"Manual close without a floor holds closed");
     Assert.That((bool)lift.GetType().GetProperty("IsTravelling").GetValue(lift),Is.False);
     Assert.That((bool)lift.GetType().GetProperty("DestinationSelected").GetValue(lift),Is.False);
+    yield return VerifyCabinWalls();
     ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"closed-without-destination.png"));
     yield return ClickAt(Control("SideRightOpen")); yield return WaitForDoors(); Assert.That(DoorOpen(),Is.True);
     yield return ClickAt(Control("SideRightClose")); yield return WaitState("Boarding"); yield return WaitForDoors();
@@ -404,7 +441,7 @@ namespace GraduationProject.Tests
    }
    else GameAccess.Set(journey,"travelSeconds",2f);
    yield return WalkTo(new Vector3(0,.95f,.5f)); yield return ClickAt(new Vector3(1.25f,1.5f,1.82f));
-   yield return WaitState("Boarding"); yield return WaitForDoors(); yield return WalkTo(new Vector3(0,.95f,3.6f));
+   yield return WaitState("Boarding"); yield return WaitForDoors(); yield return WalkTo(CabinStandingPoint);
    yield return ClickAt(Control("Floor8")); yield return Until(()=>Find("LureAnomaly")!=null,"first anomaly",40);
    if(wetLure)
    {
@@ -464,9 +501,9 @@ namespace GraduationProject.Tests
     float pausedLight=lights[2].intensity; yield return WaitUnscaled(.3f);
     Assert.That(lights[2].intensity,Is.EqualTo(pausedLight).Within(.001f),"Presentation freezes with gameplay");
     yield return Ui("再開");
-    var returnPath=wetLure ? new[]{new Vector3(0,.95f,3.6f)} : new[]
+    var returnPath=wetLure ? new[]{CabinStandingPoint} : new[]
     {
-     new Vector3(lane,.95f,-4.7f),new Vector3(0,.95f,.5f),new Vector3(0,.95f,3.6f)
+     new Vector3(lane,.95f,-4.7f),new Vector3(0,.95f,.5f),CabinStandingPoint
     };
     float returningAt=Time.time;
     foreach(var waypoint in returnPath)
@@ -546,6 +583,39 @@ namespace GraduationProject.Tests
    settings.ApplyModifiedPropertiesWithoutUndo();
   }
 
+  private IEnumerator VerifyCabinWalls()
+  {
+   var controller = player.GetComponent<CharacterController>();
+   var cabin = fixtureScene.GetRootGameObjects().Single(r => r.name == "NormalJourney")
+    .transform.Find("CabinBodyVolume").GetComponent<BoxCollider>().bounds;
+   var building = fixtureScene.GetRootGameObjects().Single(r => r.name == "Building").transform;
+   foreach (string name in new[] { "CabLeft", "CabRight", "CabBack", "DoorLeft" })
+   {
+    var wall = building.Find(name).GetComponent<BoxCollider>().bounds;
+    yield return Aim(wall.center, true);
+    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+    yield return new WaitForSeconds(.85f);
+    InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+    yield return null;
+    var body = controller.bounds;
+    float gap = name switch {
+     "CabLeft" => body.min.x - wall.max.x, "CabRight" => wall.min.x - body.max.x,
+     "CabBack" => wall.min.z - body.max.z, _ => body.min.z - wall.max.z
+    };
+    Assert.That(gap, Is.GreaterThanOrEqualTo(-controller.skinWidth - .015f), "Capsule cannot cross " + name);
+    // The side buttons project inward from the wall and are solid at the player's shoulder.
+    var sidePanel = name == "CabLeft" ? building.Find("RealismDetails/SideLeftPanel") :
+     name == "CabRight" ? building.Find("RealismDetails/SideRightPanel") : null;
+    var axis = Vector3.up * (body.extents.y - controller.radius);
+    var contacts = Physics.OverlapCapsule(body.center - axis, body.center + axis,
+     controller.radius + controller.skinWidth + .015f, ~0, QueryTriggerInteraction.Ignore);
+    Assert.That(contacts.Any(c => c.transform == building.Find(name) ||
+     (sidePanel != null && c.transform.IsChildOf(sidePanel))), Is.True, "WASD reached the physical surface of " + name);
+    Assert.That(cabin.Contains(body.center), Is.True, "Capsule centre remains inside " + name);
+    yield return WalkTo(CabinStandingPoint);
+   }
+  }
+
   private IEnumerator VerifySpatialHijacks(string evidence)
   {
    string BeatState()=>Find("BeatStateMachine").GetType().GetField("currentState",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(Find("BeatStateMachine")).ToString();
@@ -554,7 +624,7 @@ namespace GraduationProject.Tests
    var light=building.transform.Find("CeilingLight").GetComponent<Light>();
    float intensity=light.intensity;
    var controls=building.GetComponentsInChildren<Collider>().ToDictionary(c=>c,c=>(c.transform.position,c.transform.localScale));
-   yield return Aim(new Vector3(0,3,4.4f));
+   yield return Aim(new Vector3(0,2.4f,3.32f));
    ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"11-normal-ceiling.png"));
    for(int scenario=0;scenario<4;scenario++)
    {
@@ -578,8 +648,8 @@ namespace GraduationProject.Tests
      Assert.That(Flag("IsPaused"),Is.True); float pausedHeight=Height();
      yield return WaitUnscaled(.2f); Assert.That(Height(),Is.EqualTo(pausedHeight).Within(.001f));
      yield return Ui("再開");
-     yield return Until(()=>Height()>3.9f,"diagnosis reaches full height");
-     yield return Aim(new Vector3(0,6,4.5f)); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"12-spatial-diagnosis.png"));
+     yield return Until(()=>Height()>3.12f,"diagnosis reaches full height");
+     yield return Aim(new Vector3(0,5.6f,3.32f)); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"12-spatial-diagnosis.png"));
      yield return null;
      yield return ClickAt(Control("SideRightEmergency"));
     }
@@ -587,8 +657,8 @@ namespace GraduationProject.Tests
     {
      if(scenario>=2) yield return ClickAt(Control("Intercom"));
      yield return Until(()=>BeatState()=="Grace","timeout or wrong call enters recovery");
-     Assert.That(Height(),Is.GreaterThan(4.1f),"Reveal deepens the spatial distortion");
-     yield return Aim(new Vector3(0,7,4.5f)); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"13-spatial-grace-"+scenario+".png"));
+     Assert.That(Height(),Is.GreaterThan(3.28f),"Reveal deepens the spatial distortion");
+     yield return Aim(new Vector3(0,7.2f,3.32f)); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"13-spatial-grace-"+scenario+".png"));
      yield return ClickAt(Control(scenario==3?"Intercom":"SideRightEmergency"));
     }
     yield return Until(()=>spatial==null,"spatial encounter ends",8);
@@ -596,7 +666,7 @@ namespace GraduationProject.Tests
     Assert.That(light.intensity,Is.EqualTo(intensity));
     if(scenario<3)
     {
-     yield return Aim(new Vector3(0,3,4.4f)); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"14-restored-"+scenario+".png"));
+     yield return Aim(new Vector3(0,2.4f,3.32f)); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"14-restored-"+scenario+".png"));
      Assert.That(Find("HijackAnomaly"),Is.Null,"Motor source stops during resolve");
     }
     else yield return Until(()=>State=="WaitingForCall","death returns to hall",12);
@@ -613,7 +683,7 @@ namespace GraduationProject.Tests
    yield return ClickAt(new Vector3(1.25f,1.5f,1.82f));
    yield return WaitState("Boarding");
    yield return WaitForDoors();
-   yield return WalkTo(new Vector3(0,.95f,3.6f));
+   yield return WalkTo(CabinStandingPoint);
    yield return ClickAt(Control("Floor8"));
    yield return WaitState("Travelling");
   }

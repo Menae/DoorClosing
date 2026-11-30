@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 public sealed class VisualBenchmark : MonoBehaviour
@@ -39,7 +40,7 @@ public sealed class VisualBenchmark : MonoBehaviour
     private static readonly View[] Views = {
         new View("entrance", new Vector3(-.85f,1.6f,-9.05f), new Vector3(-.45f,1.5f,-5f)),
         new View("first-hall", new Vector3(-2.1f,1.6f,-3.6f), new Vector3(.15f,1.55f,1.95f)),
-        new View("cabin-open", new Vector3(-.70f,1.6f,4.65f), new Vector3(.25f,1.7f,1.85f), false, true),
+        new View("cabin-open", new Vector3(-.32f,1.6f,3.30f), new Vector3(.13f,1.65f,1.85f), false, true),
         new View("eighth-hall", new Vector3(-.85f,1.6f,-1.75f), new Vector3(.35f,1.55f,1.92f), true),
         new View("corridor-805", new Vector3(.55f,1.6f,.65f), new Vector3(-.1f,1.62f,-11.85f), true)
     };
@@ -47,7 +48,7 @@ public sealed class VisualBenchmark : MonoBehaviour
     [Serializable] private class Measurement
     {
         public string view;
-        public int frames;
+        public int frames, renderedFrames;
         public double seconds, averageFps, p95Milliseconds;
     }
 
@@ -115,34 +116,49 @@ public sealed class VisualBenchmark : MonoBehaviour
             quality = QualitySettings.names[index], scene = SceneManager.GetActiveScene().path };
         var samples = new List<double>(8192);
         var timer = new Stopwatch();
-        foreach (var view in Views)
+        var gameCamera = Camera.main;
+        int renderedFrames = 0;
+        void CountRender(ScriptableRenderContext context, Camera camera)
         {
-            SetView(view);
-            if (view.open)
-            {
-                var doors = FindFirstObjectByType<ElevatorController>();
-                double deadline = Time.realtimeSinceStartupAsDouble + 8;
-                while (!doors.IsDoorOpen && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
-                if (!doors.IsDoorOpen) throw new InvalidOperationException("Cabin door did not open before sampling.");
-            }
-            yield return new WaitForSecondsRealtime(2f);
-            if (Screen.width != width || Screen.height != height)
-                throw new InvalidOperationException($"Requested {width}x{height}, drawable is {Screen.width}x{Screen.height}");
-            samples.Clear();
-            timer.Restart();
-            double previous = 0;
-            while (previous < 3)
-            {
-                yield return null;
-                double now = timer.Elapsed.TotalSeconds;
-                samples.Add((now - previous) * 1000);
-                previous = now;
-            }
-            timer.Stop();
-            samples.Sort();
-            report.views.Add(new Measurement { view = view.name, frames = samples.Count, seconds = previous,
-                averageFps = samples.Count / previous, p95Milliseconds = samples[(int)Math.Ceiling(samples.Count * .95) - 1] });
+            if (camera == gameCamera) renderedFrames++;
         }
+        RenderPipelineManager.endCameraRendering += CountRender;
+        try
+        {
+            foreach (var view in Views)
+            {
+                SetView(view);
+                if (view.open)
+                {
+                    var doors = FindFirstObjectByType<ElevatorController>();
+                    double deadline = Time.realtimeSinceStartupAsDouble + 8;
+                    while (!doors.IsDoorOpen && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+                    if (!doors.IsDoorOpen) throw new InvalidOperationException("Cabin door did not open before sampling.");
+                }
+                yield return new WaitForSecondsRealtime(2f);
+                if (Screen.width != width || Screen.height != height)
+                    throw new InvalidOperationException($"Requested {width}x{height}, drawable is {Screen.width}x{Screen.height}");
+                samples.Clear();
+                int firstRender = renderedFrames;
+                timer.Restart();
+                double previous = 0;
+                while (previous < 3)
+                {
+                    yield return null;
+                    double now = timer.Elapsed.TotalSeconds;
+                    samples.Add((now - previous) * 1000);
+                    previous = now;
+                }
+                timer.Stop();
+                int drawn = renderedFrames - firstRender;
+                if (Math.Abs(drawn - samples.Count) > Math.Max(2, samples.Count / 100))
+                    throw new InvalidOperationException($"Camera rendered {drawn} of {samples.Count} updates at {view.name}.");
+                samples.Sort();
+                report.views.Add(new Measurement { view = view.name, frames = samples.Count, renderedFrames = drawn, seconds = previous,
+                    averageFps = samples.Count / previous, p95Milliseconds = samples[(int)Math.Ceiling(samples.Count * .95) - 1] });
+            }
+        }
+        finally { RenderPipelineManager.endCameraRendering -= CountRender; }
         report.width = Screen.width;
         report.height = Screen.height;
         string path = Path.GetFullPath(Argument("-vis-output", "vis-benchmark.json"));
@@ -157,6 +173,7 @@ public sealed class VisualBenchmark : MonoBehaviour
         roots.Single(root => root.name == "HomeCorridor").SetActive(view.upstairs);
         var doors = FindFirstObjectByType<ElevatorController>();
         if (view.open) doors.OpenDoors(); else doors.ResetDoorsClosed();
+        FloorIndicator.Instance.SetFloor(view.upstairs ? 8 : 1);
         var cam = Camera.main;
         cam.transform.SetPositionAndRotation(view.eye, Quaternion.LookRotation(view.target - view.eye));
     }

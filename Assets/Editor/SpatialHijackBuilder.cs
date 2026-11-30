@@ -9,10 +9,12 @@ namespace GraduationProject.EditorTools
     public static class SpatialHijackBuilder
     {
         public const string DefinitionPath = "Assets/Data/hijack_space.asset";
+        // 旧プレハブ。初期生成と移設元として残す。
         public const string PrefabPath = "Assets/Prefab/Anomalies/Hijack_SpatialCabin.prefab";
 
         [MenuItem("Tools/Unity Agent/空間異常を編集")]
-        private static void SelectAsset() => Selection.activeObject = AssetDatabase.LoadMainAssetAtPath(PrefabPath);
+        private static void SelectAsset() => Selection.activeObject =
+            AssetDatabase.LoadAssetAtPath<BeatDefinition>(DefinitionPath)?.AnomalyPrefab;
 
         [MenuItem("Tools/Unity Agent/空間異常だけを試す（遭遇リスト変更）")]
         private static void TryOnlySpatial()

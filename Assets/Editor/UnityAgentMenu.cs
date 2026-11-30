@@ -92,6 +92,34 @@ namespace GraduationProject.EditorTools
                     throw new InvalidOperationException("Unsaved scene changes detected. Preserve/review them before verification.");
         }
 
+        [MenuItem("Tools/Unity Agent/Enter Homecoming Capture Play Mode")]
+        public static void EnterCapturePlayMode()
+        {
+            RequireCleanEditMode();
+            if (SceneManager.GetActiveScene().path != HomecomingSceneBuilder.ScenePath)
+                throw new InvalidOperationException("Open the saved Homecoming scene first.");
+            SessionState.SetBool(VisualBenchmark.PreviewKey, true);
+            try
+            {
+                EditorApplication.EnterPlaymode();
+                EditorApplication.update -= CheckCaptureEntry;
+                EditorApplication.update += CheckCaptureEntry;
+            }
+            catch
+            {
+                SessionState.EraseBool(VisualBenchmark.PreviewKey);
+                throw;
+            }
+        }
+
+        private static void CheckCaptureEntry()
+        {
+            if (!EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.EraseBool(VisualBenchmark.PreviewKey);
+            else if (!EditorApplication.isPlaying) return;
+            EditorApplication.update -= CheckCaptureEntry;
+        }
+
         [MenuItem("Tools/Unity Agent/Prepare Click Smoke Test (Play Mode Only)")]
         public static void PrepareClickSmokeTest()
         {
@@ -262,8 +290,8 @@ namespace GraduationProject.EditorTools
         public static void RequestHomecomingBenchmark()
         {
             RequireCleanEditMode();
-            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64)
-                throw new InvalidOperationException("Requires Windows64.");
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64 || !File.Exists(HomecomingSceneBuilder.ScenePath))
+                throw new InvalidOperationException("Requires Windows64 and the saved Homecoming scene.");
             EditorApplication.update -= BuildBenchmark;
             EditorApplication.update += BuildBenchmark;
         }
@@ -281,7 +309,10 @@ namespace GraduationProject.EditorTools
                 throw new InvalidOperationException("Review existing performance-test metadata in Assets/Resources before building; it may contain machine information.");
             var scenes = requestedScenes ?? EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
             if (scenes.Length == 0) throw new InvalidOperationException("No enabled build scenes.");
-            var directory = Path.Combine(Root, "artifacts", "builds", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff"));
+            bool benchmark = extraDefines?.Contains("VIS_BENCHMARK") == true;
+            string productName = PlayerSettings.productName;
+            var directory = Path.Combine(Root, "artifacts", "builds",
+                DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + (benchmark ? "-benchmark" : ""));
             Directory.CreateDirectory(directory);
             var statusFile = Path.Combine(directory, "build.json");
             var info = new BuildInfo { utc = DateTime.UtcNow.ToString("o"), unity = Application.unityVersion,
@@ -298,6 +329,7 @@ namespace GraduationProject.EditorTools
             }
             try
             {
+                if (benchmark) PlayerSettings.productName = productName + "-VIS-Benchmark";
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
                     scenes = scenes, locationPathName = info.executable,
@@ -313,7 +345,12 @@ namespace GraduationProject.EditorTools
                 if (report.summary.result != BuildResult.Succeeded) Debug.LogError("[Unity Agent] Build failed: " + statusFile);
                 else
                 {
-                    if (scenes.Length == 1 && scenes[0] == HomecomingSceneBuilder.ScenePath)
+                    if (benchmark)
+                    {
+                        const string launcher = "Run-HomecomingBenchmark.ps1";
+                        File.Copy(Path.Combine(Root, "tools", "art", launcher), Path.Combine(directory, launcher));
+                    }
+                    else if (scenes.Length == 1 && scenes[0] == HomecomingSceneBuilder.ScenePath)
                     {
                         File.Copy(Path.Combine(Root,"docs","HOMECOMING_README.txt"),Path.Combine(directory,"README.txt"),true);
                         var licenses=Path.Combine(directory,"licenses");Directory.CreateDirectory(licenses);
@@ -326,6 +363,7 @@ namespace GraduationProject.EditorTools
             catch (Exception ex) { info.status = "Exception"; info.error = ex.ToString(); Debug.LogException(ex); }
             finally
             {
+                if (benchmark) PlayerSettings.productName = productName;
                 File.WriteAllText(statusFile, JsonUtility.ToJson(info, true));
                 // URP/Input System/ProBuilder build callbacks can persist generated settings.
                 // Preserve those bytes as evidence, then restore the settings from immediately before this build.

@@ -35,6 +35,7 @@ public class HijackAnomaly : AnomalyBehaviour
         mountedPower = presentation;
         // Homecoming uses the real cabin fixtures; the old debugging cube is not equipment.
         foreach (var renderer in GetComponentsInChildren<Renderer>(true)) renderer.enabled = false;
+        foreach (var collider in GetComponentsInChildren<Collider>(true)) collider.enabled = false;
     }
 
     protected override void Awake()

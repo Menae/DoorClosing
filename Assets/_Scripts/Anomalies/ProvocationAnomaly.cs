@@ -39,6 +39,7 @@ public class ProvocationAnomaly : AnomalyBehaviour
         mountedDisplay = display;
         mountedDisplay.Restore();
         foreach (var renderer in GetComponentsInChildren<Renderer>(true)) renderer.enabled = false;
+        foreach (var collider in GetComponentsInChildren<Collider>(true)) collider.enabled = false;
         transform.position = display.transform.position;
         if (revealLamp != null) revealLamp.transform.position = display.transform.position + new Vector3(0,.10f,-.05f);
     }

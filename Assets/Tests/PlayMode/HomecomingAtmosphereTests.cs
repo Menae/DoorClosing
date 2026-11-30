@@ -75,7 +75,7 @@ namespace GraduationProject.Tests
             yield return Aim(new Vector3(1.25f, 1.5f, 1.82f));
             ScreenCapture.CaptureScreenshot(Path.Combine(evidence, "returned-hall.png")); yield return null;
             yield return WalkTo(new Vector3(0, .95f, .5f)); yield return ClickAt(new Vector3(1.25f, 1.5f, 1.82f));
-            yield return WaitState("Boarding"); yield return WaitForDoors(); yield return WalkTo(new Vector3(0, .95f, 3.6f));
+            yield return WaitState("Boarding"); yield return WaitForDoors(); yield return WalkTo(CabinStandingPoint);
             yield return new WaitForSeconds(1);
             Assert.That(sounds.Single(s => s.name == "かごの天井").isPlaying, Is.True);
             Assert.That(sounds.Single(s => s.name == "入口の換気口").isPlaying, Is.False);
