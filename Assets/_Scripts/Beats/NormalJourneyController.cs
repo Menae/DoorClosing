@@ -20,15 +20,20 @@ public class NormalJourneyController : MonoBehaviour
     [SerializeField] private RunManager encounterRun;
     [SerializeField] private bool routeThroughEncounterRun;
     [SerializeField, Min(0.1f)] private float travelSeconds = 4f;
+    [SerializeField, Min(0.1f)] private float returnTravelSeconds = 4f;
     [SerializeField, Min(0.1f)] private float emergencyStopSeconds = 1f;
     [SerializeField, Min(0f)] private float fadeSeconds = 0.75f;
     [SerializeField] private bool showCompletionText = true;
+    [SerializeField] private CabinPowerPresentation panelFeedback;
 
     public JourneyState State { get; private set; }
     public int AcceptedEmergencyStops { get; private set; }
-    internal float EmergencyStopSeconds => emergencyStopSeconds;
+    private HomecomingCampaign campaign;
+    private bool FullStory => campaign != null && campaign.FullStory;
     private int changedFrame = -1;
     private float travelRemaining;
+    private float activeTravelSeconds;
+    private bool firstRide;
     private float stopRemaining;
     private bool homePresented;
     private Vector3 nightStartPosition;
@@ -53,6 +58,7 @@ public class NormalJourneyController : MonoBehaviour
 
     private void Awake()
     {
+        if (encounterRun != null) campaign = encounterRun.GetComponent<HomecomingCampaign>();
         if (passenger != null)
         {
             nightStartPosition = passenger.transform.position;
@@ -81,11 +87,31 @@ public class NormalJourneyController : MonoBehaviour
         else if (State == JourneyState.Travelling)
         {
             travelRemaining -= Time.deltaTime;
-            elevator.SetTravelProgress(1f - travelRemaining / travelSeconds);
-            indicator?.SetFloor(Mathf.Clamp(1 + Mathf.FloorToInt(7f * (1f - travelRemaining / travelSeconds)), 1, 8));
+            if (firstRide)
+            {
+                float progress = 1f - travelRemaining / activeTravelSeconds;
+                elevator.SetTravelProgress(progress);
+                indicator?.SetFloor(Mathf.Clamp(1 + Mathf.FloorToInt(7f * progress), 1, 8));
+            }
             if (travelRemaining <= 0f)
             {
-                if (routeThroughEncounterRun && encounterRun != null && !homePresented)
+                if (FullStory)
+                {
+                    var definition = campaign.TakeEncounter();
+                    if (definition != null)
+                    {
+                        ChangeState(JourneyState.Closing);
+                        enabled = false;
+                        encounterRun.BeginCampaignEncounter(definition);
+                    }
+                    else
+                    {
+                        campaign.OfferReturn();
+                        if (routeThroughEncounterRun) encounterRun.OfferCampaignHome();
+                        StartCoroutine(ArriveHome());
+                    }
+                }
+                else if (routeThroughEncounterRun && encounterRun != null && !homePresented)
                 {
                     ChangeState(JourneyState.Closing);
                     enabled = false;
@@ -101,20 +127,34 @@ public class NormalJourneyController : MonoBehaviour
 
     public void SubmitAction(PlayerAction action, int floorNumber = -1)
     {
-        if (Time.frameCount == changedFrame || State == JourneyState.Complete || elevator == null) return;
-        if (State == JourneyState.Travelling)
+        if (Time.frameCount == changedFrame || State == JourneyState.Complete || elevator == null || encounterRun?.Restarting == true) return;
+        if (State == JourneyState.Travelling || State == JourneyState.EmergencyStopped)
         {
-            if (action == PlayerAction.PressEmergencyStop)
-            {
-                AcceptedEmergencyStops++;
-                stopRemaining = emergencyStopSeconds;
-                elevator.SetTravelling(false);
-                ChangeState(JourneyState.EmergencyStopped);
-                if (routeThroughEncounterRun) encounterRun?.AcceptNormalStop();
-            }
-            return; // Introduction is exempt; close/open/floors are inert.
+            var response = ResponseEvaluator.Decide(FullStory && routeThroughEncounterRun ?
+                ResponseEvaluator.Situation.Travel : ResponseEvaluator.Situation.ZeroTravel, action);
+            if (State == JourneyState.EmergencyStopped &&
+                (response == ResponseEvaluator.Response.Stop || response == ResponseEvaluator.Response.StopAndExtend)) return;
+            ApplyPanelResponse(response);
+            return;
         }
-        if (State == JourneyState.Closing || State == JourneyState.EmergencyStopped || elevator.IsDoorMoving) return;
+        if (State == JourneyState.Closing || elevator.IsDoorMoving) return;
+
+        if (State == JourneyState.Arrived)
+        {
+            var response = ResponseEvaluator.Decide(FullStory && routeThroughEncounterRun ?
+                ResponseEvaluator.Situation.Home : ResponseEvaluator.Situation.ZeroHome, action);
+            switch (response)
+            {
+                case ResponseEvaluator.Response.KeepOpen: elevator.OpenDoors(); break;
+                case ResponseEvaluator.Response.RetryArrival: StartCoroutine(CloseAndReopen()); break;
+                case ResponseEvaluator.Response.Depart: StartCoroutine(DepartFromHome()); break;
+                case ResponseEvaluator.Response.Correct:
+                    if (!IsBodyInside) CompleteHome();
+                    break;
+                default: ApplyPanelResponse(response); break;
+            }
+            return;
+        }
 
         if (action == PlayerAction.PressOpen)
         {
@@ -126,22 +166,44 @@ public class NormalJourneyController : MonoBehaviour
             elevator.SelectDestination(true);
             StartCoroutine(CloseAndTravel());
         }
-        else if (action == PlayerAction.PressClose && (State == JourneyState.Boarding || State == JourneyState.Arrived))
+        else if (action == PlayerAction.PressClose && State == JourneyState.Boarding)
         {
-            StartCoroutine(State == JourneyState.Boarding ? CloseWithoutDeparture() : CloseAndReopen());
+            StartCoroutine(CloseWithoutDeparture());
         }
-        else if (State == JourneyState.Arrived && action == PlayerAction.TouchHomeDoor && !IsBodyInside)
+    }
+
+    private void ApplyPanelResponse(ResponseEvaluator.Response response)
+    {
+        if (response == ResponseEvaluator.Response.Stop || response == ResponseEvaluator.Response.StopAndExtend)
         {
-            ChangeState(JourneyState.Complete);
-            if (routeThroughEncounterRun && encounterRun != null)
-            {
-                encounterRun.CompleteRunAfterHome();
-            }
-            else
-            {
-                StartCoroutine(CompleteIntroduction());
-            }
+            AcceptedEmergencyStops++;
+            stopRemaining = emergencyStopSeconds;
+            elevator.SetTravelling(false);
+            ChangeState(JourneyState.EmergencyStopped);
         }
+        if (response == ResponseEvaluator.Response.Ring || response == ResponseEvaluator.Response.RingAndExtend)
+            panelFeedback?.PlayCall();
+        if (response == ResponseEvaluator.Response.StopAndExtend || response == ResponseEvaluator.Response.RingAndExtend ||
+            response == ResponseEvaluator.Response.Extend)
+        {
+            campaign.ExtendReturn(1);
+            panelFeedback?.PlayPenalty(1);
+        }
+    }
+
+    private void CompleteHome()
+    {
+        ChangeState(JourneyState.Complete);
+        if (routeThroughEncounterRun && encounterRun != null) encounterRun.CompleteRunAfterHome();
+        else StartCoroutine(CompleteIntroduction());
+    }
+
+    internal void BeginFollowingRide()
+    {
+        enabled = true;
+        campaign.BeginRide();
+        float duration = campaign.NextEncounterTravelSeconds;
+        StartTravel(duration > 0 ? duration : returnTravelSeconds, false);
     }
 
     public void PresentHomeAfterEncounters()
@@ -169,6 +231,7 @@ public class NormalJourneyController : MonoBehaviour
         StopAllCoroutines();
         enabled = true;
         homePresented = false;
+        panelFeedback?.ClearFeedback();
         travelRemaining = 0f;
         stopRemaining = 0f;
         elevator?.SetTravelling(false);
@@ -203,9 +266,37 @@ public class NormalJourneyController : MonoBehaviour
             ChangeState(JourneyState.Boarding);
             yield break;
         }
-        travelRemaining = travelSeconds;
+        if (FullStory)
+        {
+            campaign.StartAttempt();
+            campaign.BeginRide();
+        }
+        StartTravel(travelSeconds, true);
+    }
+
+    private void StartTravel(float duration, bool first)
+    {
+        firstRide = first;
+        travelRemaining = activeTravelSeconds = duration;
         elevator.SetTravelling(true);
         ChangeState(JourneyState.Travelling);
+    }
+
+    private IEnumerator DepartFromHome()
+    {
+        ChangeState(JourneyState.Closing);
+        elevator.CloseDoorsForDeparture(() => IsBodyInside);
+        while (elevator.IsDoorMoving) yield return null;
+        if (elevator.LastCloseObstructed || elevator.IsDoorOpen)
+        {
+            ChangeState(JourneyState.Arrived);
+            yield break;
+        }
+        campaign.ExtendReturn(2);
+        campaign.LeaveReturn();
+        panelFeedback?.PlayPenalty(2);
+        homePresented = false;
+        BeginFollowingRide();
     }
 
     private IEnumerator CloseWithoutDeparture()
@@ -258,7 +349,7 @@ public class NormalJourneyController : MonoBehaviour
             }
             fade.color = Color.black;
         }
-        if (completionText != null) completionText.gameObject.SetActive(showCompletionText);
+        if (completionText != null) completionText.gameObject.SetActive(showCompletionText && !FullStory);
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         IntroductionCompleted?.Invoke();

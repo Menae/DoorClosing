@@ -23,6 +23,7 @@ public class FloorIndicator : MonoBehaviour
     private int displayedFloor;
 
     public int CurrentDisplayedFloor => displayedFloor;
+    internal bool IsShowingFloor => floorText == null || floorText.enabled;
 
     private void Awake()
     {
@@ -42,6 +43,17 @@ public class FloorIndicator : MonoBehaviour
 
         displayedFloor = floor;
         RefreshText();
+    }
+
+    internal void RestoreFloor(int floor)
+    {
+        SetFloor(floor);
+        if (flickerRoutine != null)
+        {
+            StopCoroutine(flickerRoutine);
+            flickerRoutine = null;
+        }
+        SetDisplaysEnabled(true);
     }
 
     public void StartDrift(int targetFloor, float interval)

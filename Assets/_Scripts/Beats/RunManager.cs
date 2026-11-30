@@ -17,7 +17,7 @@ public class RunManager : MonoBehaviour
     [SerializeField] private List<BeatDefinition> beatDefinitions = new List<BeatDefinition>();
     [SerializeField] private bool startRunOnStart = true;
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR
     [Header("Debug Input")]
     [SerializeField] private bool enableDebugCommitKey = true;
     [SerializeField] private Key debugCommitKey = Key.Space;
@@ -43,13 +43,15 @@ public class RunManager : MonoBehaviour
     private bool runClearInProgress;
     private bool deathRestartInProgress;
     private bool awaitingHomeReturn;
-    private List<BeatDefinition> attemptDefinitions;
-    private IList<BeatDefinition> ActiveDefinitions => attemptDefinitions ?? beatDefinitions;
+    private HomecomingCampaign campaign;
+    private IList<BeatDefinition> ActiveDefinitions => beatDefinitions;
+    internal bool Restarting => deathRestartInProgress;
     internal event System.Action HomeRunCompleted;
     internal event System.Action PlayerDied;
 
     private void Awake()
     {
+        campaign = GetComponent<HomecomingCampaign>();
         if (beatStateMachine == null)
         {
             beatStateMachine = GetComponent<BeatStateMachine>();
@@ -78,7 +80,7 @@ public class RunManager : MonoBehaviour
         }
     }
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR
     private void Update()
     {
         if (!enableDebugCommitKey || runClearInProgress || deathRestartInProgress || Keyboard.current == null)
@@ -126,41 +128,20 @@ public class RunManager : MonoBehaviour
 
     public void BeginEncounterRun()
     {
-        var campaign = GetComponent<HomecomingCampaign>();
-        attemptDefinitions = campaign != null && campaign.FullStory ? campaign.CreateAttempt() : null;
-        if (attemptDefinitions != null)
-        {
-            var extras = new List<BeatDefinition>();
-            BeatDefinition extra;
-            while ((extra = campaign.TakePendingExtra()) != null) extras.Add(extra);
-            attemptDefinitions.InsertRange(0, extras);
-        }
         nightJourney?.PrepareEncounterEnvironment();
         StartRunFromBeginning();
     }
 
-    internal float NormalStopSeconds => nightJourney != null ? nightJourney.EmergencyStopSeconds : 1f;
-
-    internal bool AcceptNormalStop()
+    internal void BeginCampaignEncounter(BeatDefinition definition)
     {
-        var campaign = GetComponent<HomecomingCampaign>();
-        if (campaign == null || !campaign.FullStory || campaign.CurrentNight == 0) return false;
-        campaign.DrawForNormalStop();
-        return true;
+        awaitingHomeReturn = false;
+        nightJourney.PrepareEncounterEnvironment();
+        currentBeat = definition;
+        Debug.Log($"[Run] Night {campaign.CurrentNight}, ride {campaign.CurrentRide}: {definition.DebugLabel}", this);
+        beatStateMachine.BeginBeat(definition, true);
     }
 
-    // Called by the FSM only at the end of normal travel, before any anomaly spawns.
-    internal BeatDefinition InsertPendingExtraBeforeCurrent()
-    {
-        var campaign = GetComponent<HomecomingCampaign>();
-        if (campaign == null || !campaign.FullStory || attemptDefinitions == null) return null;
-        var extra = campaign.TakePendingExtra();
-        if (extra == null) return null;
-        attemptDefinitions.Insert(currentBeatIndex, extra);
-        currentBeat = extra;
-        Debug.Log("[Run] Insert extra before remaining regular encounters: " + extra.DebugLabel, this);
-        return extra;
-    }
+    internal void OfferCampaignHome() => awaitingHomeReturn = true;
 
     public void CompleteRunAfterHome()
     {
@@ -191,14 +172,14 @@ public class RunManager : MonoBehaviour
             return;
         }
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR
         WarnIfFinalBeatCannotClearWithDebugKey();
 #endif
         Debug.Log($"[Run] Begin beat {currentBeatIndex + 1}/{ActiveDefinitions.Count}: {currentBeat.DebugLabel}", this);
         beatStateMachine.BeginBeat(currentBeat);
     }
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR
     private void WarnIfFinalBeatCannotClearWithDebugKey()
     {
         if (!IsFinalBeat() || currentBeat == null)
@@ -274,6 +255,13 @@ public class RunManager : MonoBehaviour
             return;
         }
 
+        if (campaign != null && campaign.FullStory && nightJourney != null)
+        {
+            currentBeat = null;
+            nightJourney.BeginFollowingRide();
+            return;
+        }
+
         if (IsFinalBeat())
         {
             if (nightJourney != null)
@@ -309,7 +297,6 @@ public class RunManager : MonoBehaviour
         awaitingHomeReturn = false;
         currentBeat = null;
         currentBeatIndex = -1;
-        attemptDefinitions = null;
         PrepareClearUi();
     }
 
@@ -331,7 +318,7 @@ public class RunManager : MonoBehaviour
     {
         deathRestartInProgress = true;
         PlayerDied?.Invoke();
-        GetComponent<HomecomingCampaign>()?.DiscardPendingExtras();
+        campaign?.ResetAttempt();
 
         if (deathRoutine != null)
         {
@@ -396,7 +383,7 @@ public class RunManager : MonoBehaviour
         blackFadeImage.gameObject.SetActive(true);
 
         yield return FadeBlackImage(0f, 1f, clearFadeSeconds);
-        nightClearText.gameObject.SetActive(true);
+        nightClearText.gameObject.SetActive(campaign == null || !campaign.FullStory || !campaign.HasFollowingNight);
         HomeRunCompleted?.Invoke();
     }
 

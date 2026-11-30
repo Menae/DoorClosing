@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using UnityEngine;
 
-// Small, versioned local store. It never repairs or overwrites unreadable data.
+// Small, versioned local store. An unreadable progress file is ignored until a new run is saved.
 internal sealed class CampaignSaveStore : IDisposable
 {
     [Serializable] internal sealed class ProgressData
@@ -46,6 +46,9 @@ internal sealed class CampaignSaveStore : IDisposable
     internal bool Available => Error == null && ownership != null;
     private readonly string directory;
     private FileStream ownership;
+    private bool ignoredProgress;
+    private long ignoredProgressLength;
+    private DateTime ignoredProgressWriteTime;
 
     internal CampaignSaveStore(string directory, float defaultFov)
     {
@@ -55,7 +58,7 @@ internal sealed class CampaignSaveStore : IDisposable
         {
             Directory.CreateDirectory(directory);
             ownership = new FileStream(Path.Combine(directory, "session.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-            Progress = Read("progress", Progress);
+            Progress = ReadProgress();
             Profile = Read("profile", Profile);
             Validate(Progress); Validate(Profile);
             // Complete progress is written first. A crash before the profile write is recoverable.
@@ -66,6 +69,21 @@ internal sealed class CampaignSaveStore : IDisposable
 
     internal bool SaveProgress() => Write("progress", Progress);
     internal bool SaveProfile() => Write("profile", Profile);
+
+    private ProgressData ReadProgress()
+    {
+        string path = Path.Combine(directory, "progress.json");
+        if (!File.Exists(path)) return new ProgressData();
+        try { return Decode<ProgressData>(path, "progress"); }
+        catch (Exception ex) when (ex is InvalidDataException || ex is ArgumentException)
+        {
+            var file = new FileInfo(path);
+            ignoredProgressLength = file.Length;
+            ignoredProgressWriteTime = file.LastWriteTimeUtc;
+            ignoredProgress = true;
+            return new ProgressData();
+        }
+    }
 
     private T Read<T>(string kind, T missing)
     {
@@ -102,14 +120,25 @@ internal sealed class CampaignSaveStore : IDisposable
             string json = JsonUtility.ToJson(new Envelope { version = 1, kind = kind, payload = payload, checksum = Digest(payload) }, true);
             string path = Path.Combine(directory, kind + ".json");
             // Detect edits made by tools outside the cooperating game process.
-            if (File.Exists(path)) Decode<T>(path, kind);
-            if (File.Exists(path + ".bak")) Decode<T>(path + ".bak", kind);
+            bool isProgress = kind == "progress";
+            if (File.Exists(path))
+            {
+                if (isProgress && ignoredProgress)
+                {
+                    var file = new FileInfo(path);
+                    if (file.Length != ignoredProgressLength || file.LastWriteTimeUtc != ignoredProgressWriteTime)
+                        throw new InvalidDataException("Ignored progress changed since launch");
+                }
+                else Decode<T>(path, kind);
+            }
+            if (!isProgress && File.Exists(path + ".bak")) Decode<T>(path + ".bak", kind);
             string pending = path + ".pending-" + Guid.NewGuid().ToString("N");
             byte[] bytes = Encoding.UTF8.GetBytes(json);
             using (var stream = new FileStream(pending, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             { stream.Write(bytes, 0, bytes.Length); stream.Flush(true); }
             if (File.Exists(path)) File.Replace(pending, path, path + ".bak");
             else File.Move(pending, path);
+            if (isProgress) ignoredProgress = false;
             return true;
         }
         catch (Exception ex) when (IsStorageFailure(ex)) { Fail(ex); return false; }
@@ -119,8 +148,8 @@ internal sealed class CampaignSaveStore : IDisposable
     {
         if (value is ProgressData progress)
         {
-            if (progress.night < 0 || progress.night > 3 || progress.deaths < 0 || !Finite(progress.elapsedSeconds) || progress.elapsedSeconds < 0
-                || (progress.completed && (!progress.hasRun || progress.night != 3))) throw new InvalidDataException("Invalid progress");
+            if (progress.night < 0 || progress.night > HomecomingCampaign.LastNight || progress.deaths < 0 || !Finite(progress.elapsedSeconds) || progress.elapsedSeconds < 0
+                || (progress.completed && (!progress.hasRun || progress.night != HomecomingCampaign.LastNight))) throw new InvalidDataException("Invalid progress");
         }
         else if (value is ProfileData profile)
         {

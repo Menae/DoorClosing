@@ -3,6 +3,7 @@ using UnityEngine;
 
 public class BeatStateMachine : MonoBehaviour
 {
+    private const float MaxHijackStopSeconds = .8f;
     [SerializeField] private CabinInformationDisplay informationDisplay;
     [SerializeField] private LureCorridorPresentation lurePresentation;
     [Header("References")]
@@ -13,6 +14,7 @@ public class BeatStateMachine : MonoBehaviour
     [SerializeField] private Transform anomalyParent;
     [SerializeField] private CharacterController passenger;
     [SerializeField] private BoxCollider cabin;
+    [SerializeField] private Transform lureSafetyBoundary;
 
     [Header("Startup")]
     [SerializeField] private bool beginInitialBeatOnStart;
@@ -33,10 +35,8 @@ public class BeatStateMachine : MonoBehaviour
     private SubmittedAction pendingAction;
     private bool hasPendingAction;
     private bool acceptsPlayerAction;
-    private bool lureArrivalStartedInside;
-    private bool normalTravelWindow;
-    private float normalStopRemaining;
-    private RunManager run;
+    private bool cueReady;
+    private CabinPowerPresentation panelFeedback;
 
     public bool IsPassengerInsideCabin => CabinOccupancy.FullyContains(cabin, passenger);
 
@@ -54,7 +54,7 @@ public class BeatStateMachine : MonoBehaviour
 
     private void Awake()
     {
-        run = GetComponent<RunManager>();
+        panelFeedback = GetComponent<CabinPowerPresentation>();
         if (responseEvaluator == null)
         {
             responseEvaluator = GetComponent<ResponseEvaluator>();
@@ -79,7 +79,9 @@ public class BeatStateMachine : MonoBehaviour
         }
     }
 
-    public void BeginBeat(BeatDefinition def)
+    public void BeginBeat(BeatDefinition def) => BeginBeat(def, false);
+
+    internal void BeginBeat(BeatDefinition def, bool travelAlreadyCompleted)
     {
         if (def == null)
         {
@@ -96,54 +98,46 @@ public class BeatStateMachine : MonoBehaviour
         currentBeat = def;
         ClearPendingAction();
         acceptsPlayerAction = false;
-        normalTravelWindow = false;
-        normalStopRemaining = 0f;
-        beatRoutine = StartCoroutine(RunBeat(def));
+        cueReady = false;
+        beatRoutine = StartCoroutine(RunBeat(def, travelAlreadyCompleted));
     }
 
     public void SubmitAction(PlayerAction action, int floorNumber = -1)
     {
-        if (normalTravelWindow && action == PlayerAction.PressEmergencyStop && normalStopRemaining <= 0f &&
-            elevatorController != null && elevatorController.IsTravelling && !elevatorController.IsDoorMoving &&
-            run != null && run.AcceptNormalStop())
-        {
-            normalStopRemaining = run.NormalStopSeconds;
-            elevatorController.SetTravelling(false);
-            return;
-        }
         if (!acceptsPlayerAction || hasPendingAction)
         {
             return;
         }
 
-        // These controls are inert during encounter diagnosis/correction (GAME-006/008).
-        // Normal departure/open-door routing is handled separately from encounter responses.
-        if (action == PlayerAction.PressFloor || action == PlayerAction.None ||
-            (action == PlayerAction.PressOpen && currentBeat.Category != AnomalyCategory.Normal))
+        if (action == PlayerAction.None || action == PlayerAction.PressFloor || (currentBeat.Category != AnomalyCategory.Normal &&
+            ResponseEvaluator.DecideEncounter(currentBeat.Category, action, cueReady) == ResponseEvaluator.Response.Ignore))
         {
             return;
         }
 
         pendingAction = new SubmittedAction(action, floorNumber);
         hasPendingAction = true;
+        if (action == PlayerAction.PressCall) panelFeedback?.PlayCall();
     }
 
-    private IEnumerator RunBeat(BeatDefinition def)
+    private IEnumerator RunBeat(BeatDefinition def, bool travelAlreadyCompleted)
     {
-        SetState(BeatState.Travel);
-        elevatorController?.CloseDoors();
-        while (elevatorController != null && elevatorController.IsDoorMoving) yield return null;
-        elevatorController?.SetTravelling(true);
-        yield return WaitForNormalTravel(def.TravelSeconds);
-        var extra = run != null ? run.InsertPendingExtraBeforeCurrent() : null;
-        if (extra != null) currentBeat = def = extra;
+        if (!travelAlreadyCompleted)
+        {
+            SetState(BeatState.Travel);
+            elevatorController?.CloseDoors();
+            while (elevatorController != null && elevatorController.IsDoorMoving) yield return null;
+            elevatorController?.SetTravelling(true);
+            yield return WaitForSecondsFromDefinition(def.TravelSeconds);
+        }
 
+        bool reArrive = true;
         while (true)
         {
-            yield return ArriveForDiagnosis(def);
-
+            if (reArrive) yield return ArriveForDiagnosis(def);
             SetState(BeatState.Diagnosis);
-            currentAnomaly?.OnDiagnosisStart();
+            if (reArrive) currentAnomaly?.OnDiagnosisStart();
+            reArrive = true;
             bool completedPassively = false;
             yield return WaitForDiagnosisCommit(def, value => completedPassively = value);
 
@@ -157,49 +151,23 @@ public class BeatStateMachine : MonoBehaviour
             SetState(BeatState.Committed);
             GameEvents.RaisePlayerCommitted(pendingAction.Action);
 
-            if (IsLureCloseOutside(def, pendingAction))
-            {
-                yield return CloseDoorsAndWait();
-                CleanupCurrentAnomaly();
-                GameEvents.RaiseBeatResolved(BeatOutcome.Death);
-                beatRoutine = null;
-                yield break;
-            }
-
             BeatOutcome diagnosisOutcome = Evaluate(pendingAction);
             if (diagnosisOutcome == BeatOutcome.Correct)
             {
                 bool lureDoorsClosed = false;
                 if (def.Category == AnomalyCategory.Lure)
                 {
-                    bool leftDuringClose = false;
-                    yield return TryCloseLureDoors((closed, left) =>
-                    {
-                        lureDoorsClosed = closed;
-                        leftDuringClose = left;
-                    });
+                    yield return TryCloseLureDoors(closed => lureDoorsClosed = closed);
                     if (!lureDoorsClosed)
                     {
-                        if (!leftDuringClose)
-                        {
-                            ClearPendingAction();
-                            continue;
-                        }
-
-                        // Leaving during an accepted close is still the first wrong response.
-                        // Do not restart diagnosis with the passenger already outside.
-                        pendingAction = new SubmittedAction(PlayerAction.ExitCab, -1);
-                        GameEvents.RaisePlayerCommitted(pendingAction.Action);
-                        diagnosisOutcome = BeatOutcome.WrongRevealed;
+                        reArrive = false;
+                        continue;
                     }
                 }
 
-                if (diagnosisOutcome == BeatOutcome.Correct)
-                {
-                    yield return ResolveAndDepart(def, lureDoorsClosed);
-                    GameEvents.RaiseBeatResolved(BeatOutcome.Correct);
-                    yield break;
-                }
+                yield return ResolveAndDepart(def, lureDoorsClosed);
+                GameEvents.RaiseBeatResolved(BeatOutcome.Correct);
+                yield break;
             }
 
             if (diagnosisOutcome == BeatOutcome.Represented)
@@ -240,25 +208,9 @@ public class BeatStateMachine : MonoBehaviour
         }
     }
 
-    private IEnumerator WaitForNormalTravel(float remaining)
-    {
-        normalTravelWindow = true;
-        while (remaining > 0f || normalStopRemaining > 0f)
-        {
-            yield return null;
-            if (normalStopRemaining > 0f)
-            {
-                normalStopRemaining -= Time.deltaTime;
-                if (normalStopRemaining <= 0f) elevatorController?.SetTravelling(true);
-            }
-            else remaining -= Time.deltaTime;
-        }
-        normalTravelWindow = false;
-    }
-
     private IEnumerator ArriveForDiagnosis(BeatDefinition def)
     {
-        lureArrivalStartedInside = passenger!=null && cabin!=null && cabin.bounds.Contains(passenger.bounds.center);
+        cueReady = false;
         SetState(BeatState.Arrive);
         SpawnAnomaly(def);
         if (currentAnomaly is LureAnomaly arrivingLure) arrivingLure.PrepareArrival();
@@ -277,8 +229,6 @@ public class BeatStateMachine : MonoBehaviour
         float openingElapsed=0f;
         while(openingElapsed<doorOpenSeconds || (elevatorController!=null && elevatorController.IsDoorMoving))
         {
-            // Exiting during the opening animation is still a Lure response.
-            if(def.Category==AnomalyCategory.Lure && lureArrivalStartedInside && passenger!=null && cabin!=null && (elevatorController!=null ? elevatorController.HasCrossedEntrance(passenger,cabin.bounds) : !cabin.bounds.Contains(passenger.bounds.center))) break;
             openingElapsed+=Time.deltaTime;
             yield return null;
         }
@@ -311,9 +261,12 @@ public class BeatStateMachine : MonoBehaviour
         {
             // The anomaly owns a separate motor loop/drift: stop it when the rescue
             // is accepted, rather than leaving it running during the stopped interval.
+            if (currentAnomaly is HijackAnomaly hijack) hijack.RestoreNormalDisplay();
             CleanupCurrentAnomaly();
+            doorsAlreadyClosed = elevatorController == null || (!elevatorController.IsDoorOpen && !elevatorController.IsDoorMoving);
         }
-        yield return WaitForSecondsFromDefinition(resolveSeconds);
+        yield return WaitForSecondsFromDefinition(def.Category == AnomalyCategory.Hijack
+            ? Mathf.Min(resolveSeconds, MaxHijackStopSeconds) : resolveSeconds);
 
         SetState(BeatState.Depart);
         if (!doorsAlreadyClosed)
@@ -337,39 +290,36 @@ public class BeatStateMachine : MonoBehaviour
         ClearPendingAction();
         acceptsPlayerAction = true;
 
-        float elapsedSeconds = 0f;
-        bool lureWasInside = lureArrivalStartedInside || IsPassengerInsideCabin;
+        float diagnosisStarted = Time.time;
+        float hijackDeadline = float.PositiveInfinity;
         while (!hasPendingAction)
         {
-            if (def.Category == AnomalyCategory.Lure && passenger != null && cabin != null)
+            if (!cueReady && HasDecisiveCue(def))
             {
-                if (IsPassengerInsideCabin)
-                {
-                    lureWasInside = true;
-                }
-                else if (lureWasInside)
-                {
-                    pendingAction = new SubmittedAction(PlayerAction.ExitCab, -1);
-                    hasPendingAction = true;
-                    break;
-                }
+                cueReady = true;
+                if (def.HasHijackDeadline) hijackDeadline = Time.time + def.HijackDeadlineSeconds;
+            }
+            if (def.Category == AnomalyCategory.Lure && cueReady && IsPastLureBoundary())
+            {
+                pendingAction = new SubmittedAction(PlayerAction.ExitCab, -1);
+                hasPendingAction = true;
+                break;
             }
 
-            if (def.HasHijackDeadline && elapsedSeconds >= def.HijackDeadlineSeconds)
+            if (Time.time >= hijackDeadline)
             {
                 pendingAction = new SubmittedAction(PlayerAction.None, -1);
                 hasPendingAction = true;
                 break;
             }
 
-            if (def.HasPassiveSuccess && elapsedSeconds >= def.PassiveSuccessSeconds)
+            if (cueReady && def.HasPassiveSuccess && Time.time - diagnosisStarted >= def.PassiveSuccessSeconds)
             {
                 acceptsPlayerAction = false;
                 onPassiveCompletion?.Invoke(true);
                 yield break;
             }
 
-            elapsedSeconds += Time.deltaTime;
             yield return null;
         }
 
@@ -377,14 +327,42 @@ public class BeatStateMachine : MonoBehaviour
         onPassiveCompletion?.Invoke(false);
     }
 
+    private bool HasDecisiveCue(BeatDefinition def)
+    {
+        if (def.Category == AnomalyCategory.Hijack && currentAnomaly is HijackAnomaly)
+            return floorIndicator != null && floorIndicator.IsShowingFloor && floorIndicator.CurrentDisplayedFloor > 8;
+        if (def.Category == AnomalyCategory.Lure && floorIndicator != null)
+            return floorIndicator.IsShowingFloor && floorIndicator.CurrentDisplayedFloor == def.DisplayFloor;
+        if (currentAnomaly is ProvocationAnomaly announcement) return announcement.IsAnnouncementVisible;
+        if (currentAnomaly is VoiceProvocationAnomaly voice) return voice.HasStartedPlea;
+        return true;
+    }
+
+    private bool IsPastLureBoundary()
+    {
+        if (passenger == null || cabin == null || lureSafetyBoundary == null) return false;
+        return Vector3.Dot(passenger.bounds.center - lureSafetyBoundary.position, lureSafetyBoundary.forward) > 0f;
+    }
+
     private IEnumerator WaitForGraceRecovery(BeatDefinition def, System.Action<bool, bool> onComplete)
     {
         ClearPendingAction();
         acceptsPlayerAction = true;
 
-        float remainingSeconds = def.GraceSeconds;
-        while (remainingSeconds > 0f)
+        float deadline = Time.time + def.GraceSeconds;
+        bool wasPastBoundary = def.Category == AnomalyCategory.Lure && IsPastLureBoundary();
+        while (Time.time < deadline)
         {
+            if (def.Category == AnomalyCategory.Lure)
+            {
+                bool pastBoundary = IsPastLureBoundary();
+                if (pastBoundary && !wasPastBoundary && !hasPendingAction)
+                {
+                    pendingAction = new SubmittedAction(PlayerAction.ExitCab, -1);
+                    hasPendingAction = true;
+                }
+                wasPastBoundary = pastBoundary;
+            }
             if (hasPendingAction)
             {
                 GameEvents.RaisePlayerCommitted(pendingAction.Action);
@@ -392,15 +370,8 @@ public class BeatStateMachine : MonoBehaviour
                 if (def.Category == AnomalyCategory.Lure && pendingAction.Action == PlayerAction.PressClose)
                 {
                     acceptsPlayerAction = false;
-                    if (!IsPassengerInsideCabin)
-                    {
-                        yield return CloseDoorsAndWait();
-                        onComplete?.Invoke(false, false);
-                        yield break;
-                    }
-
                     bool doorsClosed = false;
-                    yield return TryCloseLureDoors((closed, _) => doorsClosed = closed);
+                    yield return TryCloseLureDoors(closed => doorsClosed = closed, deadline);
                     if (doorsClosed)
                     {
                         onComplete?.Invoke(true, true);
@@ -424,7 +395,6 @@ public class BeatStateMachine : MonoBehaviour
                 yield break;
             }
 
-            remainingSeconds -= Time.deltaTime;
             yield return null;
         }
 
@@ -432,53 +402,26 @@ public class BeatStateMachine : MonoBehaviour
         onComplete?.Invoke(def.HasPassiveSuccess, false);
     }
 
-    private bool IsLureCloseOutside(BeatDefinition def, SubmittedAction action)
+    private IEnumerator TryCloseLureDoors(System.Action<bool> onComplete, float deadline = float.PositiveInfinity)
     {
-        return def.Category == AnomalyCategory.Lure && action.Action == PlayerAction.PressClose
-            && !IsPassengerInsideCabin;
-    }
-
-    private IEnumerator TryCloseLureDoors(System.Action<bool, bool> onComplete)
-    {
-        if (elevatorController == null || !IsPassengerInsideCabin)
+        if (elevatorController == null)
         {
-            onComplete?.Invoke(false, !IsPassengerInsideCabin);
+            onComplete?.Invoke(false);
             yield break;
         }
 
-        bool leftDuringClose = false;
-        elevatorController.CloseDoors();
+        bool startedInside = IsPassengerInsideCabin;
+        elevatorController.CloseDoorsForDeparture(() => IsPassengerInsideCabin);
+        // A valid departure may finish closing after the deadline. If the sensor
+        // reopens the doors, the original deadline still applies.
         while (elevatorController.IsDoorMoving)
         {
-            if (!IsPassengerInsideCabin)
-            {
-                leftDuringClose = true;
-                elevatorController.OpenDoors();
+            if (Time.time >= deadline && (!startedInside || elevatorController.LastCloseObstructed))
                 break;
-            }
             yield return null;
         }
-        leftDuringClose |= !IsPassengerInsideCabin;
-        if (!leftDuringClose && !elevatorController.LastCloseObstructed)
-        {
-            onComplete?.Invoke(true, false);
-            yield break;
-        }
-
-        if (!elevatorController.IsDoorOpen && !elevatorController.IsDoorMoving)
-        {
-            elevatorController.OpenDoors();
-        }
-        while (elevatorController.IsDoorMoving) yield return null;
-
-        onComplete?.Invoke(false, leftDuringClose);
-    }
-
-    private IEnumerator CloseDoorsAndWait()
-    {
-        if (elevatorController == null) yield break;
-        elevatorController.CloseDoors();
-        while (elevatorController.IsDoorMoving) yield return null;
+        onComplete?.Invoke(startedInside && !elevatorController.IsDoorMoving &&
+            !elevatorController.IsDoorOpen && !elevatorController.LastCloseObstructed);
     }
 
     private BeatOutcome Evaluate(SubmittedAction submittedAction)

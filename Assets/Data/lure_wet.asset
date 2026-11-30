@@ -18,7 +18,7 @@ MonoBehaviour:
   correctFloorNumber: -1
   travelSeconds: 2
   revealSeconds: 1.5
-  graceSeconds: 4
+  graceSeconds: 10
   passiveSuccessSeconds: 0
   doorsStayClosed: 0
   displayFloor: 8

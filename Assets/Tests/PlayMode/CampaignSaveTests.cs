@@ -2,7 +2,10 @@
 using System;
 using System.IO;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace GraduationProject.Tests
 {
@@ -18,6 +21,15 @@ namespace GraduationProject.Tests
         internal static T Field<T>(object instance, string field) => (T)instance.GetType().GetField(field, Flags).GetValue(instance);
         private static void Close(object store) => ((IDisposable)store).Dispose();
 
+        [Serializable]
+        private sealed class LegacyEnvelope
+        {
+            public int version = 1;
+            public string kind = "progress";
+            public string payload;
+            public string checksum;
+        }
+
         [Test] public void RoundTrip_Backup_IndependentBests_AndCompletionRecovery()
         {
             var store = Store();
@@ -25,7 +37,7 @@ namespace GraduationProject.Tests
             {
                 Assert.That(Get(store, "Available"), Is.True);
                 var progress = Get(store, "Progress"); var profile = Get(store, "Profile");
-                Set(progress,"hasRun",true); Set(progress,"night",3); Set(progress,"deaths",4); Set(progress,"elapsedSeconds",600d);
+                Set(progress,"hasRun",true); Set(progress,"night",4); Set(progress,"deaths",4); Set(progress,"elapsedSeconds",600d);
                 Set(profile,"volume",.23f); Assert.That(Call(store,"SaveProfile"), Is.True);
                 Assert.That(Call(store,"SaveProgress"), Is.True);
                 Set(progress,"completed",true); Assert.That(Call(store,"SaveProgress"), Is.True);
@@ -53,11 +65,22 @@ namespace GraduationProject.Tests
         [TestCase("")]
         [TestCase("{broken")]
         [TestCase("{\"version\":99}")]
-        public void UnreadableOrFutureData_IsPreserved_AndBlocksWrites(string contents)
+        public void UnreadableOrFutureProgress_AllowsFreshStart(string contents)
         {
             Directory.CreateDirectory(directory); string path=Path.Combine(directory,"progress.json"); File.WriteAllText(path,contents);
             var store=Store();
-            try { Assert.That(Get(store,"Available"),Is.False); Assert.That(Call(store,"SaveProgress"),Is.False); Assert.That(File.ReadAllText(path),Is.EqualTo(contents)); }
+            try
+            {
+                Assert.That(Get(store,"Available"),Is.True);
+                Assert.That(Field<bool>(Get(store,"Progress"),"hasRun"),Is.False);
+                Assert.That(File.ReadAllText(path),Is.EqualTo(contents));
+                Set(Get(store,"Progress"),"hasRun",true);
+                Assert.That(Call(store,"SaveProgress"),Is.True);
+                Assert.That(File.ReadAllText(path + ".bak"),Is.EqualTo(contents));
+            }
+            finally { Close(store); }
+            store=Store();
+            try { Assert.That(Field<bool>(Get(store,"Progress"),"hasRun"),Is.True); }
             finally { Close(store); }
         }
 
@@ -77,6 +100,41 @@ namespace GraduationProject.Tests
             Assert.That(File.ReadAllText(Path.Combine(directory,"progress.json.pending-interrupted")),Is.EqualTo("incomplete"));
         }
 
+        [Test]
+        public void LegacyCompletedThirdNight_AllowsFreshStartAndPreservesBackup()
+        {
+            const string payload = "{\"hasRun\":true,\"completed\":true,\"night\":3,\"deaths\":2,\"elapsedSeconds\":500}";
+            using var sha = SHA256.Create();
+            var envelope = new LegacyEnvelope
+            {
+                payload = payload,
+                checksum = Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(payload)))
+            };
+            string original = JsonUtility.ToJson(envelope);
+            Directory.CreateDirectory(directory);
+            string path = Path.Combine(directory, "progress.json");
+            File.WriteAllText(path, original);
+
+            var store = Store();
+            try
+            {
+                var progress = Get(store, "Progress");
+                Assert.That(Get(store, "Available"), Is.True);
+                Assert.That(Field<bool>(progress, "hasRun"), Is.False);
+                Assert.That(Field<bool>(progress, "completed"), Is.False);
+                Assert.That(Field<int>(progress, "night"), Is.Zero);
+                Assert.That(Field<bool>(Get(store, "Profile"), "cleared"), Is.False);
+                Set(progress, "hasRun", true);
+                Assert.That(Call(store, "SaveProgress"), Is.True);
+                Assert.That(File.ReadAllText(path + ".bak"), Is.EqualTo(original));
+            }
+            finally { Close(store); }
+
+            store = Store();
+            try { Assert.That(Field<bool>(Get(store, "Progress"), "hasRun"), Is.True); }
+            finally { Close(store); }
+        }
+
         [Test] public void WriteFailure_AndChangedData_LeaveExistingSaveIntact()
         {
             var store=Store();
@@ -89,9 +147,9 @@ namespace GraduationProject.Tests
                 Assert.That(File.ReadAllText(path),Is.EqualTo(original));
             }
             finally { Close(store); }
-            File.WriteAllText(Path.Combine(directory,"progress.json.bak"),"unknown backup");
+            File.WriteAllText(Path.Combine(directory,"profile.json.bak"),"unknown backup");
             store=Store();
-            try { Assert.That(Get(store,"Available"),Is.False); Assert.That(File.ReadAllText(Path.Combine(directory,"progress.json.bak")),Is.EqualTo("unknown backup")); }
+            try { Assert.That(Get(store,"Available"),Is.False); Assert.That(File.ReadAllText(Path.Combine(directory,"profile.json.bak")),Is.EqualTo("unknown backup")); }
             finally { Close(store); }
         }
     }

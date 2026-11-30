@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 [AddComponentMenu("Graduation Project/暴走時のかご内設備")]
@@ -7,25 +8,96 @@ public sealed class CabinPowerPresentation : MonoBehaviour
     [SerializeField, Range(.35f, 1)] private float diagnosisBrightness = .85f;
     [SerializeField, Range(.35f, 1)] private float revealedBrightness = .65f;
     [SerializeField, Min(.1f)] private float fadeSeconds = 1.1f;
+    [Header("通話とダメだった合図")]
+    [SerializeField] private AudioSource callAudio;
+    [SerializeField] private AudioSource penaltyAudio;
+    [SerializeField, Min(.1f)] private float callSeconds = 3f;
+    [SerializeField, Range(0, 1)] private float callVolume = .35f;
+    [SerializeField, Min(.05f)] private float penaltySeconds = .32f;
+    [SerializeField, Range(0, 1)] private float oneRideDip = .17f;
+    [SerializeField, Range(0, 1)] private float twoRideDip = .25f;
+    [SerializeField, Range(0, 1)] private float penaltyVolume = .5f;
+    [SerializeField, Range(0, 1)] private float penaltyVolumeStep = .1f;
     private HijackAnomaly owner;
     private float originalIntensity, scale = 1, target = 1;
+    private readonly Queue<int> pendingPenalties = new Queue<int>();
+    private AudioClip callTone, penaltyTone;
+    private float pulseTime, pulseDepth, restingIntensity;
+    private bool pulsing;
+
+    internal void PlayCall()
+    {
+        if (callAudio == null) return;
+        if (callTone == null) callTone = GeneratedTone.CreatePanelTone("Intercom ringback", callSeconds, true);
+        callAudio.clip = callTone;
+        callAudio.volume = callVolume;
+        callAudio.Play();
+    }
+
+    internal void PlayPenalty(int rides)
+    {
+        if (pulsing) pendingPenalties.Enqueue(rides);
+        else BeginPulse(rides);
+    }
+
+    private void BeginPulse(int rides)
+    {
+        restingIntensity = cabinLight != null ? cabinLight.intensity : 0;
+        pulseTime = 0;
+        pulseDepth = rides == 2 ? twoRideDip : oneRideDip;
+        pulsing = true;
+        if (penaltyAudio == null) return;
+        if (penaltyTone == null) penaltyTone = GeneratedTone.CreatePanelTone("Return delayed", penaltySeconds, false);
+        float volume = penaltyVolume + (rides == 2 ? penaltyVolumeStep : 0);
+        penaltyAudio.PlayOneShot(penaltyTone, Mathf.Clamp01(volume));
+    }
+
+    internal void ClearFeedback()
+    {
+        if (pulsing && owner == null && cabinLight != null) cabinLight.intensity = restingIntensity;
+        pulsing = false;
+        pendingPenalties.Clear();
+        if (callAudio != null) callAudio.Stop();
+        if (penaltyAudio != null) penaltyAudio.Stop();
+    }
     internal void Begin(HijackAnomaly source)
     {
         Restore(owner); owner = source; scale = 1; target = diagnosisBrightness;
-        if (cabinLight != null) originalIntensity = cabinLight.intensity;
+        if (cabinLight != null) originalIntensity = pulsing ? restingIntensity : cabinLight.intensity;
     }
     internal void Reveal(HijackAnomaly source) { if (source == owner) target = revealedBrightness; }
     internal void Restore(HijackAnomaly source)
     {
         if (owner == null || source != owner) return;
         if (cabinLight != null) cabinLight.intensity = originalIntensity;
+        if (pulsing) restingIntensity = originalIntensity;
         owner = null; scale = target = 1;
     }
     private void Update()
     {
-        if (owner == null || cabinLight == null) return;
-        scale = Mathf.MoveTowards(scale, target, Time.deltaTime / Mathf.Max(.1f, fadeSeconds));
-        cabinLight.intensity = originalIntensity * scale;
+        if (owner != null)
+            scale = Mathf.MoveTowards(scale, target, Time.deltaTime / Mathf.Max(.1f, fadeSeconds));
+        if (!pulsing)
+        {
+            if (owner != null && cabinLight != null) cabinLight.intensity = originalIntensity * scale;
+            return;
+        }
+        pulseTime += Time.deltaTime;
+        float phase = Mathf.Clamp01(pulseTime / penaltySeconds);
+        float baseline = owner != null ? originalIntensity * scale : restingIntensity;
+        if (cabinLight != null) cabinLight.intensity = phase < 1 ? baseline * (1 - pulseDepth * Mathf.Sin(Mathf.PI * phase)) : baseline;
+        if (phase < 1) return;
+        pulsing = false;
+        if (pendingPenalties.Count != 0) BeginPulse(pendingPenalties.Dequeue());
     }
-    private void OnDisable() => Restore(owner);
+    private void OnDisable()
+    {
+        ClearFeedback();
+        Restore(owner);
+    }
+    private void OnDestroy()
+    {
+        if (callTone != null) Destroy(callTone);
+        if (penaltyTone != null) Destroy(penaltyTone);
+    }
 }

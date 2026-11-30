@@ -40,6 +40,7 @@ public sealed class NearbyInteractionMarkers : MonoBehaviour
         foreach (var root in gameObject.scene.GetRootGameObjects())
         foreach (var target in root.GetComponentsInChildren<Interactable>(true))
         {
+            if (target.ActionType == PlayerAction.PressCall) continue;
             if (target.ActionType == PlayerAction.PressFloor && target.FloorNumber != 8) continue;
             var collider = target.GetComponent<Collider>();
             if (collider == null) continue;

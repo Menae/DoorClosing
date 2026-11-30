@@ -7,6 +7,7 @@ using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -82,14 +83,15 @@ namespace GraduationProject.Tests
             yield return null;
         }
 
-        private IEnumerator WalkTo(Vector3 point)
+        private IEnumerator WalkTo(Vector3 point, bool sprint = false)
         {
             yield return Aim(point, true);
-            Press(keyboard.wKey, queueEventOnly: true);
+            // Deliver both keys in one state so queued deltas cannot restore stale keys.
+            InputSystem.QueueStateEvent(keyboard, sprint ? new KeyboardState(Key.LeftShift, Key.W) : new KeyboardState(Key.W));
             float end = Time.realtimeSinceStartup + 10;
             while (Vector2.Distance(new Vector2(player.position.x, player.position.z), new Vector2(point.x, point.z)) > 0.12f
                 && Time.realtimeSinceStartup < end) yield return null;
-            Release(keyboard.wKey, queueEventOnly: true);
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
             yield return null;
             Assert.That(Vector2.Distance(new Vector2(player.position.x, player.position.z), new Vector2(point.x, point.z)), Is.LessThan(0.25f), "WASD route obstructed");
         }
@@ -128,7 +130,7 @@ namespace GraduationProject.Tests
         }
 
   [UnityTest] public IEnumerator Homecoming_PostboxKeypadGateAndContinuousNight_UseInputSystem()
-   => HomecomingRoute(false);
+   => HomecomingRoute(false,fullStory:true);
 
   [UnityTest] public IEnumerator Homecoming_LureDarkeningAndRecovery_UseInputSystem()
    => HomecomingRoute(true);
@@ -145,31 +147,45 @@ namespace GraduationProject.Tests
   [UnityTest] public IEnumerator Homecoming_SpatialHijackStopRecoveryDeath_UseInputSystem()
    => HomecomingRoute(false,true,false,true);
 
-  [UnityTest, Timeout(600000)] public IEnumerator Homecoming_FourNightsAndFinalNightRetry_UseInputSystem()
-   => HomecomingRoute(false,false,false,false,true);
-
-  [UnityTest, Timeout(360000)] public IEnumerator Homecoming_NormalStopsAddEncountersWithoutConsumingRegularQuota_UseInputSystem()
+  [UnityTest, Timeout(600000)] public IEnumerator Homecoming_FiveNightsAndFinalNightRetry_UseInputSystem()
   {
-   var random=UnityEngine.Random.state;
-   try { yield return HomecomingRoute(false,false,false,false,true,true); }
-   finally { UnityEngine.Random.state=random; }
+   yield return LoadSavedNight(1);
+   yield return VerifyFiveNights(Find("HomecomingCampaign"),1,true);
+  }
+
+  [UnityTest] public IEnumerator Homecoming_NormalStopAndIntercom_ExtendReturnByOneEach_UseInputSystem()
+  {
+   yield return LoadSavedNight(1);
+   var story=Find("HomecomingCampaign");
+   yield return BoardFromHall();
+   yield return ClickEmergencyInTravel(story,false);
+   int planned=StoryInt(story,"HomeRide");
+   yield return ClickAt(Control("Intercom"));
+   var ringing=CampaignSaveTests.Field<AudioSource>(Find("CabinPowerPresentation"),"callAudio");
+   Assert.That(ringing.isPlaying,Is.True,"The physical intercom rings");
+   Assert.That(StoryInt(story,"HomeRide"),Is.EqualTo(planned+1));
+   Assert.That(Find("AnomalyBehaviour"),Is.Null);
+  }
+
+  [UnityTest, Timeout(180000)] public IEnumerator Homecoming_TrueEighthFloorClose_ExtendsReturnByTwo_UseInputSystem()
+  {
+   yield return LoadSavedNight(1);
+   yield return VerifyClosePenalty(Find("HomecomingCampaign"));
   }
 
   [UnityTest] public IEnumerator Homecoming_CloseWithoutFloor_HoldsThenOpensAndDeparts_UseInputSystem()
-   => HomecomingRoute(false,false,false,false,false,false,true);
+   => HomecomingRoute(false,closeWithoutFloor:true);
 
-  private IEnumerator HomecomingRoute(bool recoverLure, bool wetLure=false, bool outsideVoices=false, bool spatialHijacks=false, bool fullStory=false, bool extraStops=false, bool closeWithoutFloor=false)
+  private IEnumerator HomecomingRoute(bool recoverLure, bool wetLure=false, bool outsideVoices=false, bool spatialHijacks=false, bool fullStory=false, bool closeWithoutFloor=false)
   {
-   const string path = "Assets/Scenes/Homecoming.unity";
-   yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(path, new LoadSceneParameters(LoadSceneMode.Single));
-   fixtureScene=SceneManager.GetSceneByPath(path); SceneManager.SetActiveScene(fixtureScene);
-   player=fixtureScene.GetRootGameObjects().Single(g=>g.name=="Player").transform;
-   camera=player.GetComponentInChildren<Camera>(); journey=Find("NormalJourneyController"); demo=Find("DemoSession");
+   if(recoverLure) yield return LoadSavedNight(4);
+   else yield return LoadPersistentScene();
    var entrance=Find("EntranceAccessController");
    bool EntryFlag(string name)=>(bool)entrance.GetType().GetProperty(name).GetValue(entrance);
    var story=Find("HomecomingCampaign");
-   if(story!=null) ((Behaviour)story).enabled=fullStory;
+   if(story!=null) ((Behaviour)story).enabled=fullStory||recoverLure;
    if(fullStory) Assert.That(story,Is.Not.Null);
+   if(recoverLure) ConfigureLateLure(story,wetLure);
    // Explicit fixture sequence: the author may be comparing a single encounter locally.
    // Only this Play instance is changed; no saved scene or author tuning is overwritten.
    var sequence=new UnityEditor.SerializedObject(Find("RunManager"));
@@ -204,7 +220,7 @@ namespace GraduationProject.Tests
     list.GetArrayElementAtIndex(6).objectReferenceValue=UnityEditor.AssetDatabase.LoadMainAssetAtPath("Assets/Data/hijack.asset");
     setup.ApplyModifiedPropertiesWithoutUndo();
    }
-   string evidence=Path.GetFullPath((closeWithoutFloor?"artifacts/door-01/":extraStops?"artifacts/m3-05/":fullStory?"artifacts/m3-04/":spatialHijacks?"artifacts/m3-03/":outsideVoices?"artifacts/m3-02/":wetLure?"artifacts/m3-01/":"artifacts/opening-03/")+(recoverLure?"recovery-":"safe-")+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss")); Directory.CreateDirectory(evidence);
+   string evidence=Path.GetFullPath((closeWithoutFloor?"artifacts/door-01/":fullStory?"artifacts/sys-001/":spatialHijacks?"artifacts/m3-03/":outsideVoices?"artifacts/m3-02/":wetLure?"artifacts/m3-01/":"artifacts/opening-03/")+(recoverLure?"recovery-":"safe-")+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss")); Directory.CreateDirectory(evidence);
    var presentation=Find("LureCorridorPresentation");
    Assert.That(presentation,Is.Not.Null);
    bool Revealing() => (bool)presentation.GetType().GetProperty("IsRevealing").GetValue(presentation);
@@ -214,6 +230,8 @@ namespace GraduationProject.Tests
    int originalProbeCount=UnityEngine.Object.FindObjectsByType<ReflectionProbe>(FindObjectsSortMode.None).Length;
    var drone=presentation.GetComponentInChildren<AudioSource>();
    float authoredDroneVolume=new UnityEditor.SerializedObject(presentation).FindProperty("droneVolume").floatValue;
+   if(!recoverLure)
+   {
    yield return null;
    Assert.That(UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t=>t.text.Contains("初日は何も")),Is.False);
    yield return Ui("はじめる");
@@ -290,7 +308,7 @@ namespace GraduationProject.Tests
     Assert.That(DoorOpen(),Is.False);
    }
    yield return ClickAt(Control("Floor8"));
-   if(extraStops) { yield return WaitState("Travelling"); yield return CheckNormalStop(story,true); }
+   if(fullStory) { yield return WaitState("Travelling"); yield return ClickEmergencyInTravel(story,true); }
    yield return WaitState("Arrived");
    yield return Aim(new Vector3(0,1.6f,-10)); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"06-normal-corridor.png"));
    if(closeWithoutFloor)
@@ -299,17 +317,26 @@ namespace GraduationProject.Tests
     yield return null; yield break;
    }
    yield return WalkTo(new Vector3(0,.95f,-10.7f)); yield return ClickAt(new Vector3(0,1.35f,-11.85f));
+   if(fullStory)
+   {
+    bool NightTitleShowing() => UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None)
+     .Any(t=>t.name=="夜の区切り" && t.text=="1夜");
+    yield return Until(NightTitleShowing,"black night-one card");
+    Assert.That(Flag("IsTransitioning"),Is.True);
+    Assert.That(CampaignSaveTests.Field<int>(Progress,"night"),Is.EqualTo(1));
+    Assert.That(UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Any(b=>b.name=="夜を始める"),Is.False);
+   }
    yield return Until(()=>!Flag("IsIntroduction")&&!Flag("IsTransitioning"),"continuous next night",20);
    Assert.That(Flag("IsPaused"),Is.False,"No next-night explanation/menu interrupt");
    Assert.That(player.position.z,Is.GreaterThan(-2),"Following night begins in the hall, no repeated postbox chore");
    ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"07-following-night.png"));
    if(fullStory)
    {
-    if(extraStops) yield return VerifyExtraStops(story,evidence);
-    else yield return VerifyFourNights(story,evidence);
-    File.WriteAllText(Path.Combine(evidence,"context.txt"),(extraStops?"Homecoming normal emergency stops, extra encounters and regular quota.":"Homecoming full four nights and final-night death/retry.")+" Synthetic Input System -> Raycast -> click; no gameplay calls/teleport. "+Screen.width+"x"+Screen.height);
+    File.WriteAllText(Path.Combine(evidence,"context.txt"),"Homecoming zero-night route and automatic night boundary. Synthetic Input System -> Raycast -> click; no gameplay calls/teleport. "+Screen.width+"x"+Screen.height);
     yield break;
    }
+   }
+   else GameAccess.Set(journey,"travelSeconds",2f);
    yield return WalkTo(new Vector3(0,.95f,.5f)); yield return ClickAt(new Vector3(1.25f,1.5f,1.82f));
    yield return WaitState("Boarding"); yield return WaitForDoors(); yield return WalkTo(new Vector3(0,.95f,3.6f));
    yield return ClickAt(Control("Floor8")); yield return Until(()=>Find("LureAnomaly")!=null,"first anomaly",40);
@@ -341,10 +368,20 @@ namespace GraduationProject.Tests
    yield return new WaitForSeconds(6);
    Assert.That(Revealing(),Is.False,"Observation from inside must not start the danger cue or deadline");
    for(int i=0;i<3;i++) Assert.That(lights[i].intensity,Is.EqualTo(baseline[i]).Within(.001f));
+   float thresholdObservedAt=0f, returnSeconds=0f, returnDistance=0f, graceSeconds=0f;
    if(recoverLure)
    {
+    var activeBeat=CampaignSaveTests.Field<object>(Find("BeatStateMachine"),"currentBeat");
+    graceSeconds=(float)CampaignSaveTests.Get(activeBeat,"GraceSeconds");
+    Assert.That(graceSeconds,Is.EqualTo(7f).Within(.001f),"4夜の0.7倍を使用");
     yield return WalkTo(new Vector3(0,.95f,1.5f));
-    yield return Until(Revealing,"Threshold starts scene presentation");
+    Assert.That(Revealing(),Is.False,"Walking out of the cabin is safe");
+    // The original Lure has a solid obstacle in the middle of the hall.
+    float lane = wetLure ? 0 : .9f;
+    if(!wetLure) yield return WalkTo(new Vector3(lane,.95f,-4.7f),true);
+    yield return WalkTo(new Vector3(lane,.95f,-8.45f),true);
+    yield return Until(Revealing,"Passing 803 starts the presentation");
+    thresholdObservedAt=Time.time;
     yield return new WaitForSeconds(.15f);
     Assert.That(lights[2].intensity/baseline[2],Is.LessThan(lights[1].intensity/baseline[1]),"Darkening travels from far to near");
     Press(keyboard.escapeKey,queueEventOnly:true); yield return null; Release(keyboard.escapeKey,queueEventOnly:true); yield return null;
@@ -352,7 +389,19 @@ namespace GraduationProject.Tests
     float pausedLight=lights[2].intensity; yield return new WaitForSecondsRealtime(.3f);
     Assert.That(lights[2].intensity,Is.EqualTo(pausedLight).Within(.001f),"Presentation freezes with gameplay");
     yield return Ui("再開");
-    yield return WalkTo(new Vector3(0,.95f,3.6f));
+    var returnPath=wetLure ? new[]{new Vector3(0,.95f,3.6f)} : new[]
+    {
+     new Vector3(lane,.95f,-4.7f),new Vector3(0,.95f,.5f),new Vector3(0,.95f,3.6f)
+    };
+    float returningAt=Time.time;
+    foreach(var waypoint in returnPath)
+    {
+     var from=player.position;
+     yield return WalkTo(waypoint,!wetLure);
+     var segment=player.position-from;
+     returnDistance+=new Vector2(segment.x,segment.z).magnitude;
+    }
+    returnSeconds=Time.time-returningAt;
     yield return Aim(new Vector3(0,1.6f,-6)); yield return new WaitForSeconds(.1f);
     Assert.That(lights[0].intensity,Is.EqualTo(baseline[0]).Within(.001f),"Return path lamp stays unchanged");
     Assert.That(lights[2].intensity,Is.LessThan(baseline[2]*.2f));
@@ -362,7 +411,30 @@ namespace GraduationProject.Tests
     // Reveal deliberately rejects input; recovery is accepted only once Grace starts.
     yield return Until(()=>Find("BeatStateMachine").GetType().GetField("currentState",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(Find("BeatStateMachine")).ToString()=="Grace","recovery input becomes available");
    }
-   yield return ClickAt(Control("SideRightClose")); yield return Until(()=>Find(outsideVoices||spatialHijacks?"VoiceProvocationAnomaly":"ProvocationAnomaly")!=null,"Lure closes and progresses",20);
+   yield return Aim(Control("SideRightClose"));
+   Assert.That(((Component)CampaignSaveTests.Get(Find("InteractionRaycaster"),"CurrentTarget"))?.name,
+    Is.EqualTo("SideRightClose"),"Raycast finds the close control from inside");
+   if(recoverLure) Assert.That(EncounterState(),Is.EqualTo("Grace"));
+   float closeRequestedAt=Time.time;
+   Press(mouse.leftButton,queueEventOnly:true); Release(mouse.leftButton,queueEventOnly:true);
+   yield return null;
+   if(recoverLure)
+   {
+    yield return Until(()=>EncounterState()=="Resolve","recovery completes when the doors finish closing");
+    float closeSeconds=Time.time-closeRequestedAt;
+    float thresholdToClose=Time.time-thresholdObservedAt;
+    float conservativeMargin=graceSeconds-thresholdToClose;
+    float configuredSpeed=CampaignSaveTests.Field<float>(Find("PlayerLook"),wetLure?"moveSpeed":"sprintSpeed");
+    string measured=FormattableString.Invariant(
+     $"Night 4, {(wetLure?"walk":"Left Shift sprint")}: configured {configuredSpeed:F2} m/s, measured {returnDistance:F2} m / {returnSeconds:F2} s = {returnDistance/returnSeconds:F2} m/s. Click to closed: {closeSeconds:F2} s. 803 trigger observed to closed: {thresholdToClose:F2} s. Grace: {graceSeconds:F2} s. Conservative margin (excluding reveal allowance): {conservativeMargin:F2} s.");
+    File.WriteAllText(Path.Combine(evidence,"803-recovery.txt"),measured);
+    TestContext.WriteLine(measured);
+    if(!wetLure) Assert.That(conservativeMargin,Is.GreaterThanOrEqualTo(1f));
+   }
+   yield return Until(() => outsideVoices || spatialHijacks
+    ? Find("VoiceProvocationAnomaly") != null
+    : Find("ProvocationAnomaly") != null || (recoverLure && Find("VoiceProvocationAnomaly") != null),
+    "Lure closes and progresses to the next provocation",20);
    Assert.That(Revealing(),Is.False); Assert.That(drone.isPlaying,Is.False);
    if(wetLure)
    {
@@ -373,6 +445,25 @@ namespace GraduationProject.Tests
    if(outsideVoices) yield return VerifyOutsideVoices(evidence);
    if(spatialHijacks) yield return VerifySpatialHijacks(evidence);
    File.WriteAllText(Path.Combine(evidence,"context.txt"),"Homecoming: synthetic Input System Keyboard/Mouse -> world/UI raycast clicks; no teleport/SubmitAction. "+Screen.width+"x"+Screen.height);
+  }
+
+  private static void ConfigureLateLure(Component campaign,bool wet)
+  {
+   using var settings=new UnityEditor.SerializedObject(campaign);
+   var night=settings.FindProperty("nights").GetArrayElementAtIndex(4);
+   int lure=Convert.ToInt32(GameAccess.Enum("AnomalyCategory","Lure"));
+   int voice=Convert.ToInt32(GameAccess.Enum("AnomalyCategory","Provocation"));
+   foreach(string property in new[]{"shortOrder","longOrder"})
+   {
+    var order=night.FindPropertyRelative(property);
+    order.arraySize=2;
+    order.GetArrayElementAtIndex(0).intValue=lure;
+    order.GetArrayElementAtIndex(1).intValue=voice;
+   }
+   var variant=UnityEditor.AssetDatabase.LoadMainAssetAtPath("Assets/Data/"+(wet?"lure_wet":"lure")+".asset");
+   settings.FindProperty("firstNight").GetArrayElementAtIndex(0).objectReferenceValue=variant;
+   settings.FindProperty("secondNight").GetArrayElementAtIndex(0).objectReferenceValue=variant;
+   settings.ApplyModifiedPropertiesWithoutUndo();
   }
 
   private IEnumerator VerifySpatialHijacks(string evidence)
@@ -414,11 +505,11 @@ namespace GraduationProject.Tests
     }
     else
     {
-     if(scenario>=2) yield return ClickAt(Control("SideRightClose"));
-     yield return Until(()=>BeatState()=="Grace","timeout/close enters recovery");
+     if(scenario>=2) yield return ClickAt(Control("Intercom"));
+     yield return Until(()=>BeatState()=="Grace","timeout or wrong call enters recovery");
      Assert.That(Height(),Is.GreaterThan(4.1f),"Reveal deepens the spatial distortion");
      yield return Aim(new Vector3(0,7,4.5f)); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"13-spatial-grace-"+scenario+".png"));
-     yield return ClickAt(Control(scenario==3?"SideRightClose":"SideRightEmergency"));
+     yield return ClickAt(Control(scenario==3?"Intercom":"SideRightEmergency"));
     }
     yield return Until(()=>spatial==null,"spatial encounter ends",8);
     Assert.That(ceiling.enabled,Is.True,"Original ceiling restored immediately on stop/death");
@@ -432,189 +523,174 @@ namespace GraduationProject.Tests
    }
   }
 
-  private static void SeedNextStop(Component story,int expectedIndex)
-  {
-   for(int seed=0;seed<1000;seed++)
-   {
-    var random=new System.Random(seed);
-    bool hit=random.NextDouble()<1.0/3.0;
-    int index=hit?random.Next(6):-1;
-    if(index==expectedIndex)
-    {
-     story.GetType().GetField("random",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).SetValue(story,new System.Random(seed));
-     return;
-    }
-   }
-   Assert.Fail("No test seed for expected draw");
-  }
-
   private int StoryInt(Component story,string property)=>(int)story.GetType().GetProperty(property).GetValue(story);
 
-  private IEnumerator CheckNormalStop(Component story,bool introduction,bool fsmTravel=false,int expectedIndex=3)
+  private string EncounterState() => CampaignSaveTests.Field<object>(Find("BeatStateMachine"),"currentState").ToString();
+
+  private IEnumerator BoardFromHall()
   {
-   var elevator=Find("ElevatorController");
-   bool Moving()=>(bool)elevator.GetType().GetProperty("IsTravelling").GetValue(elevator);
-   int previous=StoryInt(story,"NormalStopDraws"), queued=StoryInt(story,"PendingExtras");
-   yield return Aim(Control("SideRightEmergency")); SeedNextStop(story,expectedIndex);
-   Press(mouse.leftButton,queueEventOnly:true); yield return null; yield return null;
-   Assert.That(Moving(),Is.False,"Normal stop immediately silences travelling motor");
-   int expected=previous+(introduction?0:1);
-   Assert.That(StoryInt(story,"NormalStopDraws"),Is.EqualTo(expected));
-   Assert.That(StoryInt(story,"PendingExtras"),Is.EqualTo(queued+(!introduction&&expectedIndex>=0?1:0)));
-   yield return new WaitForSeconds(.12f); Release(mouse.leftButton,queueEventOnly:true); yield return null;
+   yield return WalkTo(new Vector3(0,.95f,.5f));
+   yield return ClickAt(new Vector3(1.25f,1.5f,1.82f));
+   yield return WaitState("Boarding");
+   yield return WaitForDoors();
+   yield return WalkTo(new Vector3(0,.95f,3.6f));
+   yield return ClickAt(Control("Floor8"));
+   yield return WaitState("Travelling");
+  }
+
+  private IEnumerator FinishEncounter(bool recoverHijack=false)
+  {
+   yield return Until(()=>Find("AnomalyBehaviour")!=null && EncounterState()=="Diagnosis","encounter diagnosis",45);
+   var anomaly=Find("AnomalyBehaviour");
+   var machine=Find("BeatStateMachine");
+   yield return Until(()=>CampaignSaveTests.Field<bool>(machine,"cueReady"),"identifying cue");
+   if(Find("LureAnomaly")!=null) yield return ClickAt(Control("SideRightClose"));
+   else if(Find("HijackAnomaly")!=null)
+   {
+    var floor=Find("FloorIndicator");
+    var power=Find("CabinPowerPresentation");
+    var lamp=CampaignSaveTests.Field<Light>(power,"cabinLight");
+    bool mechanical=Find("SpatialCabinPresentation")==null;
+    if(mechanical) Assert.That(anomaly.GetComponentsInChildren<Renderer>(true).All(r=>!r.enabled),Is.True,"Debug cube is hidden");
+    Assert.That(lamp.isActiveAndEnabled,Is.True);
+    Assert.That(lamp.intensity,Is.GreaterThan(0));
+    float baseline=mechanical ? CampaignSaveTests.Field<float>(power,"originalIntensity") : lamp.intensity;
+    Assert.That(StoryInt(floor,"CurrentDisplayedFloor"),Is.GreaterThan(8));
+    yield return Aim(Control("Emergency"));
+    if(recoverHijack) yield return Until(()=>EncounterState()=="Grace","late-night hijack grace after timeout",14);
+    float clickedAt=Time.time;
+    Press(mouse.leftButton,queueEventOnly:true); Release(mouse.leftButton,queueEventOnly:true);
+    yield return Until(()=>State=="Travelling" && anomaly==null,"hijack resumes normal travel");
+    Assert.That(Time.time-clickedAt,Is.LessThanOrEqualTo(1f));
+    Assert.That(StoryInt(floor,"CurrentDisplayedFloor"),Is.EqualTo(8));
+    Assert.That(CampaignSaveTests.Get(floor,"IsShowingFloor"),Is.True);
+    Assert.That(lamp.intensity,Is.EqualTo(baseline).Within(.001f));
+   }
+   yield return Until(()=>anomaly==null,"encounter resolves",15);
+  }
+
+  private IEnumerator ClickEmergencyInTravel(Component story, bool zeroNight)
+  {
+   var feedback=Find("CabinPowerPresentation");
+   var lamp=CampaignSaveTests.Field<Light>(feedback,"cabinLight");
+   var sound=CampaignSaveTests.Field<AudioSource>(feedback,"penaltyAudio");
+   float baseline=lamp.intensity;
+   int planned=StoryInt(story,"HomeRide");
    yield return ClickAt(Control("SideRightEmergency"));
-   Assert.That(StoryInt(story,"NormalStopDraws"),Is.EqualTo(expected),"Held or repeated clicks during stop never redraw");
-   Press(keyboard.escapeKey,queueEventOnly:true); yield return null; Release(keyboard.escapeKey,queueEventOnly:true); yield return null;
-   Assert.That(Flag("IsPaused"),Is.True); yield return new WaitForSecondsRealtime(.3f);
-   Assert.That(Moving(),Is.False,"Pause freezes stopped interval");
-   yield return Ui("再開"); yield return Until(Moving,"normal travel resumes",5);
-   Assert.That(StoryInt(story,"NormalStopDraws"),Is.EqualTo(expected));
-   if(!fsmTravel) Assert.That(State,Is.EqualTo("Travelling"));
+   Assert.That(State,Is.EqualTo("EmergencyStopped"));
+   Assert.That(StoryInt(story,"HomeRide"),Is.EqualTo(planned+(zeroNight?0:1)));
+   if(zeroNight)
+   {
+    Assert.That(sound.isPlaying,Is.False);
+    Assert.That(lamp.intensity,Is.EqualTo(baseline));
+   }
+   else
+   {
+    yield return Until(()=>lamp.intensity<baseline,"one light dip");
+    Assert.That(sound.isPlaying,Is.True,"low cue is playing");
+    yield return ClickAt(Control("SideRightEmergency"));
+    Assert.That(StoryInt(story,"HomeRide"),Is.EqualTo(planned+1),"Stopped travel accepts only one stop");
+   }
+   yield return Escape();
+   Assert.That(Flag("IsPaused"),Is.True);
+   float remaining=CampaignSaveTests.Field<float>(journey,"stopRemaining");
+   Assert.That(remaining,Is.GreaterThan(0));
+   yield return new WaitForSecondsRealtime(CampaignSaveTests.Field<float>(journey,"emergencyStopSeconds")+.1f);
+   Assert.That(State,Is.EqualTo("EmergencyStopped"));
+   Assert.That(CampaignSaveTests.Field<float>(journey,"stopRemaining"),Is.EqualTo(remaining).Within(.0001f));
+   yield return Ui("再開");
+   yield return WaitState("Travelling");
+   Assert.That(lamp.intensity,Is.EqualTo(baseline).Within(.001f));
   }
 
-  private IEnumerator VerifyExtraStops(Component story,string evidence)
+  private IEnumerator VerifyClosePenalty(Component story)
   {
-   var machine=Find("BeatStateMachine");
-   object Field(string name)=>machine.GetType().GetField(name,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(machine);
-   string BeatState()=>Field("currentState").ToString();
-   string Label()=>Field("currentBeat").GetType().GetProperty("DebugLabel").GetValue(Field("currentBeat")).ToString();
-   yield return WalkTo(new Vector3(0,.95f,.5f)); yield return ClickAt(new Vector3(1.25f,1.5f,1.82f));
-   yield return WaitState("Boarding"); yield return WaitForDoors(); yield return WalkTo(new Vector3(0,.95f,3.6f));
-   yield return ClickAt(Control("Floor8")); yield return WaitState("Travelling");
-   yield return CheckNormalStop(story,false); // An extra from night two is possible in the first anomaly night.
-   yield return CheckNormalStop(story,false,false,-1); // New stop accepted after resume; this draw misses.
-   Assert.That(StoryInt(story,"NormalStopDraws"),Is.EqualTo(2));
-   yield return Until(()=>Find("AnomalyBehaviour")!=null&&BeatState()=="Diagnosis","queued wet corridor",40);
-   Assert.That(Label(),Is.EqualTo("Lure - Wet Corridor"));
-   Assert.That(StoryInt(story,"PendingExtras"),Is.Zero);
-   ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"extra-wet.png"));
-   var anomaly=Find("AnomalyBehaviour"); yield return ClickAt(Control("SideRightClose"));
-   yield return Until(()=>anomaly==null && BeatState()=="Travel" && (bool)Field("normalTravelWindow"),"between-encounter normal travel");
-   yield return CheckNormalStop(story,false,true,4); // Insert an outside voice before the still-unconsumed regular Lure.
-   var expectedLabels=new[]{"Provocation - Outside Voice","Lure - Prototype A","Provocation - Prototype A","Hijack - Prototype A"};
-   foreach(var expectedLabel in expectedLabels)
+   // Cover the rendered mechanical variant regardless of the per-attempt draw.
+   using(var campaignSettings=new UnityEditor.SerializedObject(story))
    {
-    yield return Until(()=>Find("AnomalyBehaviour")!=null&&BeatState()=="Diagnosis","extra plus regular sequence",20);
-    Assert.That(Label(),Is.EqualTo(expectedLabel));
-    Assert.That(UnityEngine.Object.FindObjectsByType(GameAccess.Type("AnomalyBehaviour"),FindObjectsSortMode.None).Length,Is.EqualTo(1));
-    anomaly=Find("AnomalyBehaviour");
-    if(expectedLabel.StartsWith("Lure")) yield return ClickAt(Control("SideRightClose"));
-    else if(expectedLabel.StartsWith("Hijack")) yield return ClickAt(Control("SideRightEmergency"));
-    yield return Until(()=>anomaly==null,"resolve extra or regular encounter",15);
-    Assert.That(StoryInt(story,"NormalStopDraws"),Is.EqualTo(3),"Correct Hijack stop must not draw an extra");
+    var mechanical=campaignSettings.FindProperty("firstNight").GetArrayElementAtIndex(2).objectReferenceValue;
+    campaignSettings.FindProperty("secondNight").GetArrayElementAtIndex(2).objectReferenceValue=mechanical;
+    campaignSettings.ApplyModifiedPropertiesWithoutUndo();
    }
+   yield return BoardFromHall();
+   int originalHome=StoryInt(story,"HomeRide");
+   var feedback=Find("CabinPowerPresentation");
+   for(int ride=1;ride<originalHome;ride++) yield return FinishEncounter();
    yield return WaitState("Arrived");
-   ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"home-after-five.png"));
-   yield return WalkTo(new Vector3(0,.95f,-10.7f)); yield return ClickAt(new Vector3(0,1.35f,-11.85f));
-   yield return Until(()=>StoryInt(story,"CurrentNight")==2&&!Flag("IsTransitioning"),"extra encounters do not prevent night completion",20);
-   Assert.That(StoryInt(story,"PendingExtras"),Is.Zero);
-   Assert.That(StoryInt(story,"NormalStopDraws"),Is.Zero);
+   int arrive=StoryInt(story,"CurrentRide");
+   Assert.That(arrive,Is.EqualTo(originalHome));
+
+   var lamp=CampaignSaveTests.Field<Light>(feedback,"cabinLight");
+   var penalty=CampaignSaveTests.Field<AudioSource>(feedback,"penaltyAudio");
+   var floor=Find("FloorIndicator");
+   float baseline=lamp.intensity;
+   yield return ClickAt(Control("SideRightClose"));
+   yield return WaitState("Travelling");
+   Assert.That(StoryInt(story,"HomeRide"),Is.EqualTo(arrive+2));
+   Assert.That(StoryInt(story,"CurrentRide"),Is.EqualTo(arrive+1));
+   Assert.That(StoryInt(story,"CurrentNight"),Is.EqualTo(1));
+   yield return Until(()=>lamp.intensity<baseline,"two-ride light dip");
+   Assert.That(penalty.isPlaying,Is.True);
+   Assert.That(StoryInt(floor,"CurrentDisplayedFloor"),Is.EqualTo(8));
+   yield return Until(()=>Mathf.Abs(lamp.intensity-baseline)<.001f,"two-ride cue restores cabin lighting");
+   yield return FinishEncounter();
+   yield return WaitState("Arrived");
+   Assert.That(StoryInt(story,"CurrentRide"),Is.EqualTo(arrive+2));
+   yield return WalkTo(new Vector3(0,.95f,-10.7f));
+   yield return ClickAt(Control("HomeDoor"));
+   yield return Until(()=>StoryInt(story,"CurrentNight")==2 && !Flag("IsTransitioning"),"extended first night clears",20);
   }
 
-  private IEnumerator VerifyFourNights(Component story,string evidence,int startNight=1,bool retryFinal=true)
+  private IEnumerator VerifyFiveNights(Component story, int startNight, bool retryFinal)
   {
-   int Night()=>(int)story.GetType().GetProperty("CurrentNight").GetValue(story);
-   int Attempt()=>(int)story.GetType().GetProperty("Attempt").GetValue(story);
-   var machine=Find("BeatStateMachine");
-   string BeatState()=>machine.GetType().GetField("currentState",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(machine).ToString();
-   string Category()
+   for(int night=startNight;night<=4;night++)
    {
-    var beat=machine.GetType().GetField("currentBeat",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(machine);
-    return beat.GetType().GetProperty("Category").GetValue(beat).ToString();
-   }
-   for(int night=startNight;night<=3;night++)
-   {
-    Assert.That(Night(),Is.EqualTo(night));
-    for(int retry=0;retry<(night==3&&retryFinal?2:1);retry++)
+    Assert.That(StoryInt(story,"CurrentNight"),Is.EqualTo(night));
+    yield return BoardFromHall();
+    if(night==4 && retryFinal)
     {
-     yield return WalkTo(new Vector3(0,.95f,.5f)); yield return ClickAt(new Vector3(1.25f,1.5f,1.82f));
-     yield return WaitState("Boarding"); yield return WaitForDoors(); yield return WalkTo(new Vector3(0,.95f,3.6f));
-     yield return ClickAt(Control("Floor8"));
-     yield return Until(()=>Find("AnomalyBehaviour")!=null,"campaign encounter starts",40);
-     Assert.That(Attempt(),Is.EqualTo(retry+1));
-     if(night==3 && retry==0 && retryFinal)
-     {
-      yield return Until(()=>BeatState()=="Diagnosis","final-night diagnosis");
-      var wrong=Category()=="Lure"?"SideRightEmergency":"SideRightClose";
-      yield return ClickAt(Control(wrong)); yield return Until(()=>BeatState()=="Grace","first wrong action");
-      yield return ClickAt(Control(wrong));
-      yield return Until(()=>State=="WaitingForCall","final-night death",12);
-      Assert.That(Night(),Is.EqualTo(3),"Completed nights are preserved");
-      Assert.That(Flag("IsIntroduction"),Is.False);
-      Assert.That(CampaignSaveTests.Field<int>(Progress,"deaths"),Is.EqualTo(1),"Death counted once and persisted");
-      continue;
-     }
-     var categories=new System.Collections.Generic.HashSet<string>();
-     for(int encounter=0;encounter<3;encounter++)
-     {
-      yield return Until(()=>Find("AnomalyBehaviour")!=null && BeatState()=="Diagnosis","campaign diagnosis",25);
-      var anomaly=Find("AnomalyBehaviour"); var category=Category();
-      var power=Find("CabinPowerPresentation");
-      var cabinLamp=power!=null ? new UnityEditor.SerializedObject(power).FindProperty("cabinLight").objectReferenceValue as Light : null;
-      bool mechanical=category=="Hijack" && Find("SpatialCabinPresentation")==null;
-      Assert.That(categories.Add(category),Is.True,"One encounter from each category per night");
-      if(category=="Lure")
-      {
-       yield return Aim(new Vector3(0,1.6f,-10)); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"night-"+night+"-lure.png")); yield return null;
-       if(night==2)
-       {
-        yield return WalkTo(new Vector3(0,.95f,1.3f));
-        yield return WalkTo(new Vector3(0,.95f,3.6f));
-        yield return Until(()=>BeatState()=="Grace","later-night walking recovery");
-       }
-       yield return ClickAt(Control("SideRightClose"));
-      }
-      else if(category=="Hijack")
-      {
-       if(night==2) yield return Until(()=>BeatState()=="Grace","later-night timeout rescue");
-       else yield return new WaitForSeconds(1.1f);
-       if(mechanical && power!=null)
-       {
-        Assert.That(anomaly.GetComponentsInChildren<Renderer>(true).All(r=>!r.enabled),Is.True,"No debugging cube in the finished cabin");
-        Assert.That(cabinLamp.intensity,Is.GreaterThan(0),"Panel remains illuminated");
-        Assert.That(cabinLamp.isActiveAndEnabled,Is.True,"Presentation binds a visible cabin lamp");
-        yield return Aim(new Vector3(0,2.5f,4.7f));
-       }
-       else yield return Aim(new Vector3(0,8f,4.7f));
-       ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"night-"+night+"-hijack.png")); yield return null;
-       yield return ClickAt(Control("SideRightEmergency"));
-      }
-      else
-      {
-       yield return new WaitForSeconds(3.5f);
-       yield return Aim(new Vector3(-1.2f,2.05f,2.2f));
-       ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"night-"+night+"-provocation.png")); yield return null;
-      }
-      // Provocation is deliberately ignored through the ordinary gameplay path.
-      yield return Until(()=>anomaly==null,"campaign encounter resolved",15);
-      if(mechanical && power!=null)
-       Assert.That(cabinLamp.intensity,Is.EqualTo((float)power.GetType().GetField("originalIntensity",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(power)).Within(.001f),"Motor resolution restores normal cabin lighting");
-     }
-     Assert.That(categories.Count,Is.EqualTo(3));
-     yield return WaitState("Arrived");
-     yield return Aim(new Vector3(0,1.6f,-10)); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"night-"+night+"-home.png"));
-     yield return WalkTo(new Vector3(0,.95f,-10.7f)); yield return ClickAt(new Vector3(0,1.35f,-11.85f));
-     if(night<3)
-     {
-      yield return Until(()=>Night()==night+1 && !Flag("IsTransitioning"),"next authored night",20);
-      Assert.That(Flag("IsPaused"),Is.False); Assert.That(Flag("IsComplete"),Is.False);
-      Assert.That(State,Is.EqualTo("WaitingForCall"));
-     }
-     else
-     {
-      yield return Until(()=>Flag("IsComplete"),"four-night completion",15);
-      Assert.That(UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t=>t.text.Contains("デモはここまで")),Is.False);
-      ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"four-nights-complete.png")); yield return null;
-      Assert.That(CampaignSaveTests.Field<bool>(Progress,"completed"),Is.True);
-      Assert.That(CampaignSaveTests.Field<int>(Progress,"deaths"),Is.EqualTo(1));
-      Assert.That(Elapsed,Is.GreaterThan(100));
-      double finished=Elapsed; yield return new WaitForSecondsRealtime(.2f); Assert.That(Elapsed,Is.EqualTo(finished));
-      var profile=CampaignSaveTests.Get(Save,"Profile");
-      Assert.That(CampaignSaveTests.Field<double>(profile,"bestSeconds"),Is.EqualTo(finished));
-      Assert.That(CampaignSaveTests.Field<int>(profile,"bestDeaths"),Is.EqualTo(1));
-      var oldText=new UnityEditor.SerializedObject(Find("RunManager")).FindProperty("nightClearText").objectReferenceValue as TMPro.TMP_Text;
-      Assert.That(oldText.gameObject.activeSelf,Is.False,"Legacy completion text must not overlap results");
-     }
+     yield return ClickEmergencyInTravel(story,false);
+     yield return Until(()=>Find("AnomalyBehaviour")!=null && EncounterState()=="Diagnosis","final night diagnosis",45);
+     yield return Until(()=>CampaignSaveTests.Field<bool>(Find("BeatStateMachine"),"cueReady"),"identifying cue");
+     yield return ClickAt(Control("Intercom"));
+     yield return Until(()=>EncounterState()=="Grace","first wrong input");
+     yield return ClickAt(Control("Intercom"));
+     yield return Until(()=>State=="WaitingForCall" && !CampaignSaveTests.Field<bool>(Find("RunManager"),"deathRestartInProgress"),"final night restarts in hall");
+     Assert.That(StoryInt(story,"CurrentNight"),Is.EqualTo(4));
+     Assert.That(StoryInt(story,"HomeRide"),Is.Zero,"Penalty is reset at death");
+     Assert.That(CampaignSaveTests.Field<int>(Progress,"deaths"),Is.EqualTo(1));
+     yield return BoardFromHall();
+     Assert.That(StoryInt(story,"Attempt"),Is.EqualTo(2));
+    }
+    int planned=StoryInt(story,"HomeRide");
+    Assert.That(planned,Is.InRange(night+2,night+3));
+    for(int ride=1;ride<planned;ride++) yield return FinishEncounter(recoverHijack:night>=3);
+    yield return WaitState("Arrived");
+    Assert.That(StoryInt(story,"CurrentRide"),Is.EqualTo(planned));
+    yield return WalkTo(new Vector3(0,.95f,-10.7f));
+    yield return ClickAt(Control("HomeDoor"));
+    if(night<4)
+    {
+     int nextNight=night+1;
+     yield return Until(()=>StoryInt(story,"CurrentNight")==nextNight && !Flag("IsTransitioning"),"next night",20);
+     Assert.That(Flag("IsPaused"),Is.False);
+     Assert.That(State,Is.EqualTo("WaitingForCall"));
+     Assert.That(CampaignSaveTests.Field<int>(Progress,"night"),Is.EqualTo(nextNight));
+    }
+    else
+    {
+     yield return Until(()=>Flag("IsComplete"),"final result");
+     Assert.That(CampaignSaveTests.Field<bool>(Progress,"completed"),Is.True);
+     Assert.That(CampaignSaveTests.Field<int>(Progress,"night"),Is.EqualTo(4));
+     Assert.That(CampaignSaveTests.Field<int>(Progress,"deaths"),Is.EqualTo(1));
+     double finished=Elapsed;
+     yield return new WaitForSecondsRealtime(.2f);
+     Assert.That(Elapsed,Is.EqualTo(finished));
+     var profile=CampaignSaveTests.Get(Save,"Profile");
+     Assert.That(CampaignSaveTests.Field<double>(profile,"bestSeconds"),Is.EqualTo(finished));
+     Assert.That(CampaignSaveTests.Field<int>(profile,"bestDeaths"),Is.EqualTo(1));
+     var oldText=CampaignSaveTests.Field<TMPro.TMP_Text>(Find("RunManager"),"nightClearText");
+     Assert.That(oldText.gameObject.activeSelf,Is.False,"Legacy completion text stays behind the result");
     }
    }
   }
@@ -653,7 +729,7 @@ namespace GraduationProject.Tests
      var expected=new UnityEditor.SerializedObject(voice).FindProperty("revealedClip").objectReferenceValue;
      Assert.That(audioSource.clip,Is.EqualTo(expected));
      yield return Until(()=>BeatState()=="Grace","voice recovery window");
-     if(scenario==2) yield return ClickAt(Control("SideRightClose"));
+     if(scenario==2) yield return ClickAt(Control("Intercom"));
     }
     yield return Until(()=>voice==null,"old voice stops and is destroyed",15);
     Assert.That(audioSource==null,Is.True,"No old AudioSource remains after resolution/death");

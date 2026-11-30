@@ -19,6 +19,12 @@ public sealed class GameTextCollection : MonoBehaviour
     [HideInInspector] public EditableNotice[] notices = new EditableNotice[0];
     private static readonly List<GameTextCollection> active = new List<GameTextCollection>();
     private bool pending;
+    private static readonly string[] nightNames = { "零夜", "1夜", "2夜", "3夜", "4夜" };
+    internal static string NightName(Component owner, int night) => Get(owner, "night." + night, nightNames[night]);
+    public void AddNightNames()
+    {
+        for (int i = 0; i < nightNames.Length; i++) Add("night." + i, "夜の区切り " + nightNames[i], nightNames[i]);
+    }
     private void OnEnable() { if (!active.Contains(this)) active.Add(this); Apply(); }
     private void OnDisable() => active.Remove(this);
     private void OnValidate() => pending = true;

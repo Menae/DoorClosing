@@ -2,102 +2,156 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>In-memory four-night composition; RunManager still owns one encounter run.</summary>
 public sealed class HomecomingCampaign : MonoBehaviour
 {
+    [Serializable]
+    private sealed class Night
+    {
+        public Vector2Int homeRideRange;
+        [Range(.5f, 1f)] public float graceScale = 1f;
+        public AnomalyCategory[] shortOrder;
+        public AnomalyCategory[] longOrder;
+        public AnomalyCategory[] extensionPool;
+    }
+
+    public const int LastNight = 4;
     [SerializeField] private bool playFullStory = true;
+    // The two existing author banks are also the variant pool for every night.
     [SerializeField] private BeatDefinition[] firstNight;
     [SerializeField] private BeatDefinition[] secondNight;
-    [SerializeField, Range(.5f, 1f)] private float laterGraceScale = .9f;
-    private readonly List<BeatDefinition> copies = new List<BeatDefinition>();
-    private readonly Queue<BeatDefinition> pendingExtras = new Queue<BeatDefinition>();
-    // Presentation jitter and Editor tooling must not consume the encounter lottery.
-    private System.Random random = new System.Random();
+    [SerializeField] private Night[] nights =
+    {
+        new Night { homeRideRange = new Vector2Int(1, 1) },
+        new Night
+        {
+            homeRideRange = new Vector2Int(3, 4),
+            shortOrder = new[] { AnomalyCategory.Lure, AnomalyCategory.Hijack },
+            longOrder = new[] { AnomalyCategory.Lure, AnomalyCategory.Lure, AnomalyCategory.Hijack },
+            extensionPool = new[] { AnomalyCategory.Lure, AnomalyCategory.Hijack }
+        },
+        new Night
+        {
+            homeRideRange = new Vector2Int(4, 5), graceScale = .9f,
+            shortOrder = new[] { AnomalyCategory.Provocation, AnomalyCategory.Hijack, AnomalyCategory.Provocation },
+            longOrder = new[] { AnomalyCategory.Provocation, AnomalyCategory.Lure, AnomalyCategory.Provocation, AnomalyCategory.Hijack },
+            extensionPool = new[] { AnomalyCategory.Provocation, AnomalyCategory.Lure, AnomalyCategory.Hijack }
+        },
+        new Night
+        {
+            homeRideRange = new Vector2Int(5, 6), graceScale = .8f,
+            extensionPool = new[] { AnomalyCategory.Lure, AnomalyCategory.Provocation, AnomalyCategory.Hijack }
+        },
+        new Night
+        {
+            homeRideRange = new Vector2Int(6, 7), graceScale = .7f,
+            extensionPool = new[] { AnomalyCategory.Lure, AnomalyCategory.Provocation, AnomalyCategory.Hijack }
+        }
+    };
+
+    private readonly Queue<BeatDefinition> upcoming = new Queue<BeatDefinition>();
+    private readonly Dictionary<BeatDefinition, BeatDefinition> copies = new Dictionary<BeatDefinition, BeatDefinition>();
+    private readonly HashSet<AnomalyCategory> mixedThisRound = new HashSet<AnomalyCategory>();
+    // Keep the draw independent of visual jitter and Editor tooling.
+    private readonly System.Random random = new System.Random();
+    private BeatDefinition lastPlanned;
+    private bool returnOffered;
 
     public bool FullStory => enabled && playFullStory;
     public int CurrentNight { get; private set; }
-    public bool HasFollowingNight => CurrentNight < 3;
+    public bool HasFollowingNight => CurrentNight < LastNight;
     public int Attempt { get; private set; }
-    public int NormalStopDraws { get; private set; }
-    public int PendingExtras => pendingExtras.Count;
+    public int CurrentRide { get; private set; }
+    public int HomeRide { get; private set; }
+    public int RemainingRides => Mathf.Max(0, HomeRide - CurrentRide);
+    internal float NextEncounterTravelSeconds => upcoming.Count == 0 ? 0f : upcoming.Peek().TravelSeconds;
 
-    internal void ResetStory() { ReleaseCopies(); DiscardPendingExtras(); CurrentNight = 0; Attempt = 0; }
+    internal void ResetStory() => RestoreNight(0);
     internal void RestoreNight(int night)
     {
-        if (night < 0 || night > 3) throw new ArgumentOutOfRangeException(nameof(night));
-        ResetStory(); CurrentNight = night;
+        if (night < 0 || night > LastNight) throw new ArgumentOutOfRangeException(nameof(night));
+        ResetAttempt();
+        CurrentNight = night;
+        Attempt = 0;
     }
+
     internal void AdvanceNight()
     {
-        if (!HasFollowingNight) throw new InvalidOperationException("All four nights are complete.");
-        ReleaseCopies(); DiscardPendingExtras(); CurrentNight++; Attempt = 0;
+        if (!HasFollowingNight) throw new InvalidOperationException("All five nights are complete.");
+        RestoreNight(CurrentNight + 1);
     }
 
-    // Only the normal-travel owners call this after accepting a new stop edge.
-    internal void DrawForNormalStop()
+    internal void StartAttempt()
     {
-        if (!FullStory || CurrentNight == 0) return;
-        ValidateNight(firstNight); ValidateNight(secondNight);
-        NormalStopDraws++;
-        if (random.NextDouble() >= 1.0 / 3.0) return;
-        int index = random.Next(6);
-        var definition = index < 3 ? firstNight[index] : secondNight[index - 3];
-        pendingExtras.Enqueue(definition);
-        Debug.Log("[Campaign] Extra queued: " + definition.DebugLabel, this);
+        ResetAttempt();
+        Attempt++;
+        var night = nights[CurrentNight];
+        HomeRide = random.Next(night.homeRideRange.x, night.homeRideRange.y + 1);
+        var order = HomeRide == night.homeRideRange.y ? night.longOrder : night.shortOrder;
+        for (int i = 0; i < HomeRide - 1; i++)
+            Enqueue(night, order != null && i < order.Length ? order[i] : (AnomalyCategory?)null);
     }
 
-    internal BeatDefinition TakePendingExtra()
+    internal void BeginRide() => CurrentRide++;
+
+    internal BeatDefinition TakeEncounter()
     {
-        if (pendingExtras.Count == 0) return null;
-        var copy = pendingExtras.Dequeue().CopyForRun(CurrentNight >= 2 ? laterGraceScale : 1f);
-        copies.Add(copy);
+        if (upcoming.Count == 0) return null;
+        var definition = upcoming.Dequeue();
+        if (!copies.TryGetValue(definition, out var copy))
+        {
+            copy = definition.CopyForRun(nights[CurrentNight].graceScale);
+            copies.Add(definition, copy);
+        }
         return copy;
     }
 
-    internal void DiscardPendingExtras() { pendingExtras.Clear(); NormalStopDraws = 0; }
-
-    internal List<BeatDefinition> CreateAttempt()
+    internal void ExtendReturn(int rides)
     {
-        ValidateNight(firstNight); ValidateNight(secondNight);
-        ReleaseCopies(); Attempt++;
-        var selected = new List<BeatDefinition>();
-        if (CurrentNight == 1) selected.AddRange(firstNight);
-        else if (CurrentNight == 2) selected.AddRange(secondNight);
-        else if (CurrentNight == 3)
-        {
-            foreach (var category in new[] { AnomalyCategory.Lure, AnomalyCategory.Provocation, AnomalyCategory.Hijack })
-            {
-                var source = random.Next(2) == 0 ? firstNight : secondNight;
-                selected.Add(Array.Find(source, b => b.Category == category));
-            }
-            for (int i = selected.Count - 1; i > 0; i--)
-            {
-                int other = random.Next(i + 1);
-                var value = selected[i]; selected[i] = selected[other]; selected[other] = value;
-            }
-        }
-        else throw new InvalidOperationException("Introduction must finish before encounters.");
-
-        foreach (var definition in selected)
-            copies.Add(definition.CopyForRun(CurrentNight >= 2 ? laterGraceScale : 1f));
-        Debug.Log("[Campaign] Night " + CurrentNight + " attempt " + Attempt + ": " + string.Join(", ", copies.ConvertAll(b => b.DebugLabel)), this);
-        return new List<BeatDefinition>(copies);
+        if (CurrentNight == 0) return;
+        HomeRide += rides;
+        // At an already-open true arrival, that ride has been used. Only the
+        // newly inserted rides strictly before the next true arrival get encounters.
+        int desired = returnOffered ? HomeRide - CurrentRide - 1 : upcoming.Count + rides;
+        while (upcoming.Count < desired) Enqueue(nights[CurrentNight], null);
     }
 
-    private static void ValidateNight(BeatDefinition[] definitions)
-    {
-        if (definitions == null || definitions.Length != 3)
-            throw new InvalidOperationException("Each authored night requires exactly three encounters.");
-        var categories = new HashSet<AnomalyCategory>();
-        foreach (var definition in definitions)
-            if (definition == null || definition.Category == AnomalyCategory.Normal || !categories.Add(definition.Category))
-                throw new InvalidOperationException("Each authored night requires one Lure, one Provocation and one Hijack.");
-    }
+    internal void OfferReturn() => returnOffered = true;
+    internal void LeaveReturn() => returnOffered = false;
 
-    private void ReleaseCopies()
+    internal void ResetAttempt()
     {
-        foreach (var copy in copies) if (copy != null) Destroy(copy);
+        foreach (var copy in copies.Values) if (copy != null) Destroy(copy);
         copies.Clear();
+        upcoming.Clear();
+        mixedThisRound.Clear();
+        lastPlanned = null;
+        returnOffered = false;
+        CurrentRide = HomeRide = 0;
     }
-    private void OnDestroy() => ReleaseCopies();
+
+    private void Enqueue(Night night, AnomalyCategory? category)
+    {
+        var candidates = new List<BeatDefinition>();
+        foreach (var bank in new[] { firstNight, secondNight })
+        foreach (var definition in bank)
+        {
+            if (definition == null || definition == lastPlanned || candidates.Contains(definition)) continue;
+            if (category.HasValue ? definition.Category == category :
+                Array.IndexOf(night.extensionPool, definition.Category) >= 0)
+                candidates.Add(definition);
+        }
+        if (!category.HasValue)
+        {
+            if (!candidates.Exists(b => !mixedThisRound.Contains(b.Category))) mixedThisRound.Clear();
+            candidates.RemoveAll(b => mixedThisRound.Contains(b.Category));
+            if (lastPlanned != null && candidates.Exists(b => b.Category != lastPlanned.Category))
+                candidates.RemoveAll(b => b.Category == lastPlanned.Category);
+        }
+        if (candidates.Count == 0) throw new InvalidOperationException("No encounter variants match the night plan.");
+        lastPlanned = candidates[random.Next(candidates.Count)];
+        if (!category.HasValue) mixedThisRound.Add(lastPlanned.Category);
+        upcoming.Enqueue(lastPlanned);
+    }
+
+    private void OnDestroy() => ResetAttempt();
 }

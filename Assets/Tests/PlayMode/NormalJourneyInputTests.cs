@@ -143,6 +143,65 @@ namespace GraduationProject.Tests
             Assert.That(State, Is.EqualTo("Complete"));
         }
 
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator TrueEighthFloor_PartialBoardingClose_ReopensWithoutExtensionOrCue()
+        {
+            // Keep the campaign arrival and panel path while using a one-ride fixture.
+            var campaign = root.AddComponent(GameAccess.Type("HomecomingCampaign"));
+            using (var settings = new UnityEditor.SerializedObject(campaign))
+            {
+                var night = settings.FindProperty("nights").GetArrayElementAtIndex(1);
+                night.FindPropertyRelative("homeRideRange").vector2IntValue = Vector2Int.one;
+                var lure = UnityEditor.AssetDatabase.LoadMainAssetAtPath("Assets/Data/lure.asset");
+                foreach (string bankName in new[] { "firstNight", "secondNight" })
+                {
+                    var bank = settings.FindProperty(bankName);
+                    bank.arraySize = 1;
+                    bank.GetArrayElementAtIndex(0).objectReferenceValue = lure;
+                }
+                settings.ApplyModifiedPropertiesWithoutUndo();
+            }
+            CampaignSaveTests.Call(campaign, "RestoreNight", 1);
+            var run = root.AddComponent(GameAccess.Type("RunManager"));
+            GameAccess.Set(run, "startRunOnStart", false);
+            GameAccess.Set(journey, "encounterRun", run);
+            GameAccess.Set(journey, "campaign", campaign);
+            GameAccess.Set(journey, "routeThroughEncounterRun", true);
+
+            var feedback = root.AddComponent(GameAccess.Type("CabinPowerPresentation"));
+            var lamp = root.AddComponent<Light>();
+            var sound = root.AddComponent<AudioSource>();
+            sound.playOnAwake = false;
+            GameAccess.Set(feedback, "cabinLight", lamp);
+            GameAccess.Set(feedback, "penaltyAudio", sound);
+            GameAccess.Set(journey, "panelFeedback", feedback);
+
+            yield return Board();
+            yield return Click("PressFloor", 8);
+            yield return Until(() => State == "Arrived", "true eighth floor");
+            var homeRide = (int)CampaignSaveTests.Get(campaign, "HomeRide");
+            var currentRide = (int)CampaignSaveTests.Get(campaign, "CurrentRide");
+            Assert.That(homeRide, Is.EqualTo(1));
+            Assert.That(currentRide, Is.EqualTo(homeRide));
+            float originalIntensity = lamp.intensity;
+            MoveBody(Origin + Vector3.forward * 1.4f);
+            Assert.That(CampaignSaveTests.Get(journey, "IsBodyInside"), Is.False);
+            yield return null;
+            yield return Click("PressClose");
+            Assert.That(State, Is.EqualTo("Closing"));
+            Assert.That(CampaignSaveTests.Get(elevator, "IsDoorMoving"), Is.True);
+            yield return Until(() => State == "Arrived", "door reopens to the same arrival");
+            Assert.That(CampaignSaveTests.Get(elevator, "IsDoorOpen"), Is.True);
+            Assert.That(CampaignSaveTests.Get(elevator, "LastCloseObstructed"), Is.True);
+            Assert.That(CampaignSaveTests.Get(campaign, "HomeRide"), Is.EqualTo(homeRide));
+            Assert.That(CampaignSaveTests.Get(campaign, "CurrentRide"), Is.EqualTo(currentRide));
+            Assert.That(CampaignSaveTests.Field<bool>(feedback, "pulsing"), Is.False);
+            Assert.That(lamp.intensity, Is.EqualTo(originalIntensity));
+            Assert.That(sound.isPlaying, Is.False);
+        }
+#endif
+
         [UnityTest]
         public IEnumerator Floor8OutsideCabin_IsIgnored_AndCloseObstructionReopens()
         {

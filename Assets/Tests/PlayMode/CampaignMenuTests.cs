@@ -76,12 +76,13 @@ namespace GraduationProject.Tests
    yield return Escape(); ScreenCapture.CaptureScreenshot(Path.Combine(saveDirectory,"resumed-hall.png")); yield return null;
   }
 
-  [UnityTest] public IEnumerator Homecoming_CorruptSave_ShowsWarningWithoutOverwriting()
+  [UnityTest] public IEnumerator Homecoming_CorruptProgress_OffersNewGameWithoutContinue()
   {
    Directory.CreateDirectory(saveDirectory); string path=Path.Combine(saveDirectory,"progress.json"); File.WriteAllText(path,"unknown saved data");
    yield return LoadPersistentScene();
-   Assert.That(UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Any(b=>b.name=="はじめる"||b.name=="続きから"),Is.False);
-   Assert.That(UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t=>t.text.Contains("セーブを読み書きできません")),Is.True);
+   var buttons=UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None);
+   Assert.That(buttons.Any(b=>b.name=="はじめる"),Is.True);
+   Assert.That(buttons.Any(b=>b.name=="続きから"),Is.False);
    yield return Ui("設定"); yield return Ui("戻る");
    Assert.That(File.ReadAllText(path),Is.EqualTo("unknown saved data"));
    ScreenCapture.CaptureScreenshot(Path.Combine(saveDirectory,"unreadable-title.png")); yield return null;
@@ -91,7 +92,7 @@ namespace GraduationProject.Tests
   {
    var store=Activator.CreateInstance(GameAccess.Type("CampaignSaveStore"),System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic,null,new object[]{saveDirectory,65f},null);
    var data=CampaignSaveTests.Get(store,"Progress");
-   CampaignSaveTests.Set(data,"hasRun",true); CampaignSaveTests.Set(data,"completed",true); CampaignSaveTests.Set(data,"night",3);
+   CampaignSaveTests.Set(data,"hasRun",true); CampaignSaveTests.Set(data,"completed",true); CampaignSaveTests.Set(data,"night",4);
    CampaignSaveTests.Set(data,"deaths",2); CampaignSaveTests.Set(data,"elapsedSeconds",600d);
    Assert.That(CampaignSaveTests.Call(store,"SaveProgress"),Is.True); ((IDisposable)store).Dispose();
    yield return LoadPersistentScene(); yield return Ui("はじめる");
@@ -109,14 +110,21 @@ namespace GraduationProject.Tests
    Assert.That(CampaignSaveTests.Field<int>(CampaignSaveTests.Get(Save,"Profile"),"bestDeaths"),Is.EqualTo(2));
   }
 
-  [UnityTest,Timeout(180000)] public IEnumerator Homecoming_ContinueFinalNightToResults_UseInputSystem()
+  private IEnumerator LoadSavedNight(int night, int deaths=0)
   {
    var store=Activator.CreateInstance(GameAccess.Type("CampaignSaveStore"),System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic,null,new object[]{saveDirectory,65f},null);
    var data=CampaignSaveTests.Get(store,"Progress");
-   CampaignSaveTests.Set(data,"hasRun",true); CampaignSaveTests.Set(data,"night",3); CampaignSaveTests.Set(data,"deaths",1); CampaignSaveTests.Set(data,"elapsedSeconds",220d);
+   CampaignSaveTests.Set(data,"hasRun",true); CampaignSaveTests.Set(data,"night",night); CampaignSaveTests.Set(data,"deaths",deaths); CampaignSaveTests.Set(data,"elapsedSeconds",220d);
    Assert.That(CampaignSaveTests.Call(store,"SaveProgress"),Is.True); ((IDisposable)store).Dispose();
-   yield return LoadPersistentScene(); yield return Ui("続きから"); yield return Until(()=>!Flag("IsTransitioning"),"continue final night");
-   yield return VerifyFourNights(Find("HomecomingCampaign"),saveDirectory,3,false);
+   yield return LoadPersistentScene(); yield return Ui("続きから"); yield return Until(()=>!Flag("IsTransitioning"),"continue saved night");
+   Assert.That(StoryInt(Find("HomecomingCampaign"),"CurrentNight"),Is.EqualTo(night));
+   Assert.That(State,Is.EqualTo("WaitingForCall"));
+  }
+
+  [UnityTest,Timeout(180000)] public IEnumerator Homecoming_ContinueFinalNightToResults_UseInputSystem()
+  {
+   yield return LoadSavedNight(4,deaths:1);
+   yield return VerifyFiveNights(Find("HomecomingCampaign"),4,false);
    var credits=Find("HomecomingCredits"); Assert.That(credits,Is.Not.Null);
    yield return Ui("スタッフロール"); yield return new WaitForSecondsRealtime(.6f);
    Assert.That(UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t=>t.text.Contains("VOICEVOX:白上虎太郎")),Is.True);

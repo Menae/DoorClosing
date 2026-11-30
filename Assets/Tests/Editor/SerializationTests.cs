@@ -44,5 +44,42 @@ namespace GraduationProject.Tests.Editor
                 Assert.That(serialized.FindProperty("hallwayRevealColor").colorValue, Is.EqualTo(Color.red));
             }
         }
+
+        // Columns: wait, open, close, floor, emergency stop, intercom, cross 803, touch 805.
+        [TestCase("ZeroTravel", "Continue Ignore Ignore Ignore Stop Ring Ignore Ignore")]
+        [TestCase("Travel", "Continue Ignore Ignore Ignore StopAndExtend RingAndExtend Ignore Ignore")]
+        [TestCase("ZeroHome", "KeepOpen KeepOpen RetryArrival Ignore Ignore Ring Ignore Correct")]
+        [TestCase("Home", "KeepOpen KeepOpen Depart Ignore Extend RingAndExtend Ignore Correct")]
+        [TestCase("Lure", "Ignore Ignore Correct Ignore Wrong Wrong Wrong Wrong")]
+        [TestCase("Provocation", "Correct Ignore Ignore Ignore Wrong Wrong Ignore Ignore")]
+        [TestCase("Hijack", "Wrong Ignore Ignore Ignore Correct Wrong Ignore Ignore")]
+        public void ResponseTable_CoversAllInputs(string situation, string expected)
+        {
+            var actions = new[] { "None", "PressOpen", "PressClose", "PressFloor", "PressEmergencyStop", "PressCall", "ExitCab", "TouchHomeDoor" };
+            var row = expected.Split(' ');
+            for (int i = 0; i < actions.Length; i++)
+                Assert.That(Decide(situation, actions[i], true), Is.EqualTo(row[i]), situation + " / " + actions[i]);
+        }
+
+        [TestCase("Lure")]
+        [TestCase("Provocation")]
+        [TestCase("Hijack")]
+        public void ResponseTable_IgnoresInputBeforeDecisiveCue(string situation)
+        {
+            foreach (string action in Enum.GetNames(GameAssembly.GetType("PlayerAction", true)))
+                Assert.That(Decide(situation, action, false), Is.EqualTo("Ignore"), situation + " / " + action);
+        }
+
+        private static string Decide(string situation, string action, bool ready)
+        {
+            var evaluator = GameAssembly.GetType("ResponseEvaluator", true);
+            var method = evaluator.GetMethod("Decide", BindingFlags.Static | BindingFlags.NonPublic);
+            return method.Invoke(null, new[]
+            {
+                Enum.Parse(evaluator.GetNestedType("Situation", BindingFlags.NonPublic), situation),
+                Enum.Parse(GameAssembly.GetType("PlayerAction", true), action),
+                ready
+            }).ToString();
+        }
     }
 }

@@ -94,6 +94,10 @@ namespace GraduationProject.Tests
             GameAccess.Set(machine, "elevatorController", elevator);
             GameAccess.Set(machine, "passenger", passenger);
             GameAccess.Set(machine, "cabin", cabin);
+            var boundary = new GameObject("Safe corridor boundary").transform;
+            boundary.SetParent(root.transform);
+            boundary.position = OccupancyOrigin + Vector3.forward * 5f;
+            GameAccess.Set(machine, "lureSafetyBoundary", boundary);
             GameAccess.Set(machine, "doorOpenSeconds", 0f);
             GameAccess.Set(machine, "doorCloseSeconds", 0f);
             GameAccess.Set(machine, "resolveSeconds", 0f);
@@ -371,12 +375,14 @@ namespace GraduationProject.Tests
             GameAccess.Set(beat, "passiveSuccessSeconds", 0.3f);
             GameAccess.Set(beat, "graceSeconds", 0.3f);
             yield return Diagnose();
-            yield return ClickAction("PressClose");
+            yield return ClickAction("PressCall");
             yield return Until(() => states.Contains("Grace"), "provocation grace");
             yield return null;
+            yield return ClickAction("PressClose");
+            Assert.That(commits, Is.EqualTo(new[] { "PressCall" }));
             yield return ClickAction("PressEmergencyStop");
             yield return Until(() => outcomes.Contains("Death"), "provocation second error death");
-            Assert.That(commits, Is.EqualTo(new[] { "PressClose", "PressEmergencyStop" }));
+            Assert.That(commits, Is.EqualTo(new[] { "PressCall", "PressEmergencyStop" }));
         }
 
         [UnityTest]
@@ -394,25 +400,28 @@ namespace GraduationProject.Tests
         {
             yield return Diagnose();
             MovePassenger(OccupancyOrigin + Vector3.forward * 4f);
+            yield return new WaitForSecondsRealtime(.1f);
+            Assert.That(outcomes, Is.Empty, "Crossing the cabin exit is safe");
+            MovePassenger(OccupancyOrigin + Vector3.forward * 6f);
             yield return Until(() => states.Contains("Grace"), "lure threshold reveal");
             Assert.That(commits, Is.EqualTo(new[] { "ExitCab" }));
             Assert.That(outcomes, Does.Contain("WrongRevealed"));
         }
 
         [UnityTest]
-        public IEnumerator Lure_CloseOutsideCabin_ClosesThenDiesImmediately()
+        public IEnumerator Lure_CloseOutsideCabin_ReopensWithoutWrongResponse()
         {
             MovePassenger(OccupancyOrigin + Vector3.forward * 4f);
             yield return Diagnose();
             yield return ClickAction("PressClose");
-            yield return Until(() => outcomes.Contains("Death"), "outside close death");
-            Assert.That(outcomes, Does.Not.Contain("WrongRevealed"));
-            Assert.That(DoorMoving, Is.False);
-            Assert.That(DoorOpen, Is.False);
+            Assert.That(DoorMoving, Is.True);
+            yield return Until(() => !DoorMoving && states.Last() == "Diagnosis", "outside close reopens to diagnosis");
+            Assert.That(outcomes, Is.Empty);
+            Assert.That(DoorOpen, Is.True);
         }
 
         [UnityTest]
-        public IEnumerator Lure_LeavingDuringDiagnosisClose_RevealsAfterReopening()
+        public IEnumerator Lure_LeavingDuringDiagnosisClose_ReopensAndKeepsDiagnosis()
         {
             GameAccess.Set(elevator, "doorSlideSeconds", 0.15f);
             yield return Diagnose();
@@ -420,54 +429,80 @@ namespace GraduationProject.Tests
             Assert.That(DoorMoving, Is.True);
             MovePassenger(OccupancyOrigin + Vector3.forward * 4f);
             yield return Until(() => !DoorMoving, "close interrupted by departure");
-            yield return Until(() => states.Contains("Grace"), "departure during close must reveal", 1f);
+            yield return Until(() => states.Last() == "Diagnosis", "canceled close returns to diagnosis", 1f);
             Assert.That(DoorOpen, Is.True);
-            Assert.That(outcomes, Does.Not.Contain("Correct"));
-            Assert.That(commits, Is.EqualTo(new[] { "PressClose", "ExitCab" }));
+            Assert.That(outcomes, Is.Empty);
+            Assert.That(commits, Is.EqualTo(new[] { "PressClose" }));
             MovePassenger(OccupancyOrigin);
+            yield return null;
             yield return ClickAction("PressClose");
-            yield return Until(() => outcomes.Contains("GraceRecovered"), "return and fresh close recover");
+            yield return Until(() => outcomes.Contains("Correct"), "return and fresh close resolves arrival");
         }
 
         [UnityTest]
         public IEnumerator Lure_ReturnAndCloseWithinGrace_SurvivesAfterOldDeadlineWhileDoorFinishes()
         {
-            GameAccess.Set(beat, "graceSeconds", 0.1f);
-            GameAccess.Set(elevator, "doorSlideSeconds", 0.25f);
+            const float graceSeconds = 0.18f;
+            GameAccess.Set(beat, "graceSeconds", graceSeconds);
+            GameAccess.Set(elevator, "doorSlideSeconds", 0.4f);
             yield return Diagnose();
-            MovePassenger(OccupancyOrigin + Vector3.forward * 4f);
+            MovePassenger(OccupancyOrigin + Vector3.forward * 6f);
             yield return Until(() => states.Contains("Grace"), "lure grace");
+            float graceStarted = Time.time;
             MovePassenger(OccupancyOrigin);
             yield return null;
             yield return ClickAction("PressClose");
-            yield return new WaitForSecondsRealtime(0.15f);
-            Assert.That(outcomes, Does.Not.Contain("Death"), "Accepted close freezes the old grace deadline");
+            yield return new WaitForSeconds(graceSeconds + 0.05f);
+            Assert.That(Time.time - graceStarted, Is.GreaterThan(graceSeconds));
+            Assert.That(DoorMoving, Is.True);
+            Assert.That(outcomes, Does.Not.Contain("Death"));
             Assert.That(outcomes, Does.Not.Contain("GraceRecovered"), "Recovery waits for door completion");
             yield return Until(() => outcomes.Contains("GraceRecovered"), "recovery after closed doors");
             Assert.That(DoorOpen, Is.False);
         }
 
         [UnityTest]
-        public IEnumerator Lure_ObstructedRecoveryClose_ReopensAndResumesRemainingGrace()
+        public IEnumerator Lure_LeavingDuringProtectedClose_ReappliesExpiredDeadline()
         {
-            GameAccess.Set(beat, "graceSeconds", 0.12f);
-            GameAccess.Set(elevator, "doorSlideSeconds", 0.08f);
+            const float graceSeconds = 0.18f;
+            GameAccess.Set(beat, "graceSeconds", graceSeconds);
+            GameAccess.Set(elevator, "doorSlideSeconds", 0.45f);
             yield return Diagnose();
-            MovePassenger(OccupancyOrigin + Vector3.forward * 4f);
+            MovePassenger(OccupancyOrigin + Vector3.forward * 6f);
             yield return Until(() => states.Contains("Grace"), "lure grace");
             MovePassenger(OccupancyOrigin);
-            safety.transform.position = OccupancyOrigin;
-            Physics.SyncTransforms();
+            yield return null;
             yield return ClickAction("PressClose");
+            yield return new WaitForSeconds(graceSeconds + 0.05f);
+            Assert.That(DoorMoving, Is.True);
+            Assert.That(outcomes, Is.EqualTo(new[] { "WrongRevealed" }));
+
+            MovePassenger(OccupancyOrigin + Vector3.forward * 4f);
+            yield return Until(() => outcomes.Contains("Death"), "opening restores the expired deadline", .2f);
+            Assert.That(outcomes, Is.EqualTo(new[] { "WrongRevealed", "Death" }));
+        }
+
+        [UnityTest]
+        public IEnumerator Lure_ObstructedRecoveryClose_ReopensAndKeepsOriginalDeadline()
+        {
+            const float graceSeconds = 0.45f;
+            GameAccess.Set(beat, "graceSeconds", graceSeconds);
+            GameAccess.Set(elevator, "doorSlideSeconds", 0.08f);
+            yield return Diagnose();
+            MovePassenger(OccupancyOrigin + Vector3.forward * 6f);
+            yield return Until(() => states.Contains("Grace"), "lure grace");
+            float graceStarted = Time.time;
+            MovePassenger(OccupancyOrigin + Vector3.forward * 4f);
+            yield return new WaitForSeconds(0.25f);
+            yield return ClickAction("PressClose");
+            Assert.That(DoorMoving, Is.True);
             yield return Until(() => !DoorMoving, "obstructed close reopens");
             Assert.That(states.Last(), Is.EqualTo("Grace"));
             Assert.That(DoorOpen, Is.True);
-            Assert.That(outcomes, Does.Not.Contain("Death"), "Door processing must not consume grace");
-
-            safety.transform.position = OccupancyOrigin + Vector3.forward * 8f;
-            Physics.SyncTransforms();
-            yield return ClickAction("PressClose");
-            yield return Until(() => outcomes.Contains("GraceRecovered"), "fresh close within remaining grace");
+            Assert.That(outcomes, Does.Not.Contain("Death"), "The incomplete close is harmless");
+            yield return Until(() => outcomes.Contains("Death"), "original grace deadline", .45f);
+            Assert.That(Time.time - graceStarted, Is.InRange(graceSeconds - .06f, graceSeconds + .06f));
+            Assert.That(outcomes, Is.EqualTo(new[] { "WrongRevealed", "Death" }));
         }
 
         [UnityTest]
@@ -485,79 +520,113 @@ namespace GraduationProject.Tests
             Assert.That(commits, Is.EqualTo(new[] { "PressEmergencyStop" }));
         }
 
-        [UnityTest]
-        public IEnumerator Hijack_EmergencyStop_StopsAnomalyMotorDuringResolve()
+        private (Component indicator, AudioSource templateMotor) AddHijackPresentation(float driftInterval = .3f)
         {
-            ConfigureHijack(2f, 1f);
-            GameAccess.Set(machine, "resolveSeconds", 0.5f);
             GameAccess.Set(machine, "anomalyParent", root.transform);
+            var indicator = root.AddComponent(GameAccess.Type("FloorIndicator"));
+            GameAccess.Set(machine, "floorIndicator", indicator);
+            GameAccess.Set(beat, "displayFloor", 8);
             var template = new GameObject("HijackMotorFixture");
             template.transform.SetParent(root.transform);
             template.SetActive(false);
+            var surface = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            surface.transform.SetParent(template.transform, false);
+            surface.GetComponent<Renderer>().enabled = false;
             var motor = template.AddComponent<AudioSource>();
             motor.playOnAwake = false;
             motorClip = AudioClip.Create("SilentMotorFixture", 44100, 1, 44100, false);
             motor.clip = motorClip;
             var anomaly = template.AddComponent(GameAccess.Type("HijackAnomaly"));
             GameAccess.Set(anomaly, "motor", motor);
+            GameAccess.Set(anomaly, "driftIntervalSeconds", driftInterval);
             template.SetActive(true);
             GameAccess.Set(beat, "anomalyPrefab", template);
+            return (indicator, motor);
+        }
+
+        [UnityTest]
+        public IEnumerator Hijack_EmergencyStop_AfterCueGetsFullDeadlineAndRestoresFloor()
+        {
+            ConfigureHijack(.2f, 1f);
+            GameAccess.Set(machine, "resolveSeconds", 0.5f);
+            var (indicator, motor) = AddHijackPresentation();
             yield return Diagnose();
             var activeMotor = root.GetComponentsInChildren<AudioSource>().Single(source => source != motor);
             Assert.That(activeMotor.isPlaying, Is.True, "Fixture must exercise the actual anomaly audio source");
+            yield return ClickAction("PressEmergencyStop");
+            Assert.That(commits, Is.Empty, "Stop is ignored while the displayed floor is still 8");
+            yield return Until(() => (int)CampaignSaveTests.Get(indicator, "CurrentDisplayedFloor") > 8, "first displayed floor above 8");
+            yield return null;
+            Assert.That(outcomes, Is.Empty, "Time waiting for the decisive cue is outside the deadline");
+            float stoppedAt = Time.time;
             yield return ClickAction("PressEmergencyStop");
             yield return Until(() => states.Contains("Resolve"), "emergency stop resolution");
             Assert.That(activeMotor == null || !activeMotor.isPlaying, Is.True,
                 "Anomaly motor must stop with the elevator, not continue through Resolve");
             yield return Until(() => outcomes.Contains("Correct"), "travel resumes after stopped motor");
+            Assert.That(Time.time - stoppedAt, Is.LessThanOrEqualTo(1f));
+            Assert.That((int)CampaignSaveTests.Get(indicator, "CurrentDisplayedFloor"), Is.EqualTo(8));
+            Assert.That(Travelling, Is.True);
         }
 
         [UnityTest]
         public IEnumerator Hijack_InitialDeadline_RevealsThenEmergencyStopRecovers()
         {
             ConfigureHijack(0.08f, 0.25f);
+            var (indicator, _) = AddHijackPresentation(.1f);
             yield return Diagnose();
             yield return Until(() => states.Contains("Grace"), "hijack deadline reveal");
             Assert.That(commits, Is.EqualTo(new[] { "None" }));
             Assert.That(outcomes, Does.Contain("WrongRevealed"));
+            Assert.That((int)CampaignSaveTests.Get(indicator, "CurrentDisplayedFloor"), Is.GreaterThan(8));
             yield return ClickAction("PressEmergencyStop");
             yield return Until(() => outcomes.Contains("GraceRecovered"), "hijack grace recovery");
             Assert.That(Travelling, Is.True);
+            Assert.That((int)CampaignSaveTests.Get(indicator, "CurrentDisplayedFloor"), Is.EqualTo(8));
         }
 
         [UnityTest]
-        public IEnumerator Hijack_CloseThenEmergencyStopWithinGrace_Recovers()
+        public IEnumerator Hijack_CallThenEmergencyStopWithinGrace_Recovers()
         {
             ConfigureHijack(0.4f, 0.25f);
             yield return Diagnose();
             yield return ClickAction("PressClose");
-            yield return Until(() => states.Contains("Grace"), "hijack close reveal");
+            Assert.That(commits, Is.Empty);
+            yield return ClickAction("PressCall");
+            yield return Until(() => states.Contains("Grace"), "hijack call reveals");
             yield return ClickAction("PressEmergencyStop");
             yield return Until(() => outcomes.Contains("GraceRecovered"), "hijack correction");
-            Assert.That(commits, Is.EqualTo(new[] { "PressClose", "PressEmergencyStop" }));
+            Assert.That(commits, Is.EqualTo(new[] { "PressCall", "PressEmergencyStop" }));
             Assert.That(outcomes, Does.Not.Contain("Death"));
         }
 
         [UnityTest]
-        public IEnumerator Hijack_SecondCloseDuringGrace_CausesImmediateDeath()
+        public IEnumerator Hijack_SecondCallDuringGrace_CausesImmediateDeath()
         {
             ConfigureHijack(0.4f, 0.25f);
             yield return Diagnose();
-            yield return ClickAction("PressClose");
+            yield return ClickAction("PressCall");
             yield return Until(() => states.Contains("Grace"), "hijack grace");
             yield return ClickAction("PressClose");
-            yield return Until(() => outcomes.Contains("Death"), "hijack second close death");
-            Assert.That(commits, Is.EqualTo(new[] { "PressClose", "PressClose" }));
+            Assert.That(commits, Is.EqualTo(new[] { "PressCall" }));
+            yield return ClickAction("PressCall");
+            yield return Until(() => outcomes.Contains("Death"), "hijack second call death");
+            Assert.That(commits, Is.EqualTo(new[] { "PressCall", "PressCall" }));
         }
 
         [UnityTest]
-        public IEnumerator Hijack_GraceDeadlineWithoutEmergencyStop_CausesDeath()
+        public IEnumerator Hijack_GraceDeadlineWithoutEmergencyStop_FreezesAbnormalFloorOnDeath()
         {
             ConfigureHijack(0.06f, 0.08f);
+            var (indicator, _) = AddHijackPresentation(.1f);
             yield return Diagnose();
             yield return Until(() => outcomes.Contains("Death"), "hijack grace timeout death");
             Assert.That(commits, Is.EqualTo(new[] { "None" }));
             Assert.That(outcomes, Is.EqualTo(new[] { "WrongRevealed", "Death" }));
+            int deathFloor = (int)CampaignSaveTests.Get(indicator, "CurrentDisplayedFloor");
+            Assert.That(deathFloor, Is.GreaterThan(8));
+            yield return new WaitForSeconds(.2f);
+            Assert.That((int)CampaignSaveTests.Get(indicator, "CurrentDisplayedFloor"), Is.EqualTo(deathFloor));
         }
 
         [UnityTest]

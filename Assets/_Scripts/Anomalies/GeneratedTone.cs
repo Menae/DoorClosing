@@ -35,6 +35,30 @@ public static class GeneratedTone
         return CreateClip(name, samples);
     }
 
+    internal static AudioClip CreatePanelTone(string name, float seconds, bool ringback)
+    {
+        int length = Mathf.Max(1, Mathf.RoundToInt(seconds * SampleRate));
+        var samples = new float[length];
+        for (int i = 0; i < length; i++)
+        {
+            float time = i / (float)SampleRate;
+            float phase = time * Mathf.PI * 2f;
+            float remaining = seconds - time;
+            if (ringback)
+            {
+                float ringTime = time % 1.4f;
+                float envelope = Mathf.Clamp01(ringTime / .02f) * Mathf.Clamp01(Mathf.Min(remaining, .6f - ringTime) / .04f);
+                samples[i] = envelope * (.18f * Mathf.Sin(400f * phase) + .08f * Mathf.Sin(416f * phase));
+            }
+            else
+            {
+                float envelope = Mathf.Clamp01(time / .025f) * Mathf.Clamp01(remaining / .16f);
+                samples[i] = envelope * (.32f * Mathf.Sin(76f * phase) + .09f * Mathf.Sin(114f * phase));
+            }
+        }
+        return CreateClip(name, samples);
+    }
+
     private static AudioClip CreateClip(string name, float[] samples)
     {
         AudioClip clip = AudioClip.Create(name, samples.Length, 1, SampleRate, false);

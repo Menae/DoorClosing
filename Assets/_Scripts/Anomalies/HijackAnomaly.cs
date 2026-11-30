@@ -24,6 +24,7 @@ public class HijackAnomaly : AnomalyBehaviour
     private float originalMotorPitch = 1f;
     private float originalMotorVolume = 1f;
     private int normalDisplayFloor;
+    private bool hasNormalDisplayFloor;
     private AudioClip generatedMotorClip;
 
     public bool IsMotorPlaying => motor != null && motor.isPlaying;
@@ -61,6 +62,7 @@ public class HijackAnomaly : AnomalyBehaviour
         if (floorIndicator != null)
         {
             normalDisplayFloor = floorIndicator.CurrentDisplayedFloor;
+            hasNormalDisplayFloor = true;
             floorIndicator.StartContinuousRise(tuning!=null ? tuning.怪異の階数上昇間隔 : driftIntervalSeconds);
         }
         else
@@ -131,24 +133,12 @@ public class HijackAnomaly : AnomalyBehaviour
     public override void OnGraceEnd(bool recovered)
     {
         if (spatialPresentation == null && mountedPower == null) base.OnGraceEnd(recovered);
+    }
 
-        if (!recovered)
-        {
-            return;
-        }
-
-        StopMotor();
-
-        FloorIndicator floorIndicator = FloorIndicator.Instance;
-        if (floorIndicator != null)
-        {
-            floorIndicator.StopDrift();
-            floorIndicator.SetFloor(normalDisplayFloor);
-        }
-        else
-        {
-            WarnMissingReferenceOnce(nameof(FloorIndicator.Instance));
-        }
+    internal void RestoreNormalDisplay()
+    {
+        var floorIndicator = FloorIndicator.Instance;
+        if (floorIndicator != null && hasNormalDisplayFloor) floorIndicator.RestoreFloor(normalDisplayFloor);
     }
 
     public override void OnCleanup()
@@ -161,10 +151,8 @@ public class HijackAnomaly : AnomalyBehaviour
         StopMotor();
 
         FloorIndicator floorIndicator = FloorIndicator.Instance;
-        if (floorIndicator != null)
-        {
-            floorIndicator.StopDrift();
-        }
+        if (floorIndicator != null && hasNormalDisplayFloor) floorIndicator.StopDrift();
+        hasNormalDisplayFloor = false;
 
         transform.localPosition = originalLocalPosition;
 

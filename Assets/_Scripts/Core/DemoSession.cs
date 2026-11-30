@@ -131,6 +131,8 @@ public sealed partial class DemoSession : MonoBehaviour
     private IEnumerator RevealOpening()
     {
         transition = true;
+        if (campaign != null && campaign.FullStory)
+            yield return opening.ShowNightTitle(GameTextCollection.NightName(this, 0), font);
         yield return opening.Reveal();
         transition = false; blockedFrame = Time.frameCount;
     }
@@ -141,7 +143,6 @@ public sealed partial class DemoSession : MonoBehaviour
         if (opening != null)
         {
             opening.Cover();
-            yield return new WaitForSeconds(opening.NightBlackSeconds);
             introduction = false;
             if (campaign != null && campaign.FullStory) campaign.AdvanceNight();
             PersistSession();
@@ -150,6 +151,8 @@ public sealed partial class DemoSession : MonoBehaviour
             journey.SetDemoNight(true);
             journey.RestartNightAtEntrance();
             if (!menuOpen) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
+            if (campaign != null && campaign.FullStory)
+                yield return opening.ShowNightTitle(GameTextCollection.NightName(this, campaign.CurrentNight), font);
             yield return opening.Reveal();
             transition = false; blockedFrame = Time.frameCount;
             yield break;

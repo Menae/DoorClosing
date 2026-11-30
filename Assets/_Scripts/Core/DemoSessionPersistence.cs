@@ -101,7 +101,7 @@ public sealed partial class DemoSession
     {
         if (save.Available && save.Progress.hasRun && !save.Progress.completed)
         {
-            Copy(save.Progress.night == 0 ? S("introduction") : S("night") + " " + save.Progress.night + " / 3", 23);
+            Copy(S("night") + " " + GameTextCollection.NightName(this, save.Progress.night), 23);
             Button(S("continue"), () => { runStarted = true; StartCoroutine(ResumeSavedNight()); });
         }
         SaveWarning();
@@ -141,7 +141,11 @@ public sealed partial class DemoSession
             run.PrepareFollowingNight(); opening.PrepareFollowingNight(journey);
             journey.SetDemoNight(true); journey.RestartNightAtEntrance();
         }
-        if (opening != null) yield return opening.Reveal();
+        if (opening != null)
+        {
+            yield return opening.ShowNightTitle(GameTextCollection.NightName(this, campaign.CurrentNight), font);
+            yield return opening.Reveal();
+        }
         transition = false; blockedFrame = Time.frameCount;
     }
     private void PersistentPause()
@@ -156,7 +160,7 @@ public sealed partial class DemoSession
     private void CompletePersistentRun()
     {
         run.HideClearMessage();
-        save.Progress.completed = true; save.Progress.night = 3;
+        save.Progress.completed = true; save.Progress.night = HomecomingCampaign.LastNight;
         // Persist the completed result before updating the independent best values.
         save.SaveProgress(); save.Profile.RecordClear(save.Progress); save.SaveProfile();
         Copy(S("time") + " " + FormatDuration(save.Progress.elapsedSeconds) + "\n" + S("deaths") + " " + save.Progress.deaths);

@@ -90,7 +90,7 @@ public class InteractionRaycaster : MonoBehaviour
         if (currentTarget == nextTarget) return;
         if (currentTarget != null) currentTarget.SetHovered(false);
         currentTarget = nextTarget;
-        if (currentTarget != null) currentTarget.SetHovered(true);
+        if (currentTarget != null && currentTarget.ActionType != PlayerAction.PressCall) currentTarget.SetHovered(true);
     }
 
     private void HandleBeatStateChanged(BeatState newState) => stateChangedFrame = Time.frameCount;

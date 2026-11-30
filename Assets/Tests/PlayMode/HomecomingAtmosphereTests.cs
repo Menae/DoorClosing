@@ -6,6 +6,7 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -48,7 +49,8 @@ namespace GraduationProject.Tests
             player = fixtureScene.GetRootGameObjects().Single(r => r.name == "Player").transform;
             camera = player.GetComponentInChildren<Camera>(); journey = Find("NormalJourneyController"); demo = Find("DemoSession");
             string evidence = Path.GetFullPath("artifacts/m5-01/input-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss")); Directory.CreateDirectory(evidence);
-            yield return Ui("はじめる"); yield return Until(() => !Flag("IsPaused"), "start"); yield return new WaitForSeconds(1.3f);
+            yield return Ui("はじめる");
+            yield return Until(() => !Flag("IsPaused") && !Flag("IsTransitioning"), "zero-night card and opening fade complete");
             var tone = Find("ApartmentRoomTone"); Assert.That(tone, Is.Not.Null);
             var sounds = tone.GetComponentsInChildren<AudioSource>();
             Assert.That(sounds.Single(s => s.name == "入口の換気口").isPlaying, Is.True);
@@ -104,10 +106,10 @@ namespace GraduationProject.Tests
             Release(keyboard.wKey, queueEventOnly: true); yield return null;
             Assert.That(player.position, Is.EqualTo(pausedAt)); Assert.That(Count(), Is.EqualTo(initial));
             yield return Ui("再開");
-            if (sprint) Press(keyboard.leftShiftKey, queueEventOnly: true);
-            Press(keyboard.wKey, queueEventOnly: true);
+            InputSystem.QueueStateEvent(keyboard, sprint ? new KeyboardState(Key.LeftShift, Key.W) : new KeyboardState(Key.W));
             yield return Until(() => Count() == initial + 1, "passage crossing", 5);
-            Release(keyboard.wKey, queueEventOnly: true); Release(keyboard.leftShiftKey, queueEventOnly: true); yield return null;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            yield return null;
             Assert.That(Mathf.Abs(Mathf.DeltaAngle(pitch, camera.transform.localEulerAngles.x)), Is.LessThan(.01f), "Loop preserves look pitch");
             Assert.That(Vector3.Dot(player.forward, root.right), Is.LessThan(-.95f), "Forward movement connects to returning half");
             ScreenCapture.CaptureScreenshot(Path.Combine(evidence, loop.name + "-joined-" + initial + ".png")); yield return null;

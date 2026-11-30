@@ -18,6 +18,7 @@ public sealed class VoiceProvocationAnomaly : AnomalyBehaviour
     private Coroutine voiceRoutine;
     public bool IsVoicePlaying => speaker != null && speaker.isPlaying;
     public bool HasRevealed { get; private set; }
+    internal bool HasStartedPlea { get; private set; }
 
     // No surface materials or monitor belong to this variant.
     protected override void Awake() { }
@@ -25,6 +26,7 @@ public sealed class VoiceProvocationAnomaly : AnomalyBehaviour
     public override void OnDiagnosisStart()
     {
         HasRevealed = false;
+        HasStartedPlea = false;
         StartVoice(pleaClip, firstDelay);
     }
 
@@ -59,6 +61,7 @@ public sealed class VoiceProvocationAnomaly : AnomalyBehaviour
             speaker.clip = clip;
             speaker.volume = voiceVolume;
             speaker.Play();
+            if (!HasRevealed) HasStartedPlea = true;
             // Scaled time and AudioListener.pause preserve the sentence across pause.
             yield return new WaitForSeconds(clip.length / Mathf.Max(.01f, Mathf.Abs(speaker.pitch)) + silenceBetweenCalls);
         }

@@ -1,4 +1,4 @@
-Homecoming / Mac試遊版（全4夜）
+Homecoming / Mac試遊版（MAC-001当時の版。今の本編は零夜＋1〜4夜）
 
 macOS 12以降、Metal対応のMac向け。Apple Silicon・Intel両対応。
 キーボードとマウスを使用します。Unityのインストールは不要です。

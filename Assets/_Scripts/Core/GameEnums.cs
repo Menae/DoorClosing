@@ -26,7 +26,8 @@ public enum PlayerAction
     PressEmergencyStop,
     ExitCab,
     TouchHomeDoor,
-    None
+    None,
+    PressCall
 }
 
 public enum BeatOutcome

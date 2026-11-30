@@ -93,6 +93,13 @@ public class ElevatorController : MonoBehaviour
         StartDoorMove(0f);
     }
 
+    internal void CloseDoorsForDeparture(System.Func<bool> passengerInside)
+    {
+        bool startedInside = passengerInside();
+        LastCloseObstructed = false;
+        StartDoorMove(0f, () => startedInside && passengerInside());
+    }
+
     public void SetTravelling(bool travelling)
     {
         if (isTravelling == travelling)
@@ -137,7 +144,7 @@ public class ElevatorController : MonoBehaviour
         LastCloseObstructed = false;
     }
 
-    private void StartDoorMove(float targetOpenAmount)
+    private void StartDoorMove(float targetOpenAmount, System.Func<bool> canDepart = null)
     {
         if (doorRoutine != null)
         {
@@ -145,10 +152,10 @@ public class ElevatorController : MonoBehaviour
         }
 
         IsDoorMoving = true;
-        doorRoutine = StartCoroutine(MoveDoors(targetOpenAmount));
+        doorRoutine = StartCoroutine(MoveDoors(targetOpenAmount, canDepart));
     }
 
-    private IEnumerator MoveDoors(float targetOpenAmount)
+    private IEnumerator MoveDoors(float targetOpenAmount, System.Func<bool> canDepart = null)
     {
         Vector3 leftStart = leftDoor != null ? leftDoor.localPosition : Vector3.zero;
         Vector3 rightStart = rightDoor != null ? rightDoor.localPosition : Vector3.zero;
@@ -157,7 +164,10 @@ public class ElevatorController : MonoBehaviour
         bool hasDistance = (leftStart-leftTarget).sqrMagnitude + (rightStart-rightTarget).sqrMagnitude > .00001f;
         // A repeated close on an already closed door must not reopen it during travel.
         // Keep obstruction handling for real movement and reference-free test fixtures.
-        if (targetOpenAmount == 0f && (hasDistance || leftDoor == null || rightDoor == null) && IsDoorwayOccupied())
+        bool checkBeforeMoving = canDepart == null || doorSlideSeconds <= 0f || (!hasDistance && leftDoor != null && rightDoor != null);
+        if (targetOpenAmount == 0f && checkBeforeMoving &&
+            ((canDepart != null && !canDepart()) ||
+             ((hasDistance || leftDoor == null || rightDoor == null) && IsDoorwayOccupied())))
         {
             LastCloseObstructed = true;
             yield return MoveDoors(1f);
@@ -178,7 +188,10 @@ public class ElevatorController : MonoBehaviour
         float elapsedSeconds = 0f;
         while (elapsedSeconds < doorSlideSeconds)
         {
-            if (targetOpenAmount == 0f && IsDoorwayOccupied())
+            // Let a departure attempt begin closing, then check both the door sensor
+            // and whether the passenger stayed fully in the cabin.
+            if (targetOpenAmount == 0f && (canDepart == null || elapsedSeconds > 0f) &&
+                (IsDoorwayOccupied() || (canDepart != null && !canDepart())))
             {
                 LastCloseObstructed = true;
                 yield return MoveDoors(1f);
@@ -193,6 +206,12 @@ public class ElevatorController : MonoBehaviour
             yield return null;
         }
 
+        if (canDepart != null && (!canDepart() || IsDoorwayOccupied()))
+        {
+            LastCloseObstructed = true;
+            yield return MoveDoors(1f);
+            yield break;
+        }
         ApplyDoorPositions(leftTarget, rightTarget);
         if (doorAudioSource != null) doorAudioSource.Stop();
         IsDoorOpen = targetOpenAmount == 1f;
