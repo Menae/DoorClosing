@@ -13,6 +13,7 @@ namespace GraduationProject.EditorTools
     public static class ApartmentVisualPass
     {
         private const string Folder = "Assets/ApartmentVisuals";
+        private static readonly string[] SupportedScenePaths = Array.Empty<string>();
         private static Material plaster, laminate, steel, doorSteel, dark, tile, paper, ink, red, light;
         private static TMP_FontAsset font;
 
@@ -21,9 +22,9 @@ namespace GraduationProject.EditorTools
         {
             var scene = SceneManager.GetActiveScene();
             if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || scene.isDirty)
-                throw new InvalidOperationException("Requires a saved M1/M2/PlayableDemo scene in idle Edit Mode.");
-            if (scene.path != M1NormalRouteBuilder.ScenePath && scene.path != M2VerticalSliceBuilder.ScenePath && scene.path != PlayableDemoBuilder.ScenePath)
-                throw new InvalidOperationException("Only M1NormalRoute, M2VerticalSlice and PlayableDemo are supported.");
+                throw new InvalidOperationException("Requires a saved scene in idle Edit Mode.");
+            if (!SupportedScenePaths.Contains(scene.path))
+                throw new InvalidOperationException("The Apartment Visual Pass has no supported scenes.");
             PrepareMaterials();
             var roots = scene.GetRootGameObjects();
             var building = roots.Single(x => x.name == "Building").transform;

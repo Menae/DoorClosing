@@ -58,9 +58,10 @@
 - **Run Input Regression Tests**: PlayModeTestsを実行し、`artifacts/tests/<UTC>/playmode.xml` に保存する。未保存シーンがあれば拒否する。
 - **Run Serialization Checks**: `editmode.xml` に保存する。
 - **Capture Game View**: Play中のGame ViewをPNG＋JSONで `artifacts/captures/` に保存する。ファイルができたことを確かめてから開く。
-- **Build Windows Development**:
-  - 有効なビルドシーンでWindows64のDevelopment Buildを作り、`artifacts/builds/<UTC>/build.json` に結果を書く。プラットフォームは自動では変えない。
+- **Build Homecoming Windows**:
+  - 本編HomecomingのWindows64ビルド（Development Buildではない）を作り、`artifacts/builds/<UTC>/build.json` に結果を書く。プラットフォームは自動では変えない。
   - 新しいビルドができたら、古いビルドは消す（WORK-008）。
+- **Build Windows Development**: EditorBuildSettingsの有効なシーンを使うが、今は有効なシーンが0件なので使わない。
 - **Build Homecoming Mac Playtest**: MAC-001の名残。手順はarchiveのDEVELOPMENT。
 - **補足**:
   - 補助コードは `Assets/Editor` にあり、製品ビルドには入らない。

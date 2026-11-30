@@ -11,6 +11,7 @@ namespace GraduationProject.EditorTools
     public static class GameTextAuthoring
     {
         public const string RootName = "★文章編集_ここから";
+        private static readonly string[] InstallScenePaths = Array.Empty<string>();
         [MenuItem("Tools/Unity Agent/文章編集を開く")]
         public static void Open()
         {
@@ -23,8 +24,8 @@ namespace GraduationProject.EditorTools
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play before editing scene copy.");
             var scene = SceneManager.GetActiveScene();
-            if (scene.path != PlayableDemoBuilder.ScenePath && scene.path != M1NormalRouteBuilder.ScenePath && scene.path != M2VerticalSliceBuilder.ScenePath)
-                throw new InvalidOperationException("Open PlayableDemo, M1NormalRoute or M2VerticalSlice first.");
+            if (!InstallScenePaths.Contains(scene.path))
+                throw new InvalidOperationException("There are no supported scenes for installing editable text.");
             var roots = scene.GetRootGameObjects();
             var root = roots.FirstOrDefault(g => g.GetComponent<GameTextCollection>() != null);
             if (root == null) { root = new GameObject(RootName, typeof(GameTextCollection)); Undo.RegisterCreatedObjectUndo(root, "文章編集を配置"); }

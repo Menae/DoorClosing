@@ -225,42 +225,6 @@ namespace GraduationProject.EditorTools
             BuildWindows(null);
         }
 
-        [MenuItem("Tools/Unity Agent/Build M1 Normal Route Windows Development")]
-        public static void RequestM1Build()
-        {
-            RequireCleanEditMode();
-            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64 || !File.Exists(M1NormalRouteBuilder.ScenePath))
-                throw new InvalidOperationException("Requires Windows64 and the saved M1 normal-route scene.");
-            EditorApplication.delayCall += () => BuildWindows(new[] { M1NormalRouteBuilder.ScenePath });
-        }
-
-        [MenuItem("Tools/Unity Agent/Build M2 Vertical Slice Windows Development")]
-        public static void RequestM2Build()
-        {
-            RequireCleanEditMode();
-            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64 || !File.Exists(M2VerticalSliceBuilder.ScenePath))
-                throw new InvalidOperationException("Requires Windows64 and the saved M2 vertical-slice scene.");
-            EditorApplication.delayCall += () => BuildWindows(new[] { M2VerticalSliceBuilder.ScenePath });
-        }
-
-        [MenuItem("Tools/Unity Agent/Build M2 Vertical Slice Release Verification")]
-        public static void RequestM2ReleaseBuild()
-        {
-            RequireCleanEditMode();
-            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64 || !File.Exists(M2VerticalSliceBuilder.ScenePath))
-                throw new InvalidOperationException("Requires Windows64 and the saved M2 vertical-slice scene.");
-            EditorApplication.delayCall += () => BuildWindows(new[] { M2VerticalSliceBuilder.ScenePath }, false);
-        }
-
-        [MenuItem("Tools/Unity Agent/Build Playable Demo Windows")]
-        public static void RequestDemoBuild()
-        {
-            RequireCleanEditMode();
-            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64 || !File.Exists(PlayableDemoBuilder.ScenePath))
-                throw new InvalidOperationException("Requires Windows64 and the saved playable demo.");
-            EditorApplication.delayCall += () => BuildWindows(new[] { PlayableDemoBuilder.ScenePath }, false);
-        }
-
         [MenuItem("Tools/Unity Agent/Build Homecoming Windows")]
         public static void RequestHomecomingBuild()
         {
@@ -307,10 +271,9 @@ namespace GraduationProject.EditorTools
                 if (report.summary.result != BuildResult.Succeeded) Debug.LogError("[Unity Agent] Build failed: " + statusFile);
                 else
                 {
-                    if (scenes.Length == 1 && (scenes[0] == PlayableDemoBuilder.ScenePath || scenes[0] == "Assets/Scenes/Homecoming.unity"))
+                    if (scenes.Length == 1 && scenes[0] == HomecomingSceneBuilder.ScenePath)
                     {
-                        var readme = scenes[0] == PlayableDemoBuilder.ScenePath ? "DEMO_README.txt" : "HOMECOMING_README.txt";
-                        File.Copy(Path.Combine(Root,"docs",readme),Path.Combine(directory,"README.txt"),true);
+                        File.Copy(Path.Combine(Root,"docs","HOMECOMING_README.txt"),Path.Combine(directory,"README.txt"),true);
                         var licenses=Path.Combine(directory,"licenses");Directory.CreateDirectory(licenses);
                         foreach(var source in Directory.GetFiles(Path.Combine(Root,"docs","licenses"),"*.txt"))
                             File.Copy(source,Path.Combine(licenses,Path.GetFileName(source)),true);
