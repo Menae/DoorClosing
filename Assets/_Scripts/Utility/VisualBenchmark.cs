@@ -31,9 +31,9 @@ public sealed class VisualBenchmark : MonoBehaviour
     {
         public string name;
         public Vector3 eye, target;
-        public bool upstairs, open;
-        public View(string name, Vector3 eye, Vector3 target, bool upstairs = false, bool open = false)
-        { this.name = name; this.eye = eye; this.target = target; this.upstairs = upstairs; this.open = open; }
+        public bool upstairs, open, shaft;
+        public View(string name, Vector3 eye, Vector3 target, bool upstairs = false, bool open = false, bool shaft = false)
+        { this.name = name; this.eye = eye; this.target = target; this.upstairs = upstairs; this.open = open; this.shaft = shaft; }
     }
 
     // Positions are camera eye points in the two mutually exclusive floor layouts.
@@ -42,7 +42,9 @@ public sealed class VisualBenchmark : MonoBehaviour
         new View("first-hall", new Vector3(-2.1f,1.6f,-3.6f), new Vector3(.15f,1.55f,1.95f)),
         new View("cabin-open", new Vector3(-.32f,1.6f,3.30f), new Vector3(.13f,1.65f,1.85f), false, true),
         new View("eighth-hall", new Vector3(-.32f,1.6f,-1.16f), new Vector3(.35f,1.55f,1.92f), true),
-        new View("corridor-805", new Vector3(0,1.6f,-1.65f), new Vector3(0,1.5f,-11.85f), true)
+        new View("corridor-805", new Vector3(0,1.6f,-1.65f), new Vector3(0,1.5f,-11.85f), true),
+        new View("cabin-windows", new Vector3(.035f,1.58f,2.86f), new Vector3(0,1.51f,1.95f)),
+        new View("cabin-moving-shaft", new Vector3(.035f,1.58f,2.86f), new Vector3(0,1.51f,1.95f), shaft: true)
     };
 
     [Serializable] private class Measurement
@@ -172,8 +174,10 @@ public sealed class VisualBenchmark : MonoBehaviour
         roots.Single(root => root.name == "EntranceHall").SetActive(!view.upstairs);
         roots.Single(root => root.name == "HomeCorridor").SetActive(view.upstairs);
         var doors = FindFirstObjectByType<ElevatorController>();
+        doors.SetTravelling(view.shaft);
         if (view.open) doors.OpenDoors(); else doors.ResetDoorsClosed();
         FloorIndicator.Instance.SetFloor(view.upstairs ? 8 : 1);
+        if (view.shaft) FloorIndicator.Instance.StartContinuousRise(1f);
         var cam = Camera.main;
         cam.transform.SetPositionAndRotation(view.eye, Quaternion.LookRotation(view.target - view.eye));
     }

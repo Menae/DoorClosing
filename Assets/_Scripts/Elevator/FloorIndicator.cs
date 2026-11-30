@@ -21,6 +21,13 @@ public class FloorIndicator : MonoBehaviour
     private Coroutine driftRoutine;
     private Coroutine flickerRoutine;
     private int displayedFloor;
+    private int driftDirection;
+    private float stepStarted, stepDuration;
+
+    internal int DriftDirection => driftDirection;
+    internal int DriftOrigin { get; private set; }
+    internal float StepFraction => stepDuration > 0f
+        ? Mathf.Clamp01((Time.time - stepStarted) / stepDuration) : 0f;
 
     public int CurrentDisplayedFloor => displayedFloor;
     internal bool IsShowingFloor => floorText == null || floorText.enabled;
@@ -59,13 +66,19 @@ public class FloorIndicator : MonoBehaviour
     public void StartDrift(int targetFloor, float interval)
     {
         StopDrift();
+        DriftOrigin = displayedFloor;
 
         driftRoutine = StartCoroutine(DriftToFloor(targetFloor, interval));
     }
 
     public void StartContinuousRise(float interval)
     {
-        StopDrift(); driftRoutine = StartCoroutine(RiseContinuously(Mathf.Max(.05f, interval)));
+        StopDrift();
+        DriftOrigin = displayedFloor;
+        driftDirection = 1;
+        stepStarted = Time.time;
+        stepDuration = Mathf.Max(.05f, interval);
+        driftRoutine = StartCoroutine(RiseContinuously(stepDuration));
     }
     private IEnumerator RiseContinuously(float interval)
     {
@@ -73,12 +86,14 @@ public class FloorIndicator : MonoBehaviour
         {
             yield return new WaitForSeconds(interval);
             if(displayedFloor < int.MaxValue) displayedFloor++;
+            stepStarted = Time.time;
             RefreshText();
         }
     }
 
     public void StopDrift()
     {
+        driftDirection = 0;
         if (driftRoutine == null)
         {
             return;
@@ -110,11 +125,16 @@ public class FloorIndicator : MonoBehaviour
 
         while (displayedFloor != targetFloor)
         {
-            displayedFloor += displayedFloor < targetFloor ? 1 : -1;
+            int direction = displayedFloor < targetFloor ? 1 : -1;
+            displayedFloor += direction;
+            driftDirection = direction;
+            stepDuration = displayedFloor == targetFloor ? 0f : interval;
+            stepStarted = Time.time;
             RefreshText();
             yield return new WaitForSeconds(interval);
         }
 
+        driftDirection = 0;
         driftRoutine = null;
     }
 

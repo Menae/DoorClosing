@@ -1,0 +1,214 @@
+using System;
+using UnityEngine;
+
+// The car is stationary. Move three reusable storeys past its windows in LateUpdate,
+// after the normal ride or the indicator's coroutine has published this frame's sample.
+public sealed class ShaftWindowPresentation : MonoBehaviour
+{
+    private const float Pitch = 3f;
+    private const float WindowHeight = 1.46f;
+    private const float BetweenFloors = (2.55f - WindowHeight) / Pitch;
+
+    [SerializeField] private ElevatorController elevator;
+    [SerializeField] private NormalJourneyController journey;
+    [SerializeField] private FloorIndicator indicator;
+    [SerializeField] private Transform[] storeys;
+    [SerializeField] private GameObject[] doorBacks;
+    [SerializeField] private Transform[] landingLeaves;
+    [SerializeField] private MeshFilter[] walls;
+    [SerializeField] private Mesh landingWall, blindWall;
+    [SerializeField] private GameObject eighthHall;
+    [SerializeField] private GameObject[] arrivalViews;
+
+    private Vector3[] landingOrigins;
+    private double carFloor = 1;
+    private int landingFloor = 1;
+    private int previousDirection;
+    private int driftOrigin;
+    private double driftStart;
+    private bool wasDrifting, stoppedInShaft, held;
+    private bool coasting;
+    private double coastOrigin;
+    private float coastSeconds;
+    private bool braking;
+    private float brakeDistance, brakeTime;
+    private GameObject insert;
+
+    private void Awake()
+    {
+        landingOrigins = new Vector3[landingLeaves.Length];
+        for (int i = 0; i < landingLeaves.Length; i++)
+            landingOrigins[i] = landingLeaves[i].localPosition;
+    }
+
+    // Park at the opaque concrete between two landing openings until released.
+    public void HoldBetweenFloors(bool hold) => held = hold;
+
+    // A caller-owned, positioned view (for example a hand behind the car glass).
+    // Its parent controls placement. Passing null restores the usual view.
+    public void SetWindowView(GameObject visual)
+    {
+        if (insert && insert != visual) insert.SetActive(false);
+        insert = visual;
+        if (insert) insert.SetActive(true);
+    }
+
+    private void LateUpdate()
+    {
+        int floor = indicator.CurrentDisplayedFloor;
+        bool travelling = elevator.IsTravelling;
+        int direction = indicator.DriftDirection;
+        if (insert)
+        {
+            Pose(false, floor, true);
+            return;
+        }
+        if (held)
+        {
+            coasting = false;
+            braking = false;
+            carFloor = floor + BetweenFloors;
+            Pose(true, int.MinValue);
+            return;
+        }
+
+        if (!travelling)
+        {
+            if (wasDrifting) stoppedInShaft = true;
+            bool parked = elevator.IsDoorMoving || elevator.IsDoorOpen ||
+                journey.State == NormalJourneyController.JourneyState.WaitingForCall;
+            if (parked)
+            {
+                stoppedInShaft = false;
+                braking = false;
+            }
+            if (stoppedInShaft || journey.State == NormalJourneyController.JourneyState.EmergencyStopped)
+            {
+                Pose(true, landingFloor);
+            }
+            else
+            {
+                if (coasting && !parked && elevator.ArrivalDoorDelay > 0)
+                {
+                    braking = true;
+                    brakeTime = 0;
+                    brakeDistance = (float)(Math.Ceiling(carFloor) - carFloor);
+                }
+                coasting = false;
+                if (braking)
+                {
+                    brakeTime += Time.deltaTime;
+                    float remaining = 1 - Mathf.Clamp01(brakeTime / elevator.ArrivalDoorDelay);
+                    carFloor = floor - brakeDistance * remaining * remaining;
+                    landingFloor = floor;
+                    Pose(true, floor);
+                    braking = remaining > 0;
+                    wasDrifting = false;
+                    return;
+                }
+                carFloor = floor;
+                landingFloor = floor;
+                Pose(false, floor);
+            }
+            wasDrifting = false;
+            return;
+        }
+
+        stoppedInShaft = false;
+        braking = false;
+        if (direction != 0)
+        {
+            if (!wasDrifting || direction != previousDirection)
+            {
+                driftOrigin = indicator.DriftOrigin;
+                driftStart = carFloor;
+                if (coasting)
+                {
+                    // Re-index the moving belt to the indicated storey, keeping its physical phase.
+                    driftStart = driftOrigin + (carFloor - Math.Floor(carFloor));
+                    coasting = false;
+                }
+            }
+            // At each new numeral the corresponding sill crosses eye level.
+            double firstSill = (double)driftOrigin + direction - WindowHeight / Pitch;
+            carFloor = floor == driftOrigin
+                ? driftStart + (firstSill - driftStart) * indicator.StepFraction
+                : (double)floor - WindowHeight / Pitch + direction * indicator.StepFraction;
+            previousDirection = direction;
+        }
+        else if (elevator.TravelSampleFrame == Time.frameCount)
+        {
+            coasting = false;
+            float distance = 7f * elevator.TravelSample;
+            carFloor = NormalCarFloor(distance);
+            landingFloor = distance < 3.5f ? 1 : 8;
+        }
+        else
+        {
+            // No intermediate numerals on this ride. Follow the last landing with
+            // uninterrupted concrete and pipes until the indicator resumes.
+            if (!coasting)
+            {
+                coasting = true;
+                coastOrigin = Math.Floor(carFloor + .5);
+                landingFloor = (int)Math.Clamp(coastOrigin, int.MinValue, int.MaxValue);
+                coastSeconds = 0;
+            }
+            coastSeconds += Time.deltaTime;
+            carFloor += .42 * Mathf.Clamp01(coastSeconds) * Time.deltaTime;
+        }
+        wasDrifting = direction != 0;
+        Pose(true, landingFloor);
+    }
+
+    private static double NormalCarFloor(float distance)
+    {
+        float sill = WindowHeight / Pitch;
+        if (distance < 1f) return 1 + (1f - sill) * distance * distance;
+        if (distance < 6f) return 1 + distance - sill;
+        // Hermite braking: match cruise velocity on entry, stop flush with floor 8.
+        float t = Mathf.Clamp01(distance - 6f);
+        return 7 - sill + t * (1 - t) * (1 - t) + (1 + sill) * t * t * (3 - 2 * t);
+    }
+
+    private void Pose(bool showShaft, int clearLanding, bool hideLanding = false)
+    {
+        double nearest = Math.Floor(carFloor + .5);
+        for (int i = 0; i < storeys.Length; i++)
+        {
+            Transform tile = storeys[i];
+            if (tile.gameObject.activeSelf != showShaft) tile.gameObject.SetActive(showShaft);
+            if (!showShaft) continue;
+            double level = nearest + i - 1;
+            tile.localPosition = Vector3.up * (float)((level - carFloor) * Pitch);
+            bool blind = (coasting && level > coastOrigin) || (braking && level < clearLanding);
+            Mesh mesh = blind ? blindWall : landingWall;
+            if (walls[i].sharedMesh != mesh)
+            {
+                walls[i].sharedMesh = mesh;
+                walls[i].transform.localPosition = blind ? Vector3.down * .18f : Vector3.zero;
+            }
+            bool opaque = !blind && level != clearLanding;
+            if (doorBacks[i].activeSelf != opaque) doorBacks[i].SetActive(opaque);
+        }
+        bool visible = !hideLanding && (!showShaft || Math.Abs(clearLanding - nearest) <= 1);
+        for (int i = 0; i < landingLeaves.Length; i++)
+        {
+            Transform leaf = landingLeaves[i];
+            if (leaf.gameObject.activeSelf != visible) leaf.gameObject.SetActive(visible);
+            if (!visible) continue;
+            // Homecoming switches the playable hall just before the doors open.
+            // The view through the still-closed eighth-floor door arrives earlier.
+            bool preview = clearLanding == 8 && !eighthHall.activeSelf;
+            if (arrivalViews[i].activeSelf != preview) arrivalViews[i].SetActive(preview);
+            Vector3 offset = showShaft ? Vector3.up * (float)((clearLanding - carFloor) * Pitch) : Vector3.zero;
+            leaf.localPosition = landingOrigins[i] + leaf.parent.InverseTransformVector(offset);
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (landingOrigins != null) Pose(false, indicator.CurrentDisplayedFloor);
+        if (insert) insert.SetActive(false);
+    }
+}

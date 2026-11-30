@@ -1,0 +1,11 @@
+VIS-005　かご戸・乗り場戸の防犯窓
+
+制作日　2026-11-30
+制作　Codex（Astra）が、このゲーム用にPythonで扉のメッシュを、HLSLで網入りガラスの外観を制作。
+対象　Assets/Models/VIS005DoorLeaf.obj、Assets/Material/VIS005WiredGlass.shader。
+形状の参考　日立ビルシステム「かご戸・乗場戸防犯ガラス窓付き」。かご戸と乗り場戸を通して相手側を見られる製品例を参考にした。
+https://www.hbs.co.jp/products/elevator/renewal/function/door_window/
+寸法・断面・網目・汚れはいずれも本作向けに設定。出典ページの写真、図面、製品ロゴの転載はない。
+生成手順　プロジェクトのルートで python tools/art/make_vis005_door.py を実行する。追加パッケージは不要。1枚の扉は幅450 mm、高さ2100 mm、板の厚さ24.2 mm。左右の扉とかご側・乗り場側で共用する。透明部分は幅110 mm、高さ740 mmで、中心は床から1460 mm。
+材質　DoorSteelにはVIS-003の扉材（左右でヘアラインのテクスチャを反転）、WindowFrameにはステンレス、WindowGasketには黒いゴム、WiredGlassにはGraduationProject/VIS005WiredGlassを割り当てる。網目、薄い汚れと外周の汚れはシェーダー内で生成し、映り込みにはUnityの環境反射を用いる。
+利用　ゲームへの組み込み・商用配布向けの独自AI生成素材。新規に同梱した第三者素材はない。シェーダーはプロジェクトで使用中のUnity URPを参照する。

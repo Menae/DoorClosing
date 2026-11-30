@@ -1,0 +1,8 @@
+VIS-005　8階エレベーターホールの表示板・乗り場の壁・建具と小物の当たり判定
+制作日　2026-11-30
+
+プロジェクトの既存シーンを基に、Codexが表示板の板・固定ねじ、乗り場の三方枠、呼び出しボタンの化粧板、床際の巾木とタイルをUnityの標準メッシュとProBuilderで造形した。配置は Assets/Editor/ShaftLandingFinish.cs に収録。8階の既存表示の文字と書体を引き継いだ。外廊下の三輪車・閉じ傘・植木鉢、ホールの消火器は既存の造形に当たり判定を合わせた。
+
+材質は同梱済みのWarmPlaster、SatinSteel、Charcoal、IvoryLaminate、VIS003PanelKeySteelとVIS004HallFinishesを再使用。タイル・塗装の由来は VIS-004-hall.txt、外廊下のモデルの由来は VIS-004-exterior.txt。表示のNoto Sans JPはSIL Open Font License 1.1（NotoSansJP-OFL.txt）。
+
+追加の造形は本作への組み込み、改変、商用配布を想定したAI支援制作物。第三者の写真・3Dモデル・メーカーの標章を追加していない。
