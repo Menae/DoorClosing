@@ -124,6 +124,21 @@ namespace GraduationProject.EditorTools
 
         public static void RunInputTests(string[] testNames)
         {
+            RunPlayModeTests(testNames, null);
+        }
+
+        [MenuItem("Tools/Unity Agent/Run Fast PlayMode Tests")]
+        public static void RunFastPlayModeTests() => RunPlayModeTests(null, new[] { "!Slow" });
+
+        // Fast-forwarded end-to-end tests; the real-time playthrough has its own menu for milestones.
+        [MenuItem("Tools/Unity Agent/Run Slow PlayMode Tests")]
+        public static void RunSlowPlayModeTests() => RunPlayModeTests(null, new[] { "Slow", "!RealTime" });
+
+        [MenuItem("Tools/Unity Agent/Run RealTime PlayMode Test")]
+        public static void RunRealTimePlayModeTest() => RunPlayModeTests(null, new[] { "RealTime" });
+
+        public static void RunPlayModeTests(string[] testNames, string[] categoryNames)
+        {
             RequireCleanEditMode();
             RecordExistingTestMetadata();
             var directory = Path.Combine(Root, "artifacts", "tests", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff"));
@@ -133,6 +148,7 @@ namespace GraduationProject.EditorTools
             {
                 testMode = TestMode.PlayMode,
                 testNames = testNames,
+                categoryNames = categoryNames,
                 assemblyNames = new[] { "GraduationProject.PlayModeTests" }
             }));
             Debug.Log("[Unity Agent] Input regression requested; results: " + directory);

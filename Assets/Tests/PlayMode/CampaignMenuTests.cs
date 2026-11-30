@@ -121,14 +121,14 @@ namespace GraduationProject.Tests
    Assert.That(State,Is.EqualTo("WaitingForCall"));
   }
 
-  [UnityTest,Timeout(180000)] public IEnumerator Homecoming_ContinueFinalNightToResults_UseInputSystem()
+  [UnityTest, Category(SlowCategory), Timeout(180000)] public IEnumerator Homecoming_ContinueFinalNightToResults_UseInputSystem()
   {
    yield return LoadSavedNight(4,deaths:1);
    yield return VerifyFiveNights(Find("HomecomingCampaign"),4,false);
    var credits=Find("HomecomingCredits"); Assert.That(credits,Is.Not.Null);
-   yield return Ui("スタッフロール"); yield return new WaitForSecondsRealtime(.6f);
+   yield return Ui("スタッフロール"); yield return WaitUnscaled(.6f);
    Assert.That(UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t=>t.text.Contains("VOICEVOX:白上虎太郎")),Is.True);
-   double atCredits=Elapsed; yield return new WaitForSecondsRealtime(.2f); Assert.That(Elapsed,Is.EqualTo(atCredits));
+   double atCredits=Elapsed; yield return WaitUnscaled(.2f); Assert.That(Elapsed,Is.EqualTo(atCredits));
    ScreenCapture.CaptureScreenshot(Path.Combine(saveDirectory,"credits-first-page.png")); yield return null;
    var old=demo; yield return Ui("タイトルへ"); yield return Until(()=>old==null,"skip credits to title"); RebindPersistentScene();
    Assert.That(Flag("IsComplete"),Is.False); Assert.That(Flag("IsPaused"),Is.True);

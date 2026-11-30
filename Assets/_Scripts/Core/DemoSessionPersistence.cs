@@ -38,8 +38,13 @@ public sealed partial class DemoSession
         if (save == null) return;
         if (runStarted && !completed && !introduction && !transition && !menuOpen)
         {
+#if UNITY_EDITOR
+            save.Progress.elapsedSeconds += Time.unscaledDeltaTime * UnscaledTimeMultiplierForTests;
+            saveInterval += Time.unscaledDeltaTime * UnscaledTimeMultiplierForTests;
+#else
             save.Progress.elapsedSeconds += Time.unscaledDeltaTime;
             saveInterval += Time.unscaledDeltaTime;
+#endif
             if (saveInterval >= 10) { saveInterval = 0; PersistSession(); }
         }
         if (save.Error != null && !saveErrorShown && runStarted)

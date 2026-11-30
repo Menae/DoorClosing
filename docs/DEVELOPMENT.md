@@ -55,8 +55,16 @@
 
 ## Unity Agentメニュー（Tools > Unity Agent）
 
-- **Run Input Regression Tests**: PlayModeTestsを実行し、`artifacts/tests/<UTC>/playmode.xml` に保存する。未保存シーンがあれば拒否する。
-- **Run Serialization Checks**: `editmode.xml` に保存する。
+- **PlayModeのテスト**（TEST-002）: 結果はすべて `artifacts/tests/<UTC>/playmode.xml` に保存する。未保存シーンがあれば拒否する。Editorは背面のままでよい。
+  - **Run Fast PlayMode Tests**: `Slow` 以外の44件。約1分。作業ごとに回す。
+  - **Run Slow PlayMode Tests**: 遊びを通すテスト11件（`Slow`、`RealTime`は除く）。テストの間だけゲームを早送り（1.25〜4倍）にする。約5分。区切りで回す。
+  - **Run RealTime PlayMode Test**: 本物の速さで5夜を通す1本（`RealTime`）。約7分。ビルドの前に回す。
+  - **Run Input Regression Tests**: 全件（56件）。早送りが入って約12分。普段は回さない。
+  - **名前で絞る**: MCPの `execute_code` から、テストの完全名を渡して呼ぶ。
+    - 例: `GraduationProject.EditorTools.UnityAgentMenu.RunInputTests(new[] { "GraduationProject.Tests.PlayableDemoTests.<テスト名>" })`
+    - カテゴリで絞るときは `RunPlayModeTests(null, new[] { "Slow", "!RealTime" })`。
+  - **早送りのしくみ**: `PlayableDemoTests` のSetUpで、`Time.timeScale` と、Editor限定の `DemoSession.UnscaledTimeMultiplierForTests` を上げる。TearDownで戻す。テストを足すときは、本物の速さで10秒を超えるなら `[Category("Slow")]` を付ける。
+- **Run Serialization Checks**: EditModeを `editmode.xml` に保存する。
 - **Capture Game View**: Play中のGame ViewをPNG＋JSONで `artifacts/captures/` に保存する。ファイルができたことを確かめてから開く。
 - **Build Homecoming Windows**:
   - 本編HomecomingのWindows64ビルド（Development Buildではない）を作り、`artifacts/builds/<UTC>/build.json` に結果を書く。プラットフォームは自動では変えない。

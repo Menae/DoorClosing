@@ -40,7 +40,7 @@ namespace GraduationProject.Tests
             Assert.That(Flag("IsPaused"), Is.True);
         }
 
-        [UnityTest, Timeout(180000)]
+        [UnityTest, Category(SlowCategory), Timeout(180000)]
         public IEnumerator Homecoming_ExitAndStairLoopsPreserveInputAndRoomTone()
         {
             const string path = "Assets/Scenes/Homecoming.unity";
@@ -102,7 +102,7 @@ namespace GraduationProject.Tests
             yield return Aim(root.TransformPoint(new Vector3(4, 1.8f, 3)));
             float pitch = camera.transform.localEulerAngles.x;
             Press(keyboard.escapeKey, queueEventOnly: true); yield return null; Release(keyboard.escapeKey, queueEventOnly: true); yield return null;
-            var pausedAt = player.position; Press(keyboard.wKey, queueEventOnly: true); yield return new WaitForSecondsRealtime(.3f);
+            var pausedAt = player.position; Press(keyboard.wKey, queueEventOnly: true); yield return WaitUnscaled(.3f);
             Release(keyboard.wKey, queueEventOnly: true); yield return null;
             Assert.That(player.position, Is.EqualTo(pausedAt)); Assert.That(Count(), Is.EqualTo(initial));
             yield return Ui("再開");

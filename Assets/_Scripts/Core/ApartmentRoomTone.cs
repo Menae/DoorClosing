@@ -31,7 +31,11 @@ public sealed class ApartmentRoomTone : MonoBehaviour
             float target = proximity * zone.level * (tuning != null ? tuning.換気音 : .2f);
             // Muted title / transitions remain deterministic. AudioListener.pause handles pause.
             if (DemoSession.BlocksGameplay) target = 0;
+#if UNITY_EDITOR
+            zone.source.volume = Mathf.MoveTowards(zone.source.volume, target, Time.unscaledDeltaTime * DemoSession.UnscaledTimeMultiplierForTests / blendSeconds);
+#else
             zone.source.volume = Mathf.MoveTowards(zone.source.volume, target, Time.unscaledDeltaTime / blendSeconds);
+#endif
             if (zone.source.volume > .0001f && !zone.source.isPlaying && !AudioListener.pause) zone.source.Play();
             if (zone.source.volume <= .0001f && zone.source.isPlaying) zone.source.Stop();
         }

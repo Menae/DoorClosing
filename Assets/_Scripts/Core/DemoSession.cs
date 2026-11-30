@@ -23,6 +23,7 @@ public sealed partial class DemoSession : MonoBehaviour
     private static DemoSession instance;
 #if UNITY_EDITOR
     internal static bool IgnoreFocusForTests;
+    internal static float UnscaledTimeMultiplierForTests = 1f;
 #endif
     private int blockedFrame;
     private bool menuOpen = true, introduction = true, transition, completed;
@@ -157,7 +158,11 @@ public sealed partial class DemoSession : MonoBehaviour
             transition = false; blockedFrame = Time.frameCount;
             yield break;
         }
+#if UNITY_EDITOR
+        yield return new WaitForSecondsRealtime(1.2f / UnscaledTimeMultiplierForTests);
+#else
         yield return new WaitForSecondsRealtime(1.2f);
+#endif
         introduction = false;
         journey.SetDemoNight(true);
         journey.RestartNightAtEntrance();

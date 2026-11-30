@@ -15,6 +15,12 @@ namespace GraduationProject.Tests
 {
  public partial class PlayableDemoTests : InputTestFixture
  {
+  private const string SlowCategory = "Slow";
+  private const string RealTimeCategory = "RealTime";
+  private const float FastForward = 4f;
+  // At Homecoming's 4 m/s sprint speed, each step stays inside the 0.24 m waypoint diameter.
+  private const float MaxFastForwardStep = .05f;
+  private const float RecoveryMeasurementStep = .008f;
   private Scene fixtureScene;
   private Mouse mouse;
   private Keyboard keyboard;
@@ -24,12 +30,35 @@ namespace GraduationProject.Tests
   private string State => journey.GetType().GetProperty("State").GetValue(journey).ToString();
   private bool Flag(string name) => (bool)demo.GetType().GetProperty(name).GetValue(demo);
   private string saveDirectory;
+  private float gameSpeed, previousTimeScale, previousFixedDeltaTime, previousMaximumDeltaTime;
   private static FieldInfo DemoTestField(string name) =>
    GameAccess.Type("DemoSession").GetField(name, BindingFlags.Static | BindingFlags.NonPublic);
 
   public override void Setup()
   {
+   previousTimeScale = Time.timeScale;
+   previousFixedDeltaTime = Time.fixedDeltaTime;
+   previousMaximumDeltaTime = Time.maximumDeltaTime;
    base.Setup(); mouse=InputSystem.AddDevice<Mouse>(); keyboard=InputSystem.AddDevice<Keyboard>();
+   // The UI module also gates input on focus. InputTestFixture restores these isolated settings.
+   InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+   var categories = TestContext.CurrentContext.Test.Properties["Category"];
+   gameSpeed = categories.Contains(SlowCategory) && !categories.Contains(RealTimeCategory) ? FastForward : 1f;
+   if (gameSpeed > 1f)
+   {
+    // Leave room for the frame-by-frame input and coroutine steps in tight timing and walking checks.
+    gameSpeed = TestContext.CurrentContext.Test.MethodName switch
+    {
+     nameof(Homecoming_LureDarkeningAndRecovery_UseInputSystem) => 1.25f,
+     nameof(Homecoming_ContinueFinalNightToResults_UseInputSystem) or
+      nameof(Homecoming_ExitAndStairLoopsPreserveInputAndRoomTone) => 2f,
+     _ => FastForward
+    };
+    Time.timeScale = gameSpeed;
+    float stepLimit = Mathf.Max(Time.fixedDeltaTime, MaxFastForwardStep * gameSpeed / FastForward);
+    Time.maximumDeltaTime = Mathf.Min(previousMaximumDeltaTime, stepLimit);
+   }
+   DemoTestField("UnscaledTimeMultiplierForTests").SetValue(null, gameSpeed);
    saveDirectory=Path.GetFullPath("artifacts/m4-01/tests/"+Guid.NewGuid().ToString("N"));
    DemoTestField("TestSaveDirectory").SetValue(null, saveDirectory);
    DemoTestField("IgnoreFocusForTests").SetValue(null, true);
@@ -43,10 +72,17 @@ namespace GraduationProject.Tests
    }
    finally
    {
+    Time.timeScale = previousTimeScale;
+    Time.fixedDeltaTime = previousFixedDeltaTime;
+    Time.maximumDeltaTime = previousMaximumDeltaTime;
+    DemoTestField("UnscaledTimeMultiplierForTests").SetValue(null, 1f);
     DemoTestField("IgnoreFocusForTests").SetValue(null, false);
     DemoTestField("TestSaveDirectory").SetValue(null, null);
    }
   }
+  private double GameplayDeadlineClock => gameSpeed > 1f ? Time.timeAsDouble : Time.realtimeSinceStartupAsDouble;
+  private WaitForSecondsRealtime WaitUnscaled(float seconds) => new WaitForSecondsRealtime(seconds / gameSpeed);
+
   private IEnumerator Ui(string label)
   {
    yield return null;
@@ -59,8 +95,11 @@ namespace GraduationProject.Tests
   }
   private IEnumerator Until(Func<bool> predicate,string message,float timeout=15)
   {
-   float end=Time.realtimeSinceStartup+timeout;
-   while(!predicate()&&Time.realtimeSinceStartup<end) yield return null;
+   double end = GameplayDeadlineClock + timeout;
+   // Keep a wall-clock limit if a regression leaves the game paused or stops its clock.
+   double watchdog = Time.realtimeSinceStartupAsDouble + Math.Max(timeout, 60);
+   while (!predicate() && GameplayDeadlineClock < end && Time.realtimeSinceStartupAsDouble < watchdog)
+    yield return null;
    if (!predicate())
    {
     _ = TestDiagnosticCapture.TryCapture(TestContext.CurrentContext.Test.Name + "-timeout.png");
@@ -71,29 +110,55 @@ namespace GraduationProject.Tests
   private Component Find(string type) => UnityEngine.Object.FindFirstObjectByType(GameAccess.Type(type)) as Component;
         private IEnumerator Aim(Vector3 point, bool horizontal = false)
         {
-            var direction = point - camera.transform.position;
-            if (horizontal) direction.y = 0;
-            var angles = Quaternion.LookRotation(direction).eulerAngles;
-            var actual = camera.transform.eulerAngles;
             Cursor.lockState = CursorLockMode.Locked;
-            InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(
-                Mathf.DeltaAngle(actual.y, angles.y) / 0.12f,
-                -Mathf.DeltaAngle(actual.x, angles.x) / 0.12f));
-            yield return null;
-            yield return null;
+            var look = player.GetComponent(GameAccess.Type("PlayerLook"));
+            float pitchLimit = CampaignSaveTests.Field<float>(look, "pitchLimit");
+            double deadline = Time.realtimeSinceStartupAsDouble + 2;
+            do
+            {
+                var direction = point - (horizontal ? player.position : camera.transform.position);
+                if (horizontal) direction.y = 0;
+                var angles = Quaternion.LookRotation(direction).eulerAngles;
+                var actual = camera.transform.eulerAngles;
+                float pitch = Mathf.Clamp(Mathf.DeltaAngle(0, angles.x), -pitchLimit, pitchLimit);
+                float yawError = Mathf.DeltaAngle(actual.y, angles.y);
+                float pitchError = Mathf.DeltaAngle(actual.x, pitch);
+                if (Mathf.Abs(yawError) < .1f && Mathf.Abs(pitchError) < .1f)
+                {
+                    if (!horizontal) yield return null; // Allow the raycaster to scan from the updated view.
+                    yield break;
+                }
+                QueueLook(yawError, pitchError);
+                yield return null;
+            }
+            while (Time.realtimeSinceStartupAsDouble < deadline);
+            Assert.Fail($"Mouse input did not turn the camera toward {point}");
         }
+
+        private void QueueLook(float yaw, float pitch) =>
+            InputSystem.QueueDeltaStateEvent(mouse.delta, new Vector2(yaw / .12f, -pitch / .12f));
 
         private IEnumerator WalkTo(Vector3 point, bool sprint = false)
         {
             yield return Aim(point, true);
             // Deliver both keys in one state so queued deltas cannot restore stale keys.
             InputSystem.QueueStateEvent(keyboard, sprint ? new KeyboardState(Key.LeftShift, Key.W) : new KeyboardState(Key.W));
-            float end = Time.realtimeSinceStartup + 10;
-            while (Vector2.Distance(new Vector2(player.position.x, player.position.z), new Vector2(point.x, point.z)) > 0.12f
-                && Time.realtimeSinceStartup < end) yield return null;
+            double end = GameplayDeadlineClock + 10;
+            double watchdog = Time.realtimeSinceStartupAsDouble + 60;
+            while (GameplayDeadlineClock < end && Time.realtimeSinceStartupAsDouble < watchdog)
+            {
+                var offset = point - player.position;
+                if (new Vector2(offset.x, offset.z).magnitude <= .12f) break;
+                // Floor and door collisions can slide the body away from the initial heading.
+                float yaw = Mathf.Atan2(offset.x, offset.z) * Mathf.Rad2Deg;
+                float error = Mathf.DeltaAngle(player.eulerAngles.y, yaw);
+                if (Mathf.Abs(error) > .5f) QueueLook(error, 0);
+                yield return null;
+            }
             InputSystem.QueueStateEvent(keyboard, new KeyboardState());
             yield return null;
-            Assert.That(Vector2.Distance(new Vector2(player.position.x, player.position.z), new Vector2(point.x, point.z)), Is.LessThan(0.25f), "WASD route obstructed");
+            Assert.That(Vector2.Distance(new Vector2(player.position.x, player.position.z), new Vector2(point.x, point.z)),
+                Is.LessThan(0.25f), $"WASD route obstructed at {player.position}, heading to {point}");
         }
 
         private Vector3 Control(string name) => fixtureScene.GetRootGameObjects()
@@ -103,9 +168,10 @@ namespace GraduationProject.Tests
         private IEnumerator WaitForDoors()
         {
             var elevator = journey.GetComponent(GameAccess.Type("ElevatorController"));
-            float end = Time.realtimeSinceStartup + 4;
+            double end = GameplayDeadlineClock + 4;
+            double watchdog = Time.realtimeSinceStartupAsDouble + 60;
             while ((bool)elevator.GetType().GetProperty("IsDoorMoving").GetValue(elevator)
-                && Time.realtimeSinceStartup < end) yield return null;
+                && GameplayDeadlineClock < end && Time.realtimeSinceStartupAsDouble < watchdog) yield return null;
             Assert.That((bool)elevator.GetType().GetProperty("IsDoorMoving").GetValue(elevator), Is.False);
         }
 
@@ -129,31 +195,31 @@ namespace GraduationProject.Tests
             yield return null;
         }
 
-  [UnityTest] public IEnumerator Homecoming_PostboxKeypadGateAndContinuousNight_UseInputSystem()
+  [UnityTest, Category(SlowCategory)] public IEnumerator Homecoming_PostboxKeypadGateAndContinuousNight_UseInputSystem()
    => HomecomingRoute(false,fullStory:true);
 
-  [UnityTest] public IEnumerator Homecoming_LureDarkeningAndRecovery_UseInputSystem()
+  [UnityTest, Category(SlowCategory)] public IEnumerator Homecoming_LureDarkeningAndRecovery_UseInputSystem()
    => HomecomingRoute(true);
 
-  [UnityTest] public IEnumerator Homecoming_WetLureSafeObservation_UseInputSystem()
+  [UnityTest, Category(SlowCategory)] public IEnumerator Homecoming_WetLureSafeObservation_UseInputSystem()
    => HomecomingRoute(false,true);
 
-  [UnityTest] public IEnumerator Homecoming_WetLureRecovery_UseInputSystem()
+  [UnityTest, Category(SlowCategory)] public IEnumerator Homecoming_WetLureRecovery_UseInputSystem()
    => HomecomingRoute(true,true);
 
-  [UnityTest] public IEnumerator Homecoming_OutsideVoicePassiveRecoveryAndDeath_UseInputSystem()
+  [UnityTest, Category(SlowCategory)] public IEnumerator Homecoming_OutsideVoicePassiveRecoveryAndDeath_UseInputSystem()
    => HomecomingRoute(false,true,true);
 
-  [UnityTest] public IEnumerator Homecoming_SpatialHijackStopRecoveryDeath_UseInputSystem()
+  [UnityTest, Category(SlowCategory)] public IEnumerator Homecoming_SpatialHijackStopRecoveryDeath_UseInputSystem()
    => HomecomingRoute(false,true,false,true);
 
-  [UnityTest, Timeout(600000)] public IEnumerator Homecoming_FiveNightsAndFinalNightRetry_UseInputSystem()
+  [UnityTest, Category(SlowCategory), Category(RealTimeCategory), Timeout(600000)] public IEnumerator Homecoming_FiveNightsAndFinalNightRetry_UseInputSystem()
   {
    yield return LoadSavedNight(1);
    yield return VerifyFiveNights(Find("HomecomingCampaign"),1,true);
   }
 
-  [UnityTest] public IEnumerator Homecoming_NormalStopAndIntercom_ExtendReturnByOneEach_UseInputSystem()
+  [UnityTest, Category(SlowCategory)] public IEnumerator Homecoming_NormalStopAndIntercom_ExtendReturnByOneEach_UseInputSystem()
   {
    yield return LoadSavedNight(1);
    var story=Find("HomecomingCampaign");
@@ -167,13 +233,13 @@ namespace GraduationProject.Tests
    Assert.That(Find("AnomalyBehaviour"),Is.Null);
   }
 
-  [UnityTest, Timeout(180000)] public IEnumerator Homecoming_TrueEighthFloorClose_ExtendsReturnByTwo_UseInputSystem()
+  [UnityTest, Category(SlowCategory), Timeout(180000)] public IEnumerator Homecoming_TrueEighthFloorClose_ExtendsReturnByTwo_UseInputSystem()
   {
    yield return LoadSavedNight(1);
    yield return VerifyClosePenalty(Find("HomecomingCampaign"));
   }
 
-  [UnityTest] public IEnumerator Homecoming_CloseWithoutFloor_HoldsThenOpensAndDeparts_UseInputSystem()
+  [UnityTest, Category(SlowCategory)] public IEnumerator Homecoming_CloseWithoutFloor_HoldsThenOpensAndDeparts_UseInputSystem()
    => HomecomingRoute(false,closeWithoutFloor:true);
 
   private IEnumerator HomecomingRoute(bool recoverLure, bool wetLure=false, bool outsideVoices=false, bool spatialHijacks=false, bool fullStory=false, bool closeWithoutFloor=false)
@@ -237,7 +303,7 @@ namespace GraduationProject.Tests
    yield return Ui("はじめる");
    Press(keyboard.escapeKey,queueEventOnly:true); yield return null; Release(keyboard.escapeKey,queueEventOnly:true); yield return null;
    Assert.That(Flag("IsPaused"),Is.True,"Opening fade must allow pause");
-   yield return new WaitForSecondsRealtime(.2f);
+   yield return WaitUnscaled(.2f);
    Assert.That(Flag("IsTransitioning"),Is.True,"Paused fade must not advance");
    yield return Ui("再開"); yield return Until(()=>!Flag("IsTransitioning"),"opening fade");
    var boxes=fixtureScene.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<Transform>()).Where(t=>t.name.EndsWith("_郵便受け")).ToArray();
@@ -369,6 +435,15 @@ namespace GraduationProject.Tests
    Assert.That(Revealing(),Is.False,"Observation from inside must not start the danger cue or deadline");
    for(int i=0;i<3;i++) Assert.That(lights[i].intensity,Is.EqualTo(baseline[i]).Within(.001f));
    float thresholdObservedAt=0f, returnSeconds=0f, returnDistance=0f, graceSeconds=0f;
+   bool measureWithSmallSteps = recoverLure && !wetLure && gameSpeed > 1f;
+   float recoveryStepLimit = Time.maximumDeltaTime;
+   if (measureWithSmallSteps)
+   {
+    // Frame waits for sprint, Escape and the door click contribute to the measured margin.
+    // Bound their simulated duration even when the background Editor draws slowly.
+    Time.fixedDeltaTime = Mathf.Min(previousFixedDeltaTime, RecoveryMeasurementStep);
+    Time.maximumDeltaTime = Mathf.Min(recoveryStepLimit, RecoveryMeasurementStep);
+   }
    if(recoverLure)
    {
     var activeBeat=CampaignSaveTests.Field<object>(Find("BeatStateMachine"),"currentBeat");
@@ -386,7 +461,7 @@ namespace GraduationProject.Tests
     Assert.That(lights[2].intensity/baseline[2],Is.LessThan(lights[1].intensity/baseline[1]),"Darkening travels from far to near");
     Press(keyboard.escapeKey,queueEventOnly:true); yield return null; Release(keyboard.escapeKey,queueEventOnly:true); yield return null;
     Assert.That(Flag("IsPaused"),Is.True);
-    float pausedLight=lights[2].intensity; yield return new WaitForSecondsRealtime(.3f);
+    float pausedLight=lights[2].intensity; yield return WaitUnscaled(.3f);
     Assert.That(lights[2].intensity,Is.EqualTo(pausedLight).Within(.001f),"Presentation freezes with gameplay");
     yield return Ui("再開");
     var returnPath=wetLure ? new[]{new Vector3(0,.95f,3.6f)} : new[]
@@ -430,6 +505,11 @@ namespace GraduationProject.Tests
     File.WriteAllText(Path.Combine(evidence,"803-recovery.txt"),measured);
     TestContext.WriteLine(measured);
     if(!wetLure) Assert.That(conservativeMargin,Is.GreaterThanOrEqualTo(1f));
+    if (measureWithSmallSteps)
+    {
+     Time.fixedDeltaTime = previousFixedDeltaTime;
+     Time.maximumDeltaTime = recoveryStepLimit;
+    }
    }
    yield return Until(() => outsideVoices || spatialHijacks
     ? Find("VoiceProvocationAnomaly") != null
@@ -496,7 +576,7 @@ namespace GraduationProject.Tests
     {
      Press(keyboard.escapeKey,queueEventOnly:true); yield return null; Release(keyboard.escapeKey,queueEventOnly:true); yield return null;
      Assert.That(Flag("IsPaused"),Is.True); float pausedHeight=Height();
-     yield return new WaitForSecondsRealtime(.2f); Assert.That(Height(),Is.EqualTo(pausedHeight).Within(.001f));
+     yield return WaitUnscaled(.2f); Assert.That(Height(),Is.EqualTo(pausedHeight).Within(.001f));
      yield return Ui("再開");
      yield return Until(()=>Height()>3.9f,"diagnosis reaches full height");
      yield return Aim(new Vector3(0,6,4.5f)); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"12-spatial-diagnosis.png"));
@@ -558,10 +638,17 @@ namespace GraduationProject.Tests
     Assert.That(StoryInt(floor,"CurrentDisplayedFloor"),Is.GreaterThan(8));
     yield return Aim(Control("Emergency"));
     if(recoverHijack) yield return Until(()=>EncounterState()=="Grace","late-night hijack grace after timeout",14);
-    float clickedAt=Time.time;
-    Press(mouse.leftButton,queueEventOnly:true); Release(mouse.leftButton,queueEventOnly:true);
-    yield return Until(()=>State=="Travelling" && anomaly==null,"hijack resumes normal travel");
-    Assert.That(Time.time-clickedAt,Is.LessThanOrEqualTo(1f));
+    float previousStepLimit = Time.maximumDeltaTime;
+    try
+    {
+     // Keep coroutine wake-up and the queued click within the same frame budget as a normal run.
+     if (gameSpeed > 1f) Time.maximumDeltaTime = Mathf.Min(previousStepLimit, Time.fixedDeltaTime);
+     float clickedAt=Time.time;
+     Press(mouse.leftButton,queueEventOnly:true); Release(mouse.leftButton,queueEventOnly:true);
+     yield return Until(()=>State=="Travelling" && anomaly==null,"hijack resumes normal travel");
+     Assert.That(Time.time-clickedAt,Is.LessThanOrEqualTo(1f));
+    }
+    finally { Time.maximumDeltaTime = previousStepLimit; }
     Assert.That(StoryInt(floor,"CurrentDisplayedFloor"),Is.EqualTo(8));
     Assert.That(CampaignSaveTests.Get(floor,"IsShowingFloor"),Is.True);
     Assert.That(lamp.intensity,Is.EqualTo(baseline).Within(.001f));
@@ -595,7 +682,7 @@ namespace GraduationProject.Tests
    Assert.That(Flag("IsPaused"),Is.True);
    float remaining=CampaignSaveTests.Field<float>(journey,"stopRemaining");
    Assert.That(remaining,Is.GreaterThan(0));
-   yield return new WaitForSecondsRealtime(CampaignSaveTests.Field<float>(journey,"emergencyStopSeconds")+.1f);
+   yield return WaitUnscaled(CampaignSaveTests.Field<float>(journey,"emergencyStopSeconds")+.1f);
    Assert.That(State,Is.EqualTo("EmergencyStopped"));
    Assert.That(CampaignSaveTests.Field<float>(journey,"stopRemaining"),Is.EqualTo(remaining).Within(.0001f));
    yield return Ui("再開");
@@ -684,7 +771,7 @@ namespace GraduationProject.Tests
      Assert.That(CampaignSaveTests.Field<int>(Progress,"night"),Is.EqualTo(4));
      Assert.That(CampaignSaveTests.Field<int>(Progress,"deaths"),Is.EqualTo(1));
      double finished=Elapsed;
-     yield return new WaitForSecondsRealtime(.2f);
+     yield return WaitUnscaled(.2f);
      Assert.That(Elapsed,Is.EqualTo(finished));
      var profile=CampaignSaveTests.Get(Save,"Profile");
      Assert.That(CampaignSaveTests.Field<double>(profile,"bestSeconds"),Is.EqualTo(finished));
@@ -716,7 +803,7 @@ namespace GraduationProject.Tests
      Press(keyboard.escapeKey,queueEventOnly:true); yield return null; Release(keyboard.escapeKey,queueEventOnly:true); yield return null;
      Assert.That(Flag("IsPaused"),Is.True);
      int sample=audioSource.timeSamples;
-     yield return new WaitForSecondsRealtime(.25f);
+     yield return WaitUnscaled(.25f);
      Assert.That(audioSource.timeSamples,Is.EqualTo(sample).Within(1024),"Pause preserves the voice sentence");
      yield return Ui("再開");
      yield return Aim(new Vector3(0,1.6f,1.8f));

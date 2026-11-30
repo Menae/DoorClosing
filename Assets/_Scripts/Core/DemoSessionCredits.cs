@@ -37,8 +37,10 @@ public sealed partial class DemoSession
                 bool focused = Application.isFocused;
 #if UNITY_EDITOR
                 focused |= IgnoreFocusForTests;
-#endif
+                if (focused) remaining -= Time.unscaledDeltaTime * UnscaledTimeMultiplierForTests;
+#else
                 if (focused) remaining -= Time.unscaledDeltaTime;
+#endif
                 yield return null;
             }
             yield return FadeCredits(1, 0, credits.fadeSeconds);
@@ -48,7 +50,11 @@ public sealed partial class DemoSession
     private IEnumerator FadeCredits(float from, float to, float seconds)
     {
         creditsFade.alpha = from;
+#if UNITY_EDITOR
+        for (float elapsed = 0; elapsed < seconds; elapsed += Time.unscaledDeltaTime * UnscaledTimeMultiplierForTests)
+#else
         for (float elapsed = 0; elapsed < seconds; elapsed += Time.unscaledDeltaTime)
+#endif
         { creditsFade.alpha = Mathf.Lerp(from, to, elapsed / seconds); yield return null; }
         creditsFade.alpha = to;
     }
