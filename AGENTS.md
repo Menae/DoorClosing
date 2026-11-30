@@ -28,7 +28,7 @@
 
 ## 素材
 
-- 仮置きのAI生成物は承認なしで置いてよい。音はLumina SFX 1.5が候補（ダメならOpusかAstraが生成）。3DはAstraが作る。画像はGPT Image 2.6。
+- 仮置きのAI生成物は承認なしで置いてよい。音はLumina SFX 1.5が候補（ダメならOpusかAstraが生成）。3Dと質感はAstra（gpt-6.2-astra・xhigh）が作り、無料で商用可のCC0素材（Poly Haven・ambientCGなど）で補う（VIS-001）。貼り紙などの画像はGPT Image 2.6。
 - 有料のものは事前に相談する。素材ごとに作り方・出典・利用条件を `docs/licenses/` に短く残す（商用利用とSteamのAI使用申告のため）。
 - 文章はAIの文のまま行く所も、ユーザーが書く所もある。
 
