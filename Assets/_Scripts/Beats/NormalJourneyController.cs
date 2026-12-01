@@ -233,7 +233,7 @@ public class NormalJourneyController : MonoBehaviour
     internal void ResumeFirstRide()
     {
         enabled = true;
-        StartTravel(travelSeconds, true);
+        StartFirstTravel();
     }
 
     public void PresentHomeAfterEncounters()
@@ -311,7 +311,15 @@ public class NormalJourneyController : MonoBehaviour
                 yield break;
             }
         }
-        StartTravel(travelSeconds, true);
+        StartFirstTravel();
+    }
+
+    private void StartFirstTravel()
+    {
+        travelStartFloor = 1;
+        travelEndFloor = campaign?.Exhibition != null ? campaign.NextEncounterFloor : 8;
+        float duration = travelEndFloor == 8 ? travelSeconds : travelSeconds * (travelEndFloor - travelStartFloor) / 7f;
+        StartTravel(duration, true);
     }
 
     private void StartTravel(float duration, bool first, bool continueFloorDisplay = false)
@@ -320,11 +328,6 @@ public class NormalJourneyController : MonoBehaviour
         var wire = FullStory ? campaign.NextWireCreak : null;
         wireCreakLeadSeconds = wire != null ? wire.Duration : 0f;
         movingFloorDisplay = first || continueFloorDisplay;
-        if (first)
-        {
-            travelStartFloor = 1;
-            travelEndFloor = 8;
-        }
         travelRemaining = activeTravelSeconds = duration;
         elevator.BeginTravel();
         UpdateMovingFloorDisplay();

@@ -12104,6 +12104,7 @@ Transform:
   - {fileID: 2032799811}
   - {fileID: 231796558}
   - {fileID: 640148001}
+  - {fileID: 1237952287}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &191366070
@@ -64056,6 +64057,7 @@ MonoBehaviour:
   view: {fileID: 639927062}
   font: {fileID: 11400000, guid: dd74155c9e0e7fc4a8d51a0ec99e637f, type: 2}
   opening: {fileID: 829198339}
+  exhibitionNotice: {fileID: 1939419887}
 --- !u!4 &829198338
 Transform:
   m_ObjectHideFlags: 0
@@ -95118,6 +95120,76 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1237103844}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1237952286
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1237952287}
+  - component: {fileID: 1237952288}
+  m_Layer: 0
+  m_Name: "09_\u5C55\u793A\u7248"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1237952287
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1237952286}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 190825984}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1237952288
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1237952286}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13795906dba7bc147bcbd5a6e32b3906, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameTextCollection
+  entries:
+  - key: exhibition.clear.heading
+    label: "\u30AF\u30EA\u30A2\u753B\u9762\u306E\u898B\u51FA\u3057"
+    value: "\u30AF\u30EA\u30A2\uFF01"
+    target: {fileID: 0}
+  - key: exhibition.clear.body
+    label: "\u30AF\u30EA\u30A2\u753B\u9762\u306E\u672C\u6587"
+    value: "\u611F\u60F3\u3092\u304A\u9858\u3044\u3057\u307E\u3059\uFF01"
+    target: {fileID: 0}
+  - key: exhibition.idle.warning
+    label: "\u653E\u7F6E\u4E88\u544A"
+    value: "\u64CD\u4F5C\u304C\u306A\u3044\u305F\u3081\u3001\u307E\u3082\u306A\u304F\u30BF\u30A4\u30C8\u30EB\u306B\u623B\u308A\u307E\u3059"
+    target: {fileID: 0}
+  - key: exhibition.notice.heading
+    label: "\u4E57\u308A\u5834\u306E\u63B2\u793A\u306E\u898B\u51FA\u3057"
+    value: "\u304A\u964D\u308A\u306E\u969B\u306E\u304A\u9858\u3044"
+    target: {fileID: 0}
+  - key: exhibition.notice.arrival
+    label: "\u4E57\u308A\u5834\u306E\u63B2\u793A\uFF1A\u964D\u308A\u308B\u6761\u4EF6"
+    value: "\u8868\u793A\u304C\u300C8\u300D\u3067\u3001\u5ECA\u4E0B\u304C\u3044\u3064\u3082\u3069\u304A\u308A\u306E\u3068\u304D\u3060\u3051\u964D\u308A\u3066\u304F\u3060\u3055\u3044\u3002\n\n\u8868\u793A\u3084\u5ECA\u4E0B\u304C\u9055\u3046\u3068\u304D\u306F\u3001\u8EAB\u4F53\u3092\u304B\u3054\u306E\u4E2D\u306B\u623B\u3057\u3066\u300C\u9589\u300D\u3092\u62BC\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
+    target: {fileID: 0}
+  - key: exhibition.notice.runaway
+    label: "\u4E57\u308A\u5834\u306E\u63B2\u793A\uFF1A\u66B4\u8D70\u304C\u3042\u308B\u591C"
+    value: "\u8D70\u884C\u4E2D\u306B\u8868\u793A\u304C8\u3092\u8D8A\u3048\u305F\u3089\u300C\u975E\u5E38\u505C\u6B62\u300D\u3092\u62BC\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
+    target: {fileID: 0}
+  notices: []
 --- !u!1 &1245684885
 GameObject:
   m_ObjectHideFlags: 0
@@ -106430,6 +106502,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 6e8804ab3cd79ee4da937e71702faf82, type: 2}
   - {fileID: 11400000, guid: 2d46cb8c659ad26488e74bdafa7673f9, type: 2}
   - {fileID: 11400000, guid: 6f6561d73972723469f33f8d537fb2e6, type: 2}
+  exhibition: {fileID: 11400000, guid: 87ae34cd6e51b3340993e372ce3b251b, type: 2}
   showcaseChance: 0.5
   nights:
   - homeRideRange: {x: 1, y: 1}

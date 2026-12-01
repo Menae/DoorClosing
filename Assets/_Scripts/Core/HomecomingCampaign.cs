@@ -36,6 +36,7 @@ public sealed class HomecomingCampaign : MonoBehaviour
     [SerializeField] private BeatDefinition[] secondNight;
     [SerializeField] private BeatDefinition[] otherHomes = Array.Empty<BeatDefinition>();
     [SerializeField] private BeatDefinition[] showcases = Array.Empty<BeatDefinition>();
+    [SerializeField] private HomecomingExhibition exhibition;
     [SerializeField, Range(0, 1), Tooltip("2〜4夜で置き換え可能な偽8階がある挑戦に、見せ場を1回置く確率。")]
     private float showcaseChance = .5f;
     [SerializeField] private Night[] nights =
@@ -77,10 +78,13 @@ public sealed class HomecomingCampaign : MonoBehaviour
     private bool returnOffered;
     private bool usedLureFollowUp;
     private int intercomAnswers;
+    private BeatDefinition[][] exhibitionPlan;
 
     public bool FullStory => enabled && playFullStory;
+    internal HomecomingExhibition Exhibition => HomecomingExhibition.Enabled ? exhibition : null;
+    internal IReadOnlyList<BeatDefinition> ExhibitionEncounters => exhibitionPlan[CurrentNight];
     public int CurrentNight { get; private set; }
-    public bool HasFollowingNight => CurrentNight < LastNight;
+    public bool HasFollowingNight => CurrentNight < (Exhibition != null ? Exhibition.NightCount - 1 : LastNight);
     public int Attempt { get; private set; }
     public int CurrentRide { get; private set; }
     public int HomeRide { get; private set; }
@@ -91,7 +95,7 @@ public sealed class HomecomingCampaign : MonoBehaviour
     internal bool NextEncounterStopsDuringTravel => upcoming.Count != 0 && upcoming.Peek().Category == AnomalyCategory.Entrapment;
     internal WireCreakAnomaly NextWireCreak => upcoming.Count == 0 ? null : upcoming.Peek().WireCreak;
     internal bool IntroducesEntrapment => Attempt == 1 && CurrentRide == 1 && nights[CurrentNight].firstEntrapment != null;
-    internal bool HasFirstDeparture => nights[CurrentNight].firstDeparture != null;
+    internal bool HasFirstDeparture => Exhibition == null && nights[CurrentNight].firstDeparture != null;
 #if VIS_BENCHMARK || UNITY_EDITOR
     internal BeatDefinition BenchmarkOtherHome => Array.Find(otherHomes, IsOtherHomeCandidate);
     internal BeatDefinition BenchmarkShowcase(ShowcaseWorld world) =>
@@ -99,6 +103,8 @@ public sealed class HomecomingCampaign : MonoBehaviour
 #endif
 
     internal void ResetStory() => RestoreNight(0);
+    internal void PlanExhibition() => exhibitionPlan = Exhibition.Draw(random);
+
     internal void RestoreNight(int night)
     {
         if (night < 0 || night > LastNight) throw new ArgumentOutOfRangeException(nameof(night));
@@ -119,6 +125,13 @@ public sealed class HomecomingCampaign : MonoBehaviour
     {
         ResetAttempt();
         Attempt++;
+        if (Exhibition != null)
+        {
+            if (exhibitionPlan == null) PlanExhibition();
+            foreach (var entry in ExhibitionEncounters) upcoming.Enqueue(entry);
+            HomeRide = upcoming.Count + 1;
+            return;
+        }
         var night = nights[CurrentNight];
         HomeRide = random.Next(night.homeRideRange.x, night.homeRideRange.y + 1);
         var order = HomeRide == night.homeRideRange.y ? night.longOrder : night.shortOrder;
@@ -289,6 +302,7 @@ public sealed class HomecomingCampaign : MonoBehaviour
 
     internal BeatDefinition GetLureFollowUp(BeatDefinition lure)
     {
+        if (Exhibition != null) return null;
         var definition = nights[CurrentNight].lureFollowUp;
         return !usedLureFollowUp && definition != null && lure.LureCueVisibleOnOpening ? GetRunCopy(definition) : null;
     }
@@ -358,7 +372,7 @@ public sealed class HomecomingCampaign : MonoBehaviour
 
     internal void ExtendReturn(int rides)
     {
-        if (CurrentNight == 0) return;
+        if (CurrentNight == 0 || Exhibition != null) return;
         HomeRide += rides;
         // At an already-open true arrival, that ride has been used. Only the
         // newly inserted rides strictly before the next true arrival get encounters.

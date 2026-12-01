@@ -53,6 +53,7 @@ public sealed partial class DemoSession : MonoBehaviour
         journey.SetDemoNight(false);
         campaign = run.GetComponent<HomecomingCampaign>();
         campaign?.ResetStory();
+        exhibition = campaign?.Exhibition;
         journey.IntroductionCompleted += AfterIntroduction;
         run.HomeRunCompleted += AfterHome;
         volumeProfile = ScriptableObject.CreateInstance<VolumeProfile>();
@@ -72,6 +73,7 @@ public sealed partial class DemoSession : MonoBehaviour
         }
 #endif
         InitializePersistence();
+        if (exhibition != null) ApplyExhibitionSettings();
         SetMenu(true);
         ShowTitle();
     }
@@ -79,6 +81,7 @@ public sealed partial class DemoSession : MonoBehaviour
     private void Update()
     {
         TickPersistence();
+        if (exhibition != null && TickExhibition()) return;
         if (page == "Credits" && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         { FinishCredits(); return; }
         if (completed || Keyboard.current == null || (transition && opening == null)) return;
@@ -134,6 +137,11 @@ public sealed partial class DemoSession : MonoBehaviour
     {
         if (save != null && !campaign.FullStory) ClosePersistence();
         if (save != null) { RequestNewGame(); return; }
+        if (exhibition != null)
+        {
+            campaign.PlanExhibition();
+            lastActivity = Time.unscaledTimeAsDouble;
+        }
         BeginOpening();
     }
     private void BeginOpening()
@@ -149,7 +157,12 @@ public sealed partial class DemoSession : MonoBehaviour
         yield return opening.Reveal();
         transition = false; blockedFrame = Time.frameCount;
     }
-    private void AfterIntroduction() { if (introduction && !transition) StartCoroutine(NextNight()); }
+    private void AfterIntroduction()
+    {
+        if (!introduction || transition) return;
+        if (exhibition != null && !campaign.HasFollowingNight) ShowExhibitionClear();
+        else StartCoroutine(NextNight());
+    }
     private IEnumerator NextNight()
     {
         transition = true;
@@ -158,6 +171,7 @@ public sealed partial class DemoSession : MonoBehaviour
             opening.Cover();
             introduction = false;
             if (campaign != null && campaign.FullStory) campaign.AdvanceNight();
+            if (exhibition != null) ShowExhibitionNotice();
             PersistSession();
             run.PrepareFollowingNight();
             opening.PrepareFollowingNight(journey);
@@ -192,6 +206,7 @@ public sealed partial class DemoSession : MonoBehaviour
             if (!transition) StartCoroutine(NextNight());
             return;
         }
+        if (exhibition != null) { ShowExhibitionClear(); return; }
         completed = true; SetMenu(true); Clear("Complete");
         Heading(W("menu.AfterHome.1", "帰宅しました"));
         if (save != null) { CompletePersistentRun(); return; }
@@ -202,6 +217,11 @@ public sealed partial class DemoSession : MonoBehaviour
 
     private void Restart()
     {
+        if (exhibition != null)
+        {
+            RememberExhibitionSettings();
+            SetIdleWarning(false);
+        }
         PersistSession(); transition = true;
         Clear("Loading"); Heading(W("menu.Restart.1", "読み込み中"));
         Time.timeScale = oldTimeScale; AudioListener.pause = oldAudioPause;
@@ -239,6 +259,7 @@ public sealed partial class DemoSession : MonoBehaviour
         Copy(W("menu.ShowPause.2", "WASD：移動　Shift：走る　左クリック：操作\n掲示は入口のエレベーター横にあります。"), 24);
         Button(W("menu.ShowPause.3", "再開"), Resume); Button(W("menu.ShowPause.4", "設定"), ShowSettings);
         if (save != null) { PersistentPause(); return; }
+        if (exhibition != null) { Button(S("title"), Restart); return; }
         Button(W("menu.ShowPause.5", "最初からやり直す"), () =>
         {
             Clear("Confirm"); Heading(W("menu.ShowPause.6", "最初からやり直しますか？"));

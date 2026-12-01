@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f3087a75841d9b940a670cc41b24b8e1, type: 3}
+  m_Name: HomecomingExhibition
+  m_EditorClassIdentifier: Assembly-CSharp::HomecomingExhibition
+  encountersPerNight: 000000000100000002000000
+  candidates:
+  - encounter: {fileID: 11400000, guid: 6e8804ab3cd79ee4da937e71702faf82, type: 2}
+    weight: 5
+    subtle: 0
+  - encounter: {fileID: 11400000, guid: 2d46cb8c659ad26488e74bdafa7673f9, type: 2}
+    weight: 5
+    subtle: 0
+  - encounter: {fileID: 11400000, guid: 6f6561d73972723469f33f8d537fb2e6, type: 2}
+    weight: 5
+    subtle: 0
+  - encounter: {fileID: 11400000, guid: 1eb3cb02e9383044e92306ea5e520dd3, type: 2}
+    weight: 3
+    subtle: 0
+  - encounter: {fileID: 11400000, guid: c395cd177b8b3334da82e58acb7383d9, type: 2}
+    weight: 3
+    subtle: 0
+  - encounter: {fileID: 11400000, guid: 122f39681ebea5d469d634d0e39e016b, type: 2}
+    weight: 3
+    subtle: 0
+  - encounter: {fileID: 11400000, guid: 9c82bd220abc06046a8ae45d1e9a8f2d, type: 2}
+    weight: 3
+    subtle: 0
+  - encounter: {fileID: 11400000, guid: 445dffe295095cd42b97447201707aac, type: 2}
+    weight: 1
+    subtle: 1
+  - encounter: {fileID: 11400000, guid: c29c22906e9d43f48961e52b96afe827, type: 2}
+    weight: 1
+    subtle: 1
+  idleSeconds: 120
+  idleWarningSeconds: 10
+  clearSeconds: 15
+  clearInputDelay: 3

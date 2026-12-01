@@ -14,6 +14,32 @@ namespace GraduationProject.Tests.Editor
             .Single(a => a.GetName().Name == "Assembly-CSharp");
 
         [Test]
+        public void ExhibitionDraw_UsesSupportedUniqueVariantsWithAtMostOneSubtleEncounter()
+        {
+            var config = AssetDatabase.LoadMainAssetAtPath("Assets/Data/HomecomingExhibition.asset");
+            Assert.That(config, Is.Not.Null);
+            var draw = config.GetType().GetMethod("Draw");
+            var supported = new[] { "lure_blackout", "lure_daylight", "lure_snow", "hijack", "hijack_space",
+                "other_home_5", "other_home_3", "lure", "lure_wet" };
+            var observed = new HashSet<string>();
+            var random = new System.Random(604);
+            for (int i = 0; i < 1024; i++)
+            {
+                var plan = (UnityEngine.Object[][])draw.Invoke(config, new object[] { random });
+                Assert.That(plan.Select(night => night.Length), Is.EqualTo(new[] { 0, 1, 2 }));
+                var names = plan.SelectMany(night => night).Select(beat => beat.name).ToArray();
+                Assert.That(names, Is.Unique);
+                Assert.That(names.All(supported.Contains), Is.True);
+                Assert.That(names.Count(name => name == "lure" || name == "lure_wet"), Is.LessThanOrEqualTo(1));
+                var families = names.Select(name => name.Split('_')[0]).ToArray();
+                Assert.That(families[1], Is.Not.EqualTo(families[0]));
+                Assert.That(families[2], Is.Not.EqualTo(families[1]));
+                observed.UnionWith(names);
+            }
+            Assert.That(observed, Is.EquivalentTo(supported));
+        }
+
+        [Test]
         public void ProjectBehaviours_HaveNoDuplicateSerializedFieldNames()
         {
             var collisions = new List<string>();

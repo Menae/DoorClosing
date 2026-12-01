@@ -15,7 +15,7 @@ public sealed partial class DemoSession
 #endif
     private void InitializePersistence()
     {
-        if (campaign == null || !campaign.FullStory) return;
+        if (exhibition != null || campaign == null || !campaign.FullStory) return;
 #if UNITY_EDITOR
         string directory = TestSaveDirectory ?? Path.GetFullPath(Path.Combine(Application.dataPath, "../artifacts/editor-saves/Homecoming"));
 #else

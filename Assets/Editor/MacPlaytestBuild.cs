@@ -20,7 +20,7 @@ namespace GraduationProject.EditorTools
         public static void VerifySource()
         {
             UnityAgentMenu.RunInputTests(new[] {
-                "GraduationProject.Tests.PlayableDemoTests.Homecoming_FourNightsAndFinalNightRetry_UseInputSystem",
+                "GraduationProject.Tests.PlayableDemoTests.Homecoming_FiveNightsAndFinalNightRetry_UseInputSystem",
                 "GraduationProject.Tests.PlayableDemoTests.Homecoming_SavedNight_Settings_TitleAndReload_UseInputSystem"
             });
         }
@@ -40,6 +40,7 @@ namespace GraduationProject.EditorTools
                 "ProjectSettings/ProjectSettings.asset", "ProjectSettings/UnityConnectSettings.asset", "ProjectSettings/Packages/com.unity.probuilder/Settings.json" }
                 .Where(File.Exists).ToDictionary(f => f, File.ReadAllBytes);
             var oldArchitecture = UnityEditor.OSXStandalone.UserBuildSettings.architecture;
+            var oldTarget = EditorUserBuildSettings.activeBuildTarget;
             var oldBackend = PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone);
             var oldDefaultGraphics = PlayerSettings.GetUseDefaultGraphicsAPIs(BuildTarget.StandaloneOSX);
             var oldGraphics = PlayerSettings.GetGraphicsAPIs(BuildTarget.StandaloneOSX);
@@ -50,14 +51,15 @@ namespace GraduationProject.EditorTools
                 var scene = EditorSceneManager.GetActiveScene();
                 if (scene.path != "Assets/Scenes/Homecoming.unity") throw new InvalidOperationException("Open saved Homecoming first.");
                 var campaign = UnityEngine.Object.FindFirstObjectByType<HomecomingCampaign>();
-                if (campaign == null || !campaign.FullStory) throw new InvalidOperationException("Saved scene is not the full four-night story.");
+                if (campaign == null || !campaign.FullStory) throw new InvalidOperationException("Saved scene lacks the full campaign.");
                 var authored = new SerializedObject(campaign);
-                foreach (var name in new[] { "firstNight", "secondNight" })
+                var nights = authored.FindProperty("nights");
+                if (nights.arraySize != HomecomingCampaign.LastNight + 1)
+                    throw new InvalidOperationException("Expected night zero and all main-story nights.");
+                for (int i = 0; i < nights.arraySize; i++)
                 {
-                    var beats = authored.FindProperty(name);
-                    if (beats.arraySize != 3) throw new InvalidOperationException("Incomplete night: " + name);
-                    for (var i = 0; i < 3; i++)
-                        if (beats.GetArrayElementAtIndex(i).objectReferenceValue == null) throw new InvalidOperationException("Missing encounter.");
+                    var range = nights.GetArrayElementAtIndex(i).FindPropertyRelative("homeRideRange").vector2IntValue;
+                    if (range.x < 1 || range.y < range.x) throw new InvalidOperationException("Invalid ride range in night " + i);
                 }
                 var missing = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Transform>(true))
                     .Sum(t => GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(t.gameObject));
@@ -78,6 +80,11 @@ namespace GraduationProject.EditorTools
                 info.bytes = report.summary.totalSize;
                 info.messages = report.steps.SelectMany(s => s.messages).Select(m => m.type + ": " + m.content).ToArray();
                 if (report.summary.result != BuildResult.Succeeded) throw new InvalidOperationException("Mac build failed.");
+                File.Copy("docs/MAC_PLAYTEST_README.txt", Path.Combine(output, "README.txt"), true);
+                var licenses = Path.Combine(output, "licenses");
+                Directory.CreateDirectory(licenses);
+                foreach (var source in Directory.GetFiles("docs/licenses", "*.txt"))
+                    File.Copy(source, Path.Combine(licenses, Path.GetFileName(source)), true);
             }
             catch (Exception ex) { info.error = ex.ToString(); throw; }
             finally
@@ -87,6 +94,9 @@ namespace GraduationProject.EditorTools
                 PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, oldBackend);
                 PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneOSX, oldDefaultGraphics);
                 PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneOSX, oldGraphics);
+                if (EditorUserBuildSettings.activeBuildTarget != oldTarget &&
+                    !EditorUserBuildSettings.SwitchActiveBuildTarget(BuildPipeline.GetBuildTargetGroup(oldTarget), oldTarget))
+                    throw new InvalidOperationException("Could not restore " + oldTarget);
                 foreach (var pair in settings) File.WriteAllBytes(pair.Key, pair.Value);
                 AssetDatabase.Refresh();
             }
