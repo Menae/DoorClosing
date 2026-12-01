@@ -56,10 +56,11 @@
 ## Unity Agentメニュー（Tools > Unity Agent）
 
 - **PlayModeのテスト**（TEST-002）: 結果はすべて `artifacts/tests/<UTC>/playmode.xml` に保存する。未保存シーンがあれば拒否する。Editorは背面のままでよい。
-  - **Run Fast PlayMode Tests**: `Slow` 以外の44件。約1分。作業ごとに回す。
-  - **Run Slow PlayMode Tests**: 遊びを通すテスト11件（`Slow`、`RealTime`は除く）。テストの間だけゲームを早送り（1.25〜4倍）にする。約5分。区切りで回す。
-  - **Run RealTime PlayMode Test**: 本物の速さで5夜を通す1本（`RealTime`）。約7分。ビルドの前に回す。
-  - **Run Input Regression Tests**: 全件（56件）。早送りが入って約12分。普段は回さない。
+  - **Run Fast PlayMode Tests**: `Slow`・`Endurance` 以外（2026-12-01で65件）。約2分。作業ごとに回す。
+  - **Run Slow PlayMode Tests**: 遊びを通すテスト（`Slow`、`RealTime`は除く。2026-12-01で63件）。テストの間だけゲームを早送り（1.25〜4倍）にする。約19分。区切りで回す。
+  - **Run RealTime PlayMode Test**: 本物の速さで通す2本（本編の5夜と展示版、`RealTime`）。約10分。ビルドの前に回す。
+  - **Run Exhibition Endurance Test**: 展示の流れ（クリア→タイトル、放置→タイトル）を各30回くり返し、メモリとオブジェクトの数が増え続けないかを見る1本（`Endurance`）。約15分。普段は回さず、展示の流れ・タイトル・放置に触ったときだけ回す。数字は `artifacts/EXH-003/fix1/endurance.csv` に上書きで残る（残したいときは回す前に写しを取る）。
+  - **Run Input Regression Tests**: `Endurance` 以外の全件。普段は回さない。
   - **名前で絞る**: MCPの `execute_code` から、テストの完全名を渡して呼ぶ。
     - 例: `GraduationProject.EditorTools.UnityAgentMenu.RunInputTests(new[] { "GraduationProject.Tests.PlayableDemoTests.<テスト名>" })`
     - カテゴリで絞るときは `RunPlayModeTests(null, new[] { "Slow", "!RealTime" })`。
