@@ -19,6 +19,9 @@ namespace GraduationProject.Tests
     {
         private bool FpsVisible => CampaignSaveTests.Field<TMP_Text>(demo, "fpsText") is { isActiveAndEnabled: true };
         private string SettingsPage => CampaignSaveTests.Field<string>(demo, "page");
+        private Vector2Int AppliedDisplaySize => CampaignSaveTests.Field<Vector2Int>(demo, "displaySize");
+        private bool AppliedFullscreen => CampaignSaveTests.Field<bool>(demo, "displayFullscreen");
+        private const string ToggleFullscreen = "全画面／ウィンドウを切り替える";
 
         [UnityTest, Timeout(30000)]
         public IEnumerator Homecoming_DisplaySettings_ApplyAndPersist_UseInputSystem()
@@ -65,15 +68,85 @@ namespace GraduationProject.Tests
             var modes = new[] { one, one, desktop, new Vector2Int(3840, 1080), new Vector2Int(1600, 1600) };
             var choose = GameAccess.Type("DemoSession").GetMethod("ExhibitionResolutionChoices", BindingFlags.Static | BindingFlags.NonPublic);
             Assert.That(choose.Invoke(null, new object[] { modes, desktop, defaults }), Is.EqualTo(new[] { defaults, one, desktop }));
-            Assert.That(choose.Invoke(null, new object[] { modes, one, defaults }), Is.EqualTo(new[] { one }));
+            Assert.That(choose.Invoke(null, new object[] { modes, one, defaults }), Is.EqualTo(new[] { defaults, one }));
+        }
+
+        [Test]
+        public void WindowSize_CapsBothDimensionsAndPrefersDesktopAspect()
+        {
+            var desktop = new Vector2Int(1920, 1080);
+            var preferred = new Vector2Int(1600, 900);
+            var modes = new[] { new Vector2Int(1680, 1050), new Vector2Int(1824, 912), new Vector2Int(1728, 972),
+                new Vector2Int(1650, 960), preferred };
+            var choose = GameAccess.Type("DemoSession").GetMethod("WindowSize", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(choose.Invoke(null, new object[] { desktop, desktop, modes }), Is.EqualTo(new Vector2Int(1728, 972)));
+            Assert.That(choose.Invoke(null, new object[] { desktop, desktop, modes.Where(mode => mode.x != 1728) }),
+                Is.EqualTo(preferred), "A larger mismatched aspect does not outrank a native-aspect mode.");
+            Assert.That(choose.Invoke(null, new object[] { desktop, desktop, new[] { modes[0], modes[1] } }),
+                Is.EqualTo(new Vector2Int(1632, 918)), "Fallback preserves the original aspect.");
         }
 
         [UnityTest]
-        public IEnumerator Homecoming_WindowFromDesktopSizedFullscreen_FitsDisplay()
+        public IEnumerator Homecoming_FullscreenRoundTrip_RestoresSavedSize()
         {
+            yield return VerifyFullscreenRoundTrip(saveDirectory, owner: false);
+        }
+
+        [UnityTest]
+        public IEnumerator Exhibition_OwnerFullscreenRoundTrip_RestoresSavedSize()
+        {
+            string ownerDirectory = Path.Combine(saveDirectory, "Exhibition");
+            SessionState.SetBool(ExhibitionPreviewKey, true);
+            DemoTestField("TestExhibitionSettingsDirectory").SetValue(null, ownerDirectory);
+            try { yield return VerifyFullscreenRoundTrip(ownerDirectory, owner: true); }
+            finally { ResetExhibitionFixture(); }
+        }
+
+        private IEnumerator VerifyFullscreenRoundTrip(string profileDirectory, bool owner)
+        {
+            var desktop = Screen.currentResolution;
+            var full = new Vector2Int(desktop.width * 19 / 20, desktop.height * 19 / 20);
+            CampaignSaveTests.WriteLegacyFullscreenProfile(profileDirectory, full);
             yield return LoadPersistentScene();
-            yield return Ui("設定");
-            yield return VerifyWindowSwitchFits();
+            Assert.That(AppliedFullscreen, Is.True);
+            Assert.That(AppliedDisplaySize, Is.EqualTo(full));
+            yield return OpenDisplayMenu(owner);
+            yield return ClickUi(ToggleFullscreen);
+            AssertWindowFits();
+
+            if (owner)
+            {
+                var oversizedDefault = new Vector2Int(desktop.width + 100, desktop.height + 100);
+                CampaignSaveTests.Set(demo, "defaultDisplaySize", oversizedDefault);
+                yield return ClickUi(ActiveButtonWithPrefix("解像度："));
+                yield return ClickUi($"解像度：{oversizedDefault.x} × {oversizedDefault.y}");
+                AssertWindowFits();
+            }
+            var window = AppliedDisplaySize;
+            yield return LoadPersistentScene();
+            Assert.That(AppliedFullscreen, Is.False);
+            Assert.That(AppliedDisplaySize, Is.EqualTo(window));
+            yield return OpenDisplayMenu(owner);
+            yield return ClickUi(ToggleFullscreen);
+            Assert.That(AppliedFullscreen, Is.True);
+            Assert.That(AppliedDisplaySize, Is.EqualTo(full));
+
+            yield return LoadPersistentScene();
+            Assert.That(AppliedFullscreen, Is.True);
+            Assert.That(AppliedDisplaySize, Is.EqualTo(full), "The fullscreen dimensions survive reloading the saved profile.");
+            yield return OpenDisplayMenu(owner);
+            yield return ClickUi(ToggleFullscreen);
+            Assert.That(AppliedDisplaySize, Is.EqualTo(window));
+        }
+
+        private IEnumerator OpenDisplayMenu(bool owner)
+        {
+            if (owner)
+            {
+                yield return SkipTitleForMenu();
+                yield return HoldOwnerKeys();
+            }
+            else yield return Ui("設定");
         }
 
         [UnityTest]
@@ -85,15 +158,19 @@ namespace GraduationProject.Tests
                 yield return LoadPersistentScene();
                 yield return SkipTitleForMenu();
                 yield return HoldOwnerKeys();
-                yield return VerifyWindowSwitchFits();
+                CampaignSaveTests.Set(demo, "fullscreenSize", new Vector2Int(Screen.currentResolution.width, Screen.currentResolution.height));
+                CampaignSaveTests.Set(demo, "displayFullscreen", true);
+                yield return ClickUi(ToggleFullscreen);
+                AssertWindowFits();
                 yield return ClickUi(ActiveButtonWithPrefix("解像度："));
                 Assert.That(SettingsPage, Is.EqualTo("Resolutions"));
                 var desktop = Screen.currentResolution;
                 var defaults = CampaignSaveTests.Field<Vector2Int>(demo, "defaultDisplaySize");
                 const string prefix = "解像度：";
                 var choices = ActiveButtonNames().Where(label => label.StartsWith(prefix, StringComparison.Ordinal)).ToArray();
-                Assert.That(choices, Does.Contain($"{prefix}{Math.Min(defaults.x, desktop.width)} × {Math.Min(defaults.y, desktop.height)}"));
-                foreach (string label in choices)
+                string defaultLabel = $"{prefix}{defaults.x} × {defaults.y}";
+                Assert.That(choices, Does.Contain(defaultLabel));
+                foreach (string label in choices.Where(label => label != defaultLabel))
                 {
                     var dimensions = label.Substring(prefix.Length).Split('×');
                     Assert.That(int.Parse(dimensions[0]), Is.LessThanOrEqualTo(desktop.width));
@@ -125,16 +202,12 @@ namespace GraduationProject.Tests
             finally { ResetExhibitionFixture(); }
         }
 
-        private IEnumerator VerifyWindowSwitchFits()
+        private void AssertWindowFits()
         {
             var desktop = Screen.currentResolution;
-            CampaignSaveTests.Set(demo, "displaySize", new Vector2Int(desktop.width, desktop.height));
-            CampaignSaveTests.Set(demo, "displayFullscreen", true);
-            yield return ClickUi("全画面／ウィンドウを切り替える");
-            var actual = CampaignSaveTests.Field<Vector2Int>(demo, "displaySize");
-            Assert.That(CampaignSaveTests.Field<bool>(demo, "displayFullscreen"), Is.False);
-            Assert.That(actual.x, Is.Positive.And.LessThan(desktop.width));
-            Assert.That(actual.y, Is.Positive.And.LessThan(desktop.height));
+            Assert.That(AppliedFullscreen, Is.False);
+            Assert.That(AppliedDisplaySize.x, Is.Positive.And.LessThanOrEqualTo(desktop.width * 9 / 10));
+            Assert.That(AppliedDisplaySize.y, Is.Positive.And.LessThanOrEqualTo(desktop.height * 9 / 10));
         }
 
         [UnityTest, Timeout(30000)]

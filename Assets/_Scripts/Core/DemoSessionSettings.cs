@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using TMPro;
 using UnityEngine;
@@ -13,6 +14,7 @@ public sealed partial class DemoSession
     private static readonly string[] QualityNames = { "Low", "Medium", "High" };
     private bool settingsFromTitle, resolutionsFromOwner, displayFullscreen;
     private Vector2Int displaySize, defaultDisplaySize;
+    private Vector2Int startupFullscreenSize, fullscreenSize, windowSize;
     private bool CurrentFullscreen
     {
         get
@@ -32,9 +34,13 @@ public sealed partial class DemoSession
     {
         displayFullscreen = Screen.fullScreen;
         defaultDisplaySize = displaySize = new Vector2Int(Screen.width, Screen.height);
+        startupFullscreenSize = displayFullscreen ? displaySize : MonitorSize();
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-        if (exhibition != null) defaultDisplaySize = new Vector2Int(HomecomingExhibition.MacWidth, HomecomingExhibition.MacHeight);
+        if (exhibition != null)
+            defaultDisplaySize = startupFullscreenSize = new Vector2Int(HomecomingExhibition.MacWidth, HomecomingExhibition.MacHeight);
 #endif
+        fullscreenSize = startupFullscreenSize;
+        if (!displayFullscreen) windowSize = displaySize;
     }
 
     private void ApplyVisitorSettings(CampaignSaveStore.ProfileData profile)
@@ -50,7 +56,15 @@ public sealed partial class DemoSession
     private void ApplyDisplaySettings(CampaignSaveStore.ProfileData profile)
     {
         if (!string.IsNullOrEmpty(profile.quality)) SetQuality(profile.quality);
-        if (profile.displaySet) SetDisplay(profile.fullscreen, new Vector2Int(profile.width, profile.height));
+        if (profile.displaySet)
+        {
+            // Version 1 profiles without the extra fields still describe the active display mode.
+            fullscreenSize = profile.fullscreenWidth > 0 && profile.fullscreenHeight > 0
+                ? new Vector2Int(profile.fullscreenWidth, profile.fullscreenHeight) : startupFullscreenSize;
+            windowSize = profile.windowWidth > 0 && profile.windowHeight > 0
+                ? new Vector2Int(profile.windowWidth, profile.windowHeight) : Vector2Int.zero;
+            SetDisplay(profile.fullscreen, new Vector2Int(profile.width, profile.height));
+        }
         SetFpsVisible(profile.showFps);
     }
 
@@ -148,7 +162,7 @@ public sealed partial class DemoSession
         Button(W("menu.ShowSettings.7", "全画面／ウィンドウを切り替える"), () =>
         {
             bool fullscreen = !CurrentFullscreen;
-            var size = fullscreen ? displaySize : WindowSize(displaySize, MonitorSize(), DisplayModes());
+            var size = fullscreen ? fullscreenSize : windowSize != Vector2Int.zero ? windowSize : fullscreenSize;
             ChangeDisplay(profile, owner, fullscreen, size);
             if (owner) DrawOwnerSettings();
             else DrawSettings();
@@ -233,7 +247,7 @@ public sealed partial class DemoSession
         }
     }
 
-    private static System.Collections.Generic.IEnumerable<Vector2Int> DisplayModes() =>
+    private static IEnumerable<Vector2Int> DisplayModes() =>
         Screen.resolutions.Select(mode => new Vector2Int(mode.width, mode.height)).Distinct();
 
     private static Vector2Int MonitorSize()
@@ -243,20 +257,21 @@ public sealed partial class DemoSession
             new Vector2Int(Screen.width, Screen.height);
     }
 
-    private static Vector2Int[] ExhibitionResolutionChoices(System.Collections.Generic.IEnumerable<Vector2Int> modes,
+    private static Vector2Int[] ExhibitionResolutionChoices(IEnumerable<Vector2Int> modes,
         Vector2Int monitor, Vector2Int preferredDefault) =>
-        new[] { Vector2Int.Min(preferredDefault, monitor) }.Concat(modes
+        new[] { preferredDefault }.Concat(modes
             .Where(size => size.x <= monitor.x && size.y <= monitor.y)).Distinct().ToArray();
 
-    private static Vector2Int WindowSize(Vector2Int size, Vector2Int monitor,
-        System.Collections.Generic.IEnumerable<Vector2Int> modes)
+    private static Vector2Int WindowSize(Vector2Int size, Vector2Int monitor, IEnumerable<Vector2Int> modes)
     {
-        if (size.x < monitor.x && size.y < monitor.y) return size;
-        var maximum = Vector2Int.Min(size, monitor);
-        var smaller = modes.Where(candidate => candidate.x < monitor.x && candidate.y < monitor.y &&
+        var limit = new Vector2Int((int)((long)monitor.x * 9 / 10), (int)((long)monitor.y * 9 / 10));
+        if (size.x <= limit.x && size.y <= limit.y) return size;
+        var maximum = Vector2Int.Min(size, limit);
+        var smaller = modes.Where(candidate => candidate.x > 0 && candidate.y > 0 &&
                 candidate.x <= maximum.x && candidate.y <= maximum.y)
-            .OrderByDescending(candidate => (long)candidate.x * candidate.y).FirstOrDefault();
-        if (smaller.x > 0 && smaller.y > 0) return smaller;
+            .OrderByDescending(candidate => (long)candidate.x * monitor.y == (long)candidate.y * monitor.x)
+            .ThenByDescending(candidate => (long)candidate.x * candidate.y).FirstOrDefault();
+        if (smaller != Vector2Int.zero) return smaller;
         float scale = .85f * Mathf.Min((float)monitor.x / size.x, (float)monitor.y / size.y, 1f);
         return new Vector2Int(Mathf.Max(1, (int)(size.x * scale)), Mathf.Max(1, (int)(size.y * scale)));
     }
@@ -274,8 +289,12 @@ public sealed partial class DemoSession
         {
             profile.displaySet = true;
             profile.fullscreen = fullscreen;
-            profile.width = size.x;
-            profile.height = size.y;
+            profile.width = displaySize.x;
+            profile.height = displaySize.y;
+            profile.fullscreenWidth = fullscreenSize.x;
+            profile.fullscreenHeight = fullscreenSize.y;
+            profile.windowWidth = windowSize.x;
+            profile.windowHeight = windowSize.y;
         }
         SaveDisplaySettings(owner);
     }
@@ -283,6 +302,12 @@ public sealed partial class DemoSession
     private void SetDisplay(bool fullscreen, Vector2Int size)
     {
         displayFullscreen = fullscreen;
+        if (fullscreen) fullscreenSize = size;
+        else
+        {
+            size = WindowSize(size, MonitorSize(), DisplayModes());
+            windowSize = size;
+        }
         displaySize = size;
 #if !UNITY_EDITOR
         if (exhibition != null)

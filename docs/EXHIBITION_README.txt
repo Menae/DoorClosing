@@ -51,6 +51,8 @@ Windows: %USERPROFILE%\AppData\LocalLow\DefaultCompany\Homecoming Exhibition\Exh
 Mac: ~/Library/Application Support/DefaultCompany/Homecoming Exhibition/Exhibition/
 ゲームが固まったら、Macは Cmd＋Option＋Esc、Windowsはタスクマネージャーで
 ゲーム本体を強制終了します。起動ファイルが動いていれば、上の再起動条件に従って起動し直します。
+「5 times within 2 minutes」で止まったら、Player.logなどで原因を確認し、起動ファイルを開き直します。
+Macでは、停止したランチャーのターミナルウィンドウを閉じてから開き直します。
 
 操作
 WASDで移動、Shiftで走る、マウスで視点を動かす、左クリックで調べる／操作します。

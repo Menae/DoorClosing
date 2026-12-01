@@ -374,6 +374,35 @@ namespace GraduationProject.Tests
             }
         }
 
+        [UnityTest, Category(SlowCategory), Timeout(60000)]
+        public IEnumerator Exhibition_KeypadHintReturnsTwentySecondsAfterCancellingDigits_UseInputSystem()
+        {
+            const string prompt = "部屋番号を入力";
+            SessionState.SetBool(ExhibitionPreviewKey, true);
+            try
+            {
+                yield return LoadPersistentScene();
+                yield return Ui("はじめる");
+                yield return Until(() => !Flag("IsTransitioning"), "exhibition introduction opens");
+                yield return WalkTo(new Vector3(-2.05f, .95f, Control("805_郵便受け").z));
+                yield return ClickAt(Control("805_郵便受け"));
+                yield return WalkTo(new Vector3(1.48f, .95f, -6.2f));
+                yield return Until(() => HasExhibitionText(prompt), "initial keypad hint", 21f);
+                yield return ClickAt(Control("EntranceKey_8"));
+                Assert.That(FindSceneText("入力番号").text, Is.EqualTo("8--"));
+                yield return ClickAt(Control("EntranceKey_C"));
+                Assert.That(FindSceneText("入力番号").text, Is.EqualTo("---"));
+                float elapsed = CampaignSaveTests.Field<float>(demo, "hintElapsed");
+                Assert.That(elapsed, Is.LessThan(.25f), "Cancelling the entered digit starts a fresh wait.");
+                double sinceCancel = Time.timeAsDouble - elapsed;
+                yield return Until(() => Time.timeAsDouble - sinceCancel >= 19.75, "wait just under twenty seconds", 21f);
+                Assert.That(HasExhibitionText(prompt), Is.False);
+                yield return Until(() => HasExhibitionText(prompt), "keypad hint returns");
+                Assert.That(Time.timeAsDouble - sinceCancel, Is.InRange(19.95d, 20.2d));
+            }
+            finally { ResetExhibitionFixture(); }
+        }
+
         private IEnumerator PlayExhibitionZero(Action<Component> setPlan = null, bool verifyOrientation = false)
         {
             yield return SkipTitleForMenu();

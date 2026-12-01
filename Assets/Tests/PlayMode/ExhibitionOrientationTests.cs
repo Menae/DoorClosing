@@ -104,9 +104,11 @@ namespace GraduationProject.Tests
         public IEnumerator Exhibition_ThirtyClearAndIdleReturns_UseInputSystem()
         {
             const int repeats = 30;
-            const string folder = "artifacts/EXH-003/fix1";
+            string folder = "artifacts/EXH-003/endurance-" +
+                DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture);
             Directory.CreateDirectory(folder);
             var csv = Path.Combine(folder, "endurance.csv");
+            TestContext.WriteLine("Endurance measurements: " + csv);
             File.WriteAllText(csv, "cycle,return,elapsed_seconds,unity_allocated_bytes,managed_live_bytes,scene_objects,materials,audioclips,render_textures\n");
             var clear = new List<EnduranceSample>();
             var idle = new List<EnduranceSample>();

@@ -52,7 +52,8 @@ namespace GraduationProject.EditorTools
             RequireSavedScene();
             var scene = EditorSceneManager.GetActiveScene();
             var settings = AssetDatabase.LoadAssetAtPath<HomecomingExhibition>(AssetPath);
-            if (settings == null)
+            bool created = settings == null;
+            if (created)
             {
                 settings = ScriptableObject.CreateInstance<HomecomingExhibition>();
                 using var data = new SerializedObject(settings);
@@ -74,11 +75,16 @@ namespace GraduationProject.EditorTools
             }
             using (var data = new SerializedObject(settings))
             {
-                data.FindProperty("nightTitleSeconds").floatValue = 3.5f;
-                data.FindProperty("introductionHintSeconds").floatValue = 20f;
-                data.FindProperty("titleIdleSeconds").floatValue = 60f;
+                SetDefault("nightTitleSeconds", 3.5f);
+                SetDefault("introductionHintSeconds", 20f);
+                SetDefault("titleIdleSeconds", 60f);
                 data.ApplyModifiedPropertiesWithoutUndo();
-                EditorUtility.SetDirty(settings);
+
+                void SetDefault(string name, float value)
+                {
+                    var property = data.FindProperty(name);
+                    if (created || property.floatValue <= 0) property.floatValue = value;
+                }
             }
 
             Link(UnityEngine.Object.FindFirstObjectByType<HomecomingCampaign>(), "exhibition", settings);

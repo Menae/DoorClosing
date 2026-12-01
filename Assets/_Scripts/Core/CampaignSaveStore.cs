@@ -22,6 +22,7 @@ internal sealed class CampaignSaveStore : IDisposable
         public float sensitivity, fov, brightness, volume;
         public bool inverted, displaySet, fullscreen;
         public int width, height;
+        public int fullscreenWidth, fullscreenHeight, windowWidth, windowHeight;
         public string quality;
         public bool showFps;
 

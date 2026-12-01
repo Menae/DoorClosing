@@ -155,16 +155,7 @@ namespace GraduationProject.Tests
 
         [Test] public void LegacyProfile_LoadsAndRoundTripsNewDisplaySettings()
         {
-            const string payload = "{\"sensitivity\":0.12,\"fov\":65,\"volume\":0.4,\"displaySet\":true,\"fullscreen\":true,\"width\":1280,\"height\":720}";
-            using var sha = SHA256.Create();
-            var envelope = new LegacyEnvelope
-            {
-                kind = "profile",
-                payload = payload,
-                checksum = Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(payload)))
-            };
-            Directory.CreateDirectory(directory);
-            File.WriteAllText(Path.Combine(directory, "profile.json"), JsonUtility.ToJson(envelope));
+            WriteLegacyFullscreenProfile(directory, new Vector2Int(1280, 720));
 
             var store = Store();
             try
@@ -193,6 +184,21 @@ namespace GraduationProject.Tests
                 Assert.That(Field<bool>(profile, "showFps"), Is.True);
             }
             finally { Close(store); }
+        }
+
+        internal static void WriteLegacyFullscreenProfile(string directory, Vector2Int size)
+        {
+            string payload = FormattableString.Invariant(
+                $"{{\"sensitivity\":0.12,\"fov\":65,\"volume\":0.4,\"displaySet\":true,\"fullscreen\":true,\"width\":{size.x},\"height\":{size.y}}}");
+            using var sha = SHA256.Create();
+            var envelope = new LegacyEnvelope
+            {
+                kind = "profile",
+                payload = payload,
+                checksum = Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(payload)))
+            };
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(Path.Combine(directory, "profile.json"), JsonUtility.ToJson(envelope));
         }
     }
 }
