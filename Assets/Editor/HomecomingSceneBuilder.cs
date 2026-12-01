@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -12,49 +11,6 @@ namespace GraduationProject.EditorTools
     {
         public const string ScenePath = "Assets/Scenes/Homecoming.unity";
         private const float KeypadScale = .5f;
-        private static Material steel, dark;
-        private static TMP_FontAsset font;
-        private static GameTextCollection copy;
-
-        private static Transform Mailboxes(Transform parent, EntranceAccessController system)
-        {
-            var group = Group(parent, "集合郵便受け_54戸_201-1006");
-            group.SetPositionAndRotation(new Vector3(-3.37f, 0, -7.4f), Quaternion.Euler(0, -90, 0));
-            // Six 360 mm bays, nine 120 mm rows; body depth follows a real front-access postbox.
-            Box(group, "箱体_幅2160高さ1080奥行274mm", new(0, 1.30f, -.137f), new(2.18f, 1.10f, .274f), dark, true);
-            Box(group, "上端見切り", new(0, 1.857f, -.14f), new(2.20f, .024f, .29f), steel);
-            Box(group, "下端見切り", new(0, .743f, -.14f), new(2.20f, .024f, .29f), steel);
-            foreach (int side in new[] { -1, 1 })
-                Box(group, "縦見切り" + side, new(side * 1.099f, 1.30f, -.14f), new(.018f, 1.09f, .29f), steel);
-            Transform selected = null;
-            for (int row = 0; row < 9; row++) for (int col = 0; col < 6; col++)
-            {
-                string number = ((10 - row) * 100 + col + 1).ToString();
-                float x = (col - 2.5f) * .36f, y = 1.78f - row * .12f;
-                var hinge = Group(group, number + "_扉ヒンジ"); hinge.localPosition = new Vector3(x - .176f, y, -.279f);
-                var leaf = Box(hinge, number + "_郵便受け", new(.176f, 0, 0), new(.352f, .112f, .012f), steel, true);
-                Box(hinge, "投函口", new(.167f, .030f, -.008f), new(.279f, .013f, .006f), dark);
-                Box(hinge, "投入口の返し", new(.167f, .022f, -.011f), new(.279f, .004f, .012f), steel);
-                Box(hinge, "番号プレート", new(.071f, -.021f, -.008f), new(.078f, .033f, .004f), dark);
-                Label(hinge, "部屋番号_" + number, number, new(.071f, -.021f, -.012f), new(.072f, .029f), .20f);
-                var dial = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                dial.name = "ダイヤル錠"; dial.transform.SetParent(hinge, false);
-                dial.transform.localPosition = new Vector3(.321f, -.018f, -.012f);
-                dial.transform.localRotation = Quaternion.Euler(90, 0, 0); dial.transform.localScale = new Vector3(.027f, .006f, .027f);
-                dial.GetComponent<Renderer>().sharedMaterial = dark; UnityEngine.Object.DestroyImmediate(dial.GetComponent<Collider>());
-                Box(hinge, "錠の指標", new(.321f, -.008f, -.019f), new(.002f, .005f, .002f), steel);
-                if (number == "805")
-                {
-                    selected = hinge;
-                    AddControl(leaf.gameObject, system, EntranceControl.Kind.Mailbox, "");
-                    Box(group, "805内部", new(x, y, -.276f), new(.348f, .108f, .004f), dark);
-                    Label(group, "805内部番号", "805", new(x, y, -.280f), new(.12f, .05f), .27f);
-                }
-            }
-            FinishMailboxSurface(group);
-            return selected;
-        }
-
         private static void FinishMailboxSurface(Transform group)
         {
             const string path = "Assets/ApartmentVisuals/MailboxSteel.mat";
@@ -71,7 +27,7 @@ namespace GraduationProject.EditorTools
                 if (renderer.sharedMaterial == Mat("SatinSteel")) renderer.sharedMaterial = finish;
             if (group.Find("壁面固定レール-1") == null)
                 foreach (int side in new[] { -1, 1 })
-                    Box(group, "壁面固定レール" + side, new(side * .80f, 1.30f, .01f), new(.06f, 1.08f, .06f), finish);
+                    Box(group, "壁面固定レール" + side, new(-.18f + side * .67f, 1.30f, .01f), new(.06f, 1.08f, .06f), finish);
             if (group.Find("ポスト照明") == null)
             {
                 var fixture = Group(group, "ポスト照明"); fixture.localPosition = new Vector3(0, 2.08f, -.19f);
@@ -100,40 +56,9 @@ namespace GraduationProject.EditorTools
             if (scene.path != ScenePath || scene.isDirty || EditorApplication.isPlayingOrWillChangePlaymode)
                 throw new InvalidOperationException("Requires saved Homecoming in Edit Mode.");
             var bank = scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Transform>())
-                .Single(t => t.name == "集合郵便受け_54戸_201-1006");
+                .Single(t => t.name == "集合郵便受け_45戸_201-1005");
             FinishMailboxSurface(bank);
             EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene); AssetDatabase.SaveAssets();
-        }
-
-        [MenuItem("Tools/Unity Agent/Upgrade Homecoming Mailboxes to 54 Units")]
-        public static void UpgradeMailboxes()
-        {
-            var scene = SceneManager.GetActiveScene();
-            if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || scene.path != ScenePath || scene.isDirty)
-                throw new InvalidOperationException("Requires saved Homecoming in idle Edit Mode.");
-            var all = scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Transform>(true)).ToArray();
-            var old = all.SingleOrDefault(t => t.name == "集合郵便受け_801-809");
-            if (old == null) throw new InvalidOperationException("Original bank not found; do not overwrite an already upgraded bank.");
-            var parent = old.parent;
-            copy = all.Single(t => t.name == "09_入口・ポスト・オートロック").GetComponent<GameTextCollection>();
-            // Keep user-authored values by key; retarget surviving room labels to their new objects.
-            var retiredEntries = copy.entries.Where(e => e.target != null && e.target.transform.IsChildOf(old)).ToArray();
-            var system = parent.GetComponentInChildren<EntranceAccessController>();
-            steel = Mat("SatinSteel"); dark = Mat("Charcoal");
-            font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Font/NotoSansJP-Regular SDF.asset");
-            Undo.RegisterFullObjectHierarchyUndo(parent.gameObject, "Upgrade mailbox bank");
-            old.gameObject.SetActive(false); old.name = "旧ポスト_更新前_非表示";
-            // Preserve the original geometry and labels in-scene as an inactive author backup.
-            Set(system, "mailboxLid", Mailboxes(parent, system));
-            var markers = all.Select(t => t.GetComponent<NearbyInteractionMarkers>()).First(m => m != null);
-            var markerSettings = new SerializedObject(markers);
-            markerSettings.FindProperty("size").floatValue = 18;
-            markerSettings.ApplyModifiedProperties();
-            foreach (var entry in retiredEntries)
-                if (entry.target != null && entry.target.transform.IsChildOf(old)) entry.label += "（旧配置・非表示）";
-            copy.Apply(); EditorUtility.SetDirty(copy);
-            EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene);
-            Selection.activeGameObject = parent.gameObject;
         }
 
         private static void PlaceCompactKeypad(Transform group)
@@ -153,25 +78,6 @@ namespace GraduationProject.EditorTools
             Undo.RecordObject(group, "Compact entrance keypad"); PlaceCompactKeypad(group);
             EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene);
         }
-        private static void AddControl(GameObject go, EntranceAccessController system, EntranceControl.Kind kind, string symbol)
-        {
-            go.layer = 6;
-            var target = go.AddComponent<Interactable>();
-            var s = new SerializedObject(target);
-            s.FindProperty("hoverColor").colorValue = new Color(.36f, .41f, .37f);
-            s.FindProperty("hoverEmissionIntensity").floatValue = .05f; s.ApplyModifiedPropertiesWithoutUndo();
-            var control = go.AddComponent<EntranceControl>();
-            Set(control, "entrance", system); Set(control, "kind", (int)kind); Set(control, "symbol", symbol);
-        }
-        private static void Label(Transform parent, string name, string value, Vector3 p, Vector2 size, float fontSize)
-        {
-            var text = new GameObject(name, typeof(TextMeshPro)).GetComponent<TextMeshPro>();
-            text.transform.SetParent(parent, false); text.transform.localPosition = p;
-            text.font = font; text.fontSize = fontSize; text.text = value; text.color = new Color(.9f, .93f, .88f);
-            text.alignment = TextAlignmentOptions.Center; text.rectTransform.sizeDelta = size;
-            text.textWrappingMode = TextWrappingModes.NoWrap;
-            copy.Add("entrance." + name, name, value, text);
-        }
         private static Transform Group(Transform parent, string name)
         {
             var result = new GameObject(name).transform; result.SetParent(parent, false); return result;
@@ -185,14 +91,5 @@ namespace GraduationProject.EditorTools
             return go.transform;
         }
         private static Material Mat(string name) => AssetDatabase.LoadAssetAtPath<Material>("Assets/ApartmentVisuals/" + name + ".mat");
-        private static void Set(UnityEngine.Object owner, string field, object value)
-        {
-            var so = new SerializedObject(owner); var p = so.FindProperty(field);
-            if (value is bool b) p.boolValue = b;
-            else if (value is int n) p.intValue = n;
-            else if (value is string text) p.stringValue = text;
-            else p.objectReferenceValue = value as UnityEngine.Object;
-            so.ApplyModifiedPropertiesWithoutUndo();
-        }
     }
 }

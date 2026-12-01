@@ -73,6 +73,9 @@ namespace GraduationProject.Tests
    ScreenCapture.CaptureScreenshot(Path.Combine(saveDirectory,"continue-title.png")); yield return null;
    yield return Ui("続きから"); yield return Until(()=>!Flag("IsTransitioning"),"second resume");
    Assert.That(StoryInt(Find("HomecomingCampaign"),"CurrentNight"),Is.EqualTo(2));
+   var restoredMail=Find("MailOverflowPresentation").transform;
+   for(int night=0;night<=4;night++)
+    Assert.That(restoredMail.Find("他戸の郵便物_追加"+night).gameObject.activeSelf,Is.EqualTo(night<=2),"Restored paper layer "+night);
    yield return Escape(); ScreenCapture.CaptureScreenshot(Path.Combine(saveDirectory,"resumed-hall.png")); yield return null;
   }
 

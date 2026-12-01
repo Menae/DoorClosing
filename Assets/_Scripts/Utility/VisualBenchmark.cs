@@ -36,38 +36,41 @@ public sealed class VisualBenchmark : MonoBehaviour
     {
         public string name;
         public Vector3 eye, target;
+        public int night;
         public bool upstairs, open, shaft;
         public ShowcaseWorld world;
         public float progression;
-        public View(string name, Vector3 eye, Vector3 target, bool upstairs = false, bool open = false, bool shaft = false,
+        public View(string name, int night, Vector3 eye, Vector3 target, bool upstairs = false, bool open = false, bool shaft = false,
             ShowcaseWorld world = ShowcaseWorld.None, float progression = 0)
         {
-            this.name = name; this.eye = eye; this.target = target; this.upstairs = upstairs;
+            this.name = name; this.night = night; this.eye = eye; this.target = target; this.upstairs = upstairs;
             this.open = open; this.shaft = shaft; this.world = world; this.progression = progression;
         }
     }
 
     // Positions are camera eye points in the two mutually exclusive floor layouts.
     private static readonly View[] Views = {
-        new View("entrance", new Vector3(-.85f,1.6f,-9.05f), new Vector3(-.45f,1.5f,-5f)),
-        new View("first-hall", new Vector3(-2.1f,1.6f,-3.6f), new Vector3(.15f,1.55f,1.95f)),
-        new View("cabin-open", new Vector3(-.32f,1.6f,3.30f), new Vector3(.13f,1.65f,1.85f), false, true),
-        new View("eighth-hall", new Vector3(-.32f,1.6f,-1.16f), new Vector3(.35f,1.55f,1.92f), true),
-        new View("corridor-805", new Vector3(0,1.6f,-1.65f), new Vector3(0,1.5f,-11.85f), true),
-        new View("cabin-windows", new Vector3(.035f,1.58f,2.86f), new Vector3(0,1.51f,1.95f)),
-        new View("cabin-moving-shaft", new Vector3(.035f,1.58f,2.86f), new Vector3(0,1.51f,1.95f), shaft: true),
-        new View("open-805", new Vector3(-.25f,1.58f,-11.16f), new Vector3(-.09f,1.04f,-13.1f), true, true),
-        new View("blackout-opening", new Vector3(0,1.58f,2.89f), new Vector3(-.18f,1.48f,-5), true, true, world: ShowcaseWorld.Blackout),
-        new View("daylight-exterior", new Vector3(.24f,1.58f,-4.1f), new Vector3(-5f,1.24f,-9f), true, true, world: ShowcaseWorld.Daylight),
-        new View("snow-exterior", new Vector3(.24f,1.58f,-4.1f), new Vector3(-5f,1.24f,-9f), true, true, world: ShowcaseWorld.Snow),
-        new View("snow-squall", new Vector3(0,1.58f,-6.9f), new Vector3(-.2f,1.44f,-11.8f), true, true,
-            world: ShowcaseWorld.Snow, progression: .65f)
+        new View("entrance", 0, new Vector3(-.85f,1.6f,-9.05f), new Vector3(-.45f,1.5f,-5f)),
+        new View("first-hall", 0, new Vector3(-2.1f,1.6f,-3.6f), new Vector3(.15f,1.55f,1.95f)),
+        new View("cabin-open", 0, new Vector3(-.32f,1.6f,3.30f), new Vector3(.13f,1.65f,1.85f), false, true),
+        new View("eighth-hall", 4, new Vector3(-.32f,1.6f,-1.16f), new Vector3(.35f,1.55f,1.92f), true),
+        new View("corridor-805", 0, new Vector3(0,1.6f,-1.65f), new Vector3(0,1.5f,-11.85f), true),
+        new View("cabin-windows", 0, new Vector3(.035f,1.58f,2.86f), new Vector3(0,1.51f,1.95f)),
+        new View("cabin-moving-shaft", 0, new Vector3(.035f,1.58f,2.86f), new Vector3(0,1.51f,1.95f), shaft: true),
+        new View("open-805", 0, new Vector3(-.25f,1.58f,-11.16f), new Vector3(-.09f,1.04f,-13.1f), true, true),
+        new View("blackout-opening", 0, new Vector3(0,1.58f,2.89f), new Vector3(-.18f,1.48f,-5), true, true, world: ShowcaseWorld.Blackout),
+        new View("daylight-exterior", 0, new Vector3(.24f,1.58f,-4.1f), new Vector3(-5f,1.24f,-9f), true, true, world: ShowcaseWorld.Daylight),
+        new View("snow-exterior", 0, new Vector3(.24f,1.58f,-4.1f), new Vector3(-5f,1.24f,-9f), true, true, world: ShowcaseWorld.Snow),
+        new View("snow-squall", 0, new Vector3(0,1.58f,-6.9f), new Vector3(-.2f,1.44f,-11.8f), true, true,
+            world: ShowcaseWorld.Snow, progression: .65f),
+        new View("mailbox-night4", 4, new Vector3(-1.23f,1.46f,-7.65f), new Vector3(-3.05f,1.03f,-7.55f)),
+        new View("outer-glass", 0, new Vector3(1.45f,1.58f,-7.75f), new Vector3(0,1.45f,-10.25f))
     };
 
     [Serializable] private class Measurement
     {
         public string view;
-        public int frames, renderedFrames;
+        public int night, frames, renderedFrames;
         public double seconds, averageFps, p95Milliseconds;
     }
 
@@ -175,7 +178,7 @@ public sealed class VisualBenchmark : MonoBehaviour
                 if (Math.Abs(drawn - samples.Count) > Math.Max(2, samples.Count / 100))
                     throw new InvalidOperationException($"Camera rendered {drawn} of {samples.Count} updates at {view.name}.");
                 samples.Sort();
-                report.views.Add(new Measurement { view = view.name, frames = samples.Count, renderedFrames = drawn, seconds = previous,
+                report.views.Add(new Measurement { view = view.name, night = view.night, frames = samples.Count, renderedFrames = drawn, seconds = previous,
                     averageFps = samples.Count / previous, p95Milliseconds = samples[(int)Math.Ceiling(samples.Count * .95) - 1] });
             }
         }
@@ -195,6 +198,7 @@ public sealed class VisualBenchmark : MonoBehaviour
         var home = FindFirstObjectByType<OtherHomePresentation>();
         home.Restore();
         var campaign = FindFirstObjectByType<HomecomingCampaign>();
+        if (campaign.CurrentNight != view.night) campaign.RestoreNight(view.night);
         var lure = FindFirstObjectByType<LureCorridorPresentation>();
         lure.PreviewWorld(view.world == ShowcaseWorld.None ? null : campaign.BenchmarkShowcase(view.world), view.progression);
         if (view.name == "open-805" && campaign.BenchmarkOtherHome is { } otherHome)

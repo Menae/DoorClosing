@@ -343,8 +343,8 @@ namespace GraduationProject.Tests
    Assert.That(Flag("IsTransitioning"),Is.True,"Paused fade must not advance");
    yield return Ui("再開"); yield return Until(()=>!Flag("IsTransitioning"),"opening fade");
    var boxes=fixtureScene.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<Transform>()).Where(t=>t.name.EndsWith("_郵便受け")).ToArray();
-   Assert.That(boxes.Length,Is.EqualTo(54),"One mailbox for every approved apartment");
-   foreach(int floor in Enumerable.Range(2,9)) foreach(int unit in Enumerable.Range(1,6))
+   Assert.That(boxes.Length,Is.EqualTo(45),"Five apartments on each residential floor");
+   foreach(int floor in Enumerable.Range(2,9)) foreach(int unit in Enumerable.Range(1,5))
     Assert.That(boxes.Count(t=>t.name==(floor*100+unit)+"_郵便受け"),Is.EqualTo(1));
    ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"01-entrance.png"));
    yield return WalkTo(new Vector3(1.48f,.95f,-6.2f));

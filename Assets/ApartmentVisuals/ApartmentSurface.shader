@@ -10,6 +10,7 @@ Shader "GraduationProject/Apartment Surface"
         _Wear("Dry accumulated wear", Range(0,1)) = 0.4
         _Relief("Relief in metres", Range(0,0.003)) = 0.0004
         _ObjectSpace("Move texture with object", Float) = 0
+        [Toggle] _UseMetricUV("Use authored metre coordinates", Float) = 0
     }
     SubShader
     {
@@ -19,16 +20,17 @@ Shader "GraduationProject/Apartment Surface"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
         CBUFFER_START(UnityPerMaterial)
         float4 _BaseMap_ST, _BaseColor;
-        float _Metallic, _Smoothness, _WorldScale, _Wear, _Relief, _ObjectSpace;
+        float _Metallic, _Smoothness, _WorldScale, _Wear, _Relief, _ObjectSpace, _UseMetricUV;
         CBUFFER_END
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
-        struct Attributes { float4 positionOS:POSITION; float3 normalOS:NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
+        struct Attributes { float4 positionOS:POSITION; float3 normalOS:NORMAL; float2 uv:TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
         struct Varyings
         {
             float4 positionCS:SV_POSITION;
             float3 positionWS:TEXCOORD0;
             float3 normalWS:TEXCOORD1;
             float3 surfacePosition:TEXCOORD2;
+            float2 metricUV:TEXCOORD3;
             UNITY_VERTEX_INPUT_INSTANCE_ID
             UNITY_VERTEX_OUTPUT_STEREO
         };
@@ -37,6 +39,7 @@ Shader "GraduationProject/Apartment Surface"
             Varyings o=(Varyings)0;
             UNITY_SETUP_INSTANCE_ID(i); UNITY_TRANSFER_INSTANCE_ID(i,o); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
             o.positionWS=TransformObjectToWorld(i.positionOS.xyz);
+            o.metricUV=i.uv;
             o.positionCS=TransformWorldToHClip(o.positionWS);
             o.normalWS=TransformObjectToWorldNormal(i.normalOS);
             // Rigid moving leaves keep their material attached; stationary walls share metre scale.
@@ -59,7 +62,7 @@ Shader "GraduationProject/Apartment Surface"
         {
             UNITY_SETUP_INSTANCE_ID(i); UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
             float3 n=normalize(i.normalWS);
-            float2 uv=SurfaceUV(i.surfacePosition,n);
+            float2 uv=_UseMetricUV>.5 ? i.metricUV : SurfaceUV(i.surfacePosition,n);
             // Mirrored sampling removes the non-tileable photo seam across moving door leaves.
             float2 textureUV=uv*_WorldScale;
             if(_ObjectSpace>.5) textureUV=1-abs(frac(textureUV*.5)*2-1);
@@ -132,6 +135,7 @@ Shader "GraduationProject/Apartment Surface"
             #pragma multi_compile_instancing
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _LIGHT_LAYERS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION

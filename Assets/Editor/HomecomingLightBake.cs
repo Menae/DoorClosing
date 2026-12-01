@@ -42,6 +42,7 @@ namespace GraduationProject.EditorTools
                         UnityEditor.ProBuilder.EditorMeshUtility.Optimize(mesh, true);
                 }
                 if (!Lightmapping.Bake()) throw new InvalidOperationException("Homecoming bake failed.");
+                HomecomingEntranceBake.MatchPassageArmsAfterBake(scene);
             }
             finally
             {
