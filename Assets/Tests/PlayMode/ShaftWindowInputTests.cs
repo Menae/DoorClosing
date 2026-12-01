@@ -13,6 +13,9 @@ namespace GraduationProject.Tests
         [UnityTest, Category(SlowCategory)]
         public IEnumerator Homecoming_WindowSillsFollowDisplayAndEmergencyStop_UseInputSystem()
         {
+            // A sampled frame at 4× can otherwise move the sill farther than the
+            // geometric tolerance before the test reads the LateUpdate result.
+            Time.maximumDeltaTime = Mathf.Min(Time.maximumDeltaTime, .028f);
             yield return LoadSavedNight(1);
             var story = Find("HomecomingCampaign");
             using (var settings = new SerializedObject(story))

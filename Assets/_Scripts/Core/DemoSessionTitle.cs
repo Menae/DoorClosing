@@ -1,0 +1,173 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+public sealed partial class DemoSession
+{
+    [SerializeField] private HomecomingTitle titleShot;
+    private bool titleOpening;
+    private GameObject titleSkip;
+    private Image titlePlate;
+    private static readonly Color MenuDimmer = new(.018f, .025f, .022f, .96f);
+    private static readonly Color TitleInk = new(.93f, .93f, .88f);
+    internal const string TitleName = "ドアが閉まります";
+    internal const string TitleEnglish = "The Doors Are Closing";
+    internal const string TitleSkipHint = "クリック・キーでスキップ";
+    private const int TitleWidth = 636, PlatePadding = 34, TitleTextWidth = TitleWidth - PlatePadding * 2;
+    private bool UsesTitleLayout => titleShot != null && page == "Title";
+
+    private void ShowTitle()
+    {
+        Clear("Title");
+        if (reloadFailed)
+        {
+            Heading(W("menu.ShowTitle.1", TitleName));
+            Copy(W("menu.Restart.error", "読み込みに失敗しました。再読み込みをお試しください。"));
+            Button(W("menu.Restart.retry", "再読み込み"), Restart);
+            Button(W("menu.ShowTitle.5", "設定"), ShowSettings);
+            if (exhibition == null) Button(W("menu.ShowTitle.6", "終了"), Quit);
+            return;
+        }
+        if (titleShot == null)
+        {
+            Heading(W("menu.ShowTitle.1", TitleName));
+            if (opening == null) Copy(W("menu.ShowTitle.2", "あなたの自宅は８階です。\nまずは普段どおりに帰り、廊下の様子を覚えてください。\n\n乗る前に、エレベーター横の注意書きをご確認ください。"));
+            ShowTitleButtons();
+            return;
+        }
+
+        titleShot.BeginShot(view);
+        titleOpening = true;
+        dimmer.color = new Color(.008f, .012f, .012f, .08f);
+        copyScroll.gameObject.SetActive(false);
+        if (titleSkip == null) CreateTitleSkip();
+        titleSkip.SetActive(true);
+    }
+
+    private void CreateTitleSkip()
+    {
+        titleSkip = new GameObject("タイトル演出をスキップ", typeof(RectTransform), typeof(Image), typeof(Button));
+        var hitArea = (RectTransform)titleSkip.transform;
+        hitArea.SetParent(overlay.transform, false);
+        hitArea.anchorMin = Vector2.zero;
+        hitArea.anchorMax = Vector2.one;
+        hitArea.sizeDelta = Vector2.zero;
+        titleSkip.GetComponent<Image>().color = Color.clear;
+        var button = titleSkip.GetComponent<Button>();
+        button.transition = Selectable.Transition.None;
+        button.navigation = new Navigation { mode = Navigation.Mode.None };
+        button.onClick.AddListener(() => FinishTitleOpening(false));
+
+        var hint = Text(hitArea, W("menu.ShowTitle.skip", TitleSkipHint), 21);
+        hint.alignment = TextAlignmentOptions.BottomRight;
+        hint.color = new Color(.88f, .89f, .84f, .85f);
+        var rect = hint.rectTransform;
+        rect.anchorMin = rect.anchorMax = Vector2.right;
+        rect.pivot = Vector2.right;
+        rect.sizeDelta = new Vector2(420, 32);
+        rect.anchoredPosition = new Vector2(-50, 34);
+    }
+
+    private void FinishTitleOpening(bool playAnnouncement)
+    {
+        if (!titleOpening) return;
+        titleShot.FinishShot(playAnnouncement);
+        titleOpening = false;
+        titleSkip.SetActive(false);
+        dimmer.color = new Color(.008f, .012f, .012f, .18f);
+
+        var viewport = copyScroll.viewport;
+        viewport.anchorMin = viewport.anchorMax = new Vector2(.236f, .5f);
+        viewport.sizeDelta = new Vector2(TitleWidth, 690);
+        copyScroll.gameObject.SetActive(true);
+        var layout = panel.GetComponent<VerticalLayoutGroup>();
+        layout.padding = new RectOffset(PlatePadding, PlatePadding, 28, 28);
+        layout.spacing = 8f;
+        panel.GetComponent<LayoutElement>().minHeight = 560;
+        if (titlePlate == null)
+        {
+            titlePlate = panel.gameObject.AddComponent<Image>();
+            titlePlate.raycastTarget = false;
+        }
+        titlePlate.enabled = true;
+        titlePlate.color = new Color(.055f, .064f, .062f, .985f);
+
+        var name = TitleLabel(W("menu.ShowTitle.1", TitleName), 60f, 76f);
+        name.fontStyle = FontStyles.Bold;
+        name.enableAutoSizing = true;
+        name.fontSizeMin = 36f;
+        name.fontSizeMax = 60f;
+        var english = W("menu.ShowTitle.english", TitleEnglish);
+        if (!string.IsNullOrWhiteSpace(english))
+        {
+            var subtitle = TitleLabel(english, 23f, 32f);
+            subtitle.characterSpacing = 6f;
+            subtitle.color = new Color(.72f, .74f, .69f);
+        }
+        TitleRule();
+        ShowTitleButtons();
+        TitleRule();
+        var instructions = TitleLabel(TitleInstructions(), 22f, 64f);
+        instructions.color = new Color(.76f, .78f, .73f);
+    }
+
+    private string TitleInstructions() => W("menu.ShowTitle.3", "WASD：移動　Shift：走る　マウス：視点\n左クリック：操作　Esc：一時停止");
+
+    private void ShowTitleButtons()
+    {
+        if (!UsesTitleLayout) Copy(TitleInstructions(), 24);
+        if (save == null || save.Available) Button(W("menu.ShowTitle.4", "はじめる"), Begin);
+        if (save != null) PersistentTitle();
+        Button(W("menu.ShowTitle.5", "設定"), ShowSettings);
+        if (exhibition == null) Button(W("menu.ShowTitle.6", "終了"), Quit);
+    }
+
+    private TMP_Text TitleLabel(string value, float size, float height)
+    {
+        var text = Text(panel, value, size);
+        text.alignment = TextAlignmentOptions.MidlineLeft;
+        text.color = TitleInk;
+        text.gameObject.AddComponent<LayoutElement>().preferredHeight = height;
+        return text;
+    }
+
+    private void TitleRule()
+    {
+        var line = new GameObject("区切り線", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+        line.transform.SetParent(panel, false);
+        var image = line.GetComponent<Image>();
+        image.color = new Color(.58f, .60f, .54f, .68f);
+        image.raycastTarget = false;
+        line.GetComponent<LayoutElement>().preferredHeight = 1;
+    }
+
+    private static void StyleTitleButton(Button button, TMP_Text text)
+    {
+        button.targetGraphic.color = new Color(.18f, .205f, .195f);
+        var colors = button.colors;
+        colors.highlightedColor = new Color(.93f, 1f, .89f);
+        colors.selectedColor = colors.highlightedColor;
+        colors.colorMultiplier = 1.22f;
+        button.colors = colors;
+        text.alignment = TextAlignmentOptions.MidlineLeft;
+        text.margin = new Vector4(17, 0, 17, 0);
+        text.color = TitleInk;
+    }
+
+    private void ResetTitleLayout()
+    {
+        titleOpening = false;
+        titleShot.StopAnnouncement();
+        if (titleSkip != null) titleSkip.SetActive(false);
+        if (titlePlate != null) titlePlate.enabled = false;
+        dimmer.color = MenuDimmer;
+        copyScroll.gameObject.SetActive(true);
+        var viewport = copyScroll.viewport;
+        viewport.anchorMin = viewport.anchorMax = new Vector2(.5f, .5f);
+        viewport.sizeDelta = new Vector2(820, 960);
+        var layout = panel.GetComponent<VerticalLayoutGroup>();
+        layout.padding = new RectOffset();
+        layout.spacing = 16f;
+        panel.GetComponent<LayoutElement>().minHeight = 960;
+    }
+}

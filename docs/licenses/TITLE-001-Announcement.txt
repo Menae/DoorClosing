@@ -1,0 +1,22 @@
+TITLE-001 タイトルの乗り場案内
+
+収録文「ドアが閉まります。」
+収録先 Assets/ApartmentVisuals/Audio/TitleDoorsClosing.wav
+インストール済みの VOICEVOX Engine 0.23.0 をローカルで実行し、
+冥鳴ひまり「ノーマル」(speaker 14) の audio_query と synthesis で生成。
+24 kHz mono、speedScale 0.95、pitchScale 0、intonationScale 0.68、
+volumeScale 0.88、prePhonemeLength 0.025、postPhonemeLength 0.12。
+Unity のタイトル専用 AudioSource は 2D、音量 0.48。ゲームの音量設定を適用する。
+
+クレジットは「VOICEVOX:冥鳴ひまり」。本編のスタッフロールと同梱の本書に表記。
+規約確認日 2026-12-01（JST）。話者規約は個人・法人の商用・非商用利用を
+認め、クレジット表記を求める。ソフトウェア規約と話者規約に従い、
+架空のマンションの設備案内として使用する。生成済みの音声をゲームに同梱する。
+生成音声の利用を第三者に許諾する場合は、ソフトウェア利用規約の許諾内容2・3に従う。
+
+VOICEVOX ソフトウェア利用規約
+https://voicevox.hiroshiba.jp/term/
+VOICEVOX:冥鳴ひまり 利用規約
+https://www.meimeihimari.com/terms-of-use
+公式音声ライブラリ利用規約
+https://github.com/VOICEVOX/voicevox_vvm/blob/main/TERMS.txt

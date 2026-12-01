@@ -28786,6 +28786,134 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &405948895
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 405948896}
+  - component: {fileID: 405948898}
+  - component: {fileID: 405948897}
+  m_Layer: 0
+  m_Name: "\u30BF\u30A4\u30C8\u30EB\u30AB\u30E1\u30E9"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &405948896
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 405948895}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.03455986, y: -0.13908835, z: 0.0048570717, w: 0.98966485}
+  m_LocalPosition: {x: 0.28, y: 1.38, z: -1.9}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 704393057}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &405948897
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 405948895}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
+  m_RenderShadows: 1
+  m_RequiresDepthTextureOption: 2
+  m_RequiresOpaqueTextureOption: 2
+  m_CameraType: 0
+  m_Cameras: []
+  m_RendererIndex: -1
+  m_VolumeLayerMask:
+    serializedVersion: 2
+    m_Bits: 1
+  m_VolumeTrigger: {fileID: 0}
+  m_VolumeFrameworkUpdateModeOption: 2
+  m_RenderPostProcessing: 1
+  m_Antialiasing: 2
+  m_AntialiasingQuality: 2
+  m_StopNaN: 0
+  m_Dithering: 0
+  m_ClearDepth: 1
+  m_AllowXRRendering: 1
+  m_AllowHDROutput: 1
+  m_UseScreenCoordOverride: 0
+  m_ScreenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_ScreenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
+  m_RequiresDepthTexture: 0
+  m_RequiresColorTexture: 0
+  m_TaaSettings:
+    m_Quality: 3
+    m_FrameInfluence: 0.1
+    m_JitterScale: 1
+    m_MipBias: 0
+    m_VarianceClampScale: 0.9
+    m_ContrastAdaptiveSharpening: 0
+  m_Version: 2
+--- !u!20 &405948898
+Camera:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 405948895}
+  m_Enabled: 0
+  serializedVersion: 2
+  m_ClearFlags: 2
+  m_BackGroundColor: {r: 0.105, g: 0.145, b: 0.18, a: 1}
+  m_projectionMatrixMode: 1
+  m_GateFitMode: 2
+  m_FOVAxisMode: 0
+  m_Iso: 200
+  m_ShutterSpeed: 0.005
+  m_Aperture: 16
+  m_FocusDistance: 10
+  m_FocalLength: 50
+  m_BladeCount: 5
+  m_Curvature: {x: 2, y: 11}
+  m_BarrelClipping: 0.25
+  m_Anamorphism: 0
+  m_SensorSize: {x: 36, y: 24}
+  m_LensShift: {x: 0, y: 0}
+  m_NormalizedViewPortRect:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 1
+  near clip plane: 0.05
+  far clip plane: 100
+  field of view: 42
+  orthographic: 0
+  orthographic size: 5
+  m_Depth: 0
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_RenderingPath: -1
+  m_TargetTexture: {fileID: 0}
+  m_TargetDisplay: 0
+  m_TargetEye: 3
+  m_HDR: 1
+  m_AllowMSAA: 1
+  m_AllowDynamicResolution: 0
+  m_ForceIntoRT: 0
+  m_OcclusionCulling: 1
+  m_StereoConvergence: 10
+  m_StereoSeparation: 0.022
 --- !u!1 &411680802
 GameObject:
   m_ObjectHideFlags: 0
@@ -47113,7 +47241,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HomecomingCredits
   pages:
   - heading: "\u97F3\u58F0\u30FB\u97F3\u7D20\u6750"
-    body: "VOICEVOX:\u767D\u4E0A\u864E\u592A\u90CE\uFF08\u5916\u306E\u58F0\u30FB\u7BA1\u7406\u5BA4\uFF09\n\n\u8DB3\u97F3\uFF1AHerbertBoland\nShoeLeatherSteps.wav\uFF08CC
+    body: "VOICEVOX:\u767D\u4E0A\u864E\u592A\u90CE\uFF08\u5916\u306E\u58F0\u30FB\u7BA1\u7406\u5BA4\uFF09\nVOICEVOX:\u51A5\u9CF4\u3072\u307E\u308A\uFF08\u30BF\u30A4\u30C8\u30EB\u306E\u6848\u5185\uFF09\n\n\u8DB3\u97F3\uFF1AHerbertBoland\nShoeLeatherSteps.wav\uFF08CC
       BY 4.0\uFF09\n\u5207\u308A\u51FA\u3057\u30FB\u97F3\u91CF\u8ABF\u6574"
   - heading: "\u30D5\u30A9\u30F3\u30C8\u30FB\u5236\u4F5C\u74B0\u5883"
     body: "Noto Sans JP / Liberation Sans\nSIL Open Font License 1.1\n\nUnity / Universal
@@ -51749,6 +51877,60 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 703258230}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &704393056
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 704393057}
+  - component: {fileID: 704393058}
+  m_Layer: 0
+  m_Name: "\u30BF\u30A4\u30C8\u30EB\u6F14\u51FA_\u4E00\u968E\u306E\u4E57\u308A\u5834"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &704393057
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 704393056}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 405948896}
+  m_Father: {fileID: 1272322857}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &704393058
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 704393056}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8ccb3b9d8a056d34fbc4c6821c71c799, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HomecomingTitle
+  titleCamera: {fileID: 405948898}
+  gameplayHud: {fileID: 597670522}
+  leftDoor: {fileID: 2063649355}
+  rightDoor: {fileID: 1650179609}
+  announcement: {fileID: 8300000, guid: 8fffe97a5e48d4f41a18fcea908b31a2, type: 3}
+  announcementVolume: 0.48
+  openSeconds: 1
+  closingSeconds: 3.4
+  doorTravel: 0.46
 --- !u!1 &707524609
 GameObject:
   m_ObjectHideFlags: 0
@@ -64058,6 +64240,7 @@ MonoBehaviour:
   font: {fileID: 11400000, guid: dd74155c9e0e7fc4a8d51a0ec99e637f, type: 2}
   opening: {fileID: 829198339}
   exhibitionNotice: {fileID: 1939419887}
+  titleShot: {fileID: 704393058}
 --- !u!4 &829198338
 Transform:
   m_ObjectHideFlags: 0
@@ -89694,7 +89877,7 @@ MonoBehaviour:
   entries:
   - key: menu.ShowTitle.1
     label: "\u30BF\u30A4\u30C8\u30EB"
-    value: "\u5E30\u5B85"
+    value: "\u30C9\u30A2\u304C\u9589\u307E\u308A\u307E\u3059"
     target: {fileID: 0}
   - key: menu.ShowTitle.2
     label: "\u5C0E\u5165\u672C\u6587"
@@ -89736,6 +89919,14 @@ MonoBehaviour:
   - key: night.4
     label: "\u591C\u306E\u533A\u5207\u308A 4\u591C"
     value: "4\u591C"
+    target: {fileID: 0}
+  - key: menu.ShowTitle.english
+    label: "\u82F1\u8A9E\u306E\u984C\u540D"
+    value: The Doors Are Closing
+    target: {fileID: 0}
+  - key: menu.ShowTitle.skip
+    label: "\u30BF\u30A4\u30C8\u30EB\u6F14\u51FA\u306E\u30B9\u30AD\u30C3\u30D7\u6848\u5185"
+    value: "\u30AF\u30EA\u30C3\u30AF\u30FB\u30AD\u30FC\u3067\u30B9\u30AD\u30C3\u30D7"
     target: {fileID: 0}
   notices: []
 --- !u!1 &1160190965
@@ -97222,6 +97413,7 @@ Transform:
   - {fileID: 82782710}
   - {fileID: 1152483425}
   - {fileID: 98384732}
+  - {fileID: 704393057}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1272611308

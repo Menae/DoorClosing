@@ -24,9 +24,10 @@ public sealed partial class DemoSession : MonoBehaviour
 #if UNITY_EDITOR
     internal static bool IgnoreFocusForTests;
     internal static float UnscaledTimeMultiplierForTests = 1f;
+    internal static System.Func<string, AsyncOperation> LoadSceneForTests;
 #endif
     private int blockedFrame;
-    private bool menuOpen = true, introduction = true, transition, completed, reloading;
+    private bool menuOpen = true, introduction = true, transition, completed, reloading, reloadFailed;
     private string page = "Title";
     private RectTransform panel;
     private ScrollRect copyScroll;
@@ -82,6 +83,12 @@ public sealed partial class DemoSession : MonoBehaviour
     {
         if (reloading) return;
         TickPersistence();
+        if (titleOpening)
+        {
+            if (AnyKeyPressed(Keyboard.current)) FinishTitleOpening(false);
+            else if (titleShot.AdvanceShot()) FinishTitleOpening(true);
+            return;
+        }
         if (exhibition != null && TickExhibition()) return;
         if (page == "Credits" && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         { FinishCredits(); return; }
@@ -126,6 +133,7 @@ public sealed partial class DemoSession : MonoBehaviour
     private void SetMenu(bool open)
     {
         if (reloading) return;
+        if (!open && titleShot != null) titleShot.EndShot();
         if (open) PersistSession();
         menuOpen = open; blockedFrame = Time.frameCount + 1;
         Time.timeScale = open ? 0 : oldTimeScale;
@@ -232,10 +240,30 @@ public sealed partial class DemoSession : MonoBehaviour
         PersistSession(); transition = true;
         Clear("Loading"); Heading(W("menu.Restart.1", "読み込み中"));
         Time.timeScale = oldTimeScale; AudioListener.pause = oldAudioPause;
+        string path = gameObject.scene.path;
+        try
+        {
+            if (LoadScene(path) != null) return;
+            Debug.LogError($"[DemoSession] Could not reload {path}: no load operation.", this);
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogError($"[DemoSession] Could not reload {path}: {exception}", this);
+        }
+
+        reloading = transition = completed = false;
+        reloadFailed = true;
+        SetMenu(true);
+        ShowTitle();
+    }
+
+    private static AsyncOperation LoadScene(string path)
+    {
 #if UNITY_EDITOR
-        UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(gameObject.scene.path, new LoadSceneParameters(LoadSceneMode.Single));
+        if (LoadSceneForTests != null) return LoadSceneForTests(path);
+        return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(path, new LoadSceneParameters(LoadSceneMode.Single));
 #else
-        SceneManager.LoadSceneAsync(gameObject.scene.path);
+        return SceneManager.LoadSceneAsync(path);
 #endif
     }
 
@@ -247,17 +275,6 @@ public sealed partial class DemoSession : MonoBehaviour
 #else
         Application.Quit();
 #endif
-    }
-
-    private void ShowTitle()
-    {
-        Clear("Title"); Heading(W("menu.ShowTitle.1", "帰宅 / プレイアブルデモ"));
-        if (opening == null) Copy(W("menu.ShowTitle.2", "あなたの自宅は８階です。\nまずは普段どおりに帰り、廊下の様子を覚えてください。\n\n乗る前に、エレベーター横の注意書きをご確認ください。"));
-        Copy(W("menu.ShowTitle.3", "WASD：移動　Shift：走る　マウス：視点\n左クリック：操作　Esc：一時停止"), 24);
-        if (save == null || save.Available) Button(W("menu.ShowTitle.4", "はじめる"), Begin);
-        if (save != null) PersistentTitle();
-        Button(W("menu.ShowTitle.5", "設定"), ShowSettings);
-        if (exhibition == null) Button(W("menu.ShowTitle.6", "終了"), Quit);
     }
 
     private void ShowPause()
@@ -310,7 +327,7 @@ public sealed partial class DemoSession : MonoBehaviour
         var canvas = overlay.GetComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 500;
         var scaler = overlay.GetComponent<CanvasScaler>(); scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920, 1080); scaler.matchWidthOrHeight = .5f;
-        dimmer = overlay.AddComponent<Image>(); dimmer.color = new Color(.018f, .025f, .022f, .96f);
+        dimmer = overlay.AddComponent<Image>(); dimmer.color = MenuDimmer;
         var viewport = new GameObject("文章スクロール", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect)).GetComponent<RectTransform>();
         viewport.SetParent(overlay.transform, false); viewport.anchorMin = viewport.anchorMax = new Vector2(.5f, .5f);
         viewport.sizeDelta = new Vector2(820, 960);
@@ -335,6 +352,7 @@ public sealed partial class DemoSession : MonoBehaviour
 
     private void Clear(string nextPage)
     {
+        if (UsesTitleLayout) ResetTitleLayout();
         page = nextPage;
         foreach (Transform child in panel) { child.gameObject.SetActive(false); Destroy(child.gameObject); }
         copyScroll.StopMovement(); panel.anchoredPosition = Vector2.zero;
@@ -345,9 +363,12 @@ public sealed partial class DemoSession : MonoBehaviour
     private void Heading(string value) => Copy(value, 38);
     private void Copy(string value, float size = 27)
     {
-        var text = Text(panel, value, size); text.alignment = TextAlignmentOptions.Center;
+        var text = Text(panel, value, size);
+        text.alignment = UsesTitleLayout ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Center;
+        if (UsesTitleLayout) text.color = TitleInk;
         var layout = text.gameObject.AddComponent<LayoutElement>();
-        layout.preferredHeight = Mathf.Max(size * 1.5f, text.GetPreferredValues(value, 820, Mathf.Infinity).y + size * .75f);
+        layout.preferredHeight = Mathf.Max(size * 1.5f,
+            text.GetPreferredValues(value, UsesTitleLayout ? TitleTextWidth : 820, Mathf.Infinity).y + size * .75f);
     }
 
     private TMP_Text Text(Transform parent, string value, float size)
@@ -367,6 +388,7 @@ public sealed partial class DemoSession : MonoBehaviour
         var text = Text(go.transform, label, 27); text.alignment = TextAlignmentOptions.Center;
         go.GetComponent<LayoutElement>().preferredHeight = Mathf.Max(56, text.GetPreferredValues(label, 800, Mathf.Infinity).y + 16);
         text.rectTransform.anchorMin = Vector2.zero; text.rectTransform.anchorMax = Vector2.one; text.rectTransform.sizeDelta = Vector2.zero;
+        if (UsesTitleLayout) StyleTitleButton(button, text);
     }
 
     private void Slider(string label, float min, float max, float value, UnityEngine.Events.UnityAction<float> changed)

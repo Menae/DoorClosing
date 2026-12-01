@@ -87,6 +87,11 @@ namespace GraduationProject.Tests
 
   private IEnumerator Ui(string label)
   {
+   if (label is "はじめる" or "続きから" or "設定") yield return SkipTitleForMenu();
+   yield return ClickUi(label);
+  }
+  private IEnumerator ClickUi(string label)
+  {
    yield return null;
    var button=UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Single(b=>b.name==label);
    var rect=(RectTransform)button.transform;
@@ -737,17 +742,25 @@ namespace GraduationProject.Tests
     Assert.That(StoryInt(floor,"CurrentDisplayedFloor"),Is.GreaterThan(8));
     yield return Aim(Control("Emergency"));
     if(recoverHijack) yield return Until(()=>EncounterState()=="Grace","late-night hijack grace after timeout",14);
-    float previousStepLimit = Time.maximumDeltaTime;
+    float previousStepLimit = Time.maximumDeltaTime, previousFixedStep = Time.fixedDeltaTime;
     try
     {
      // Keep coroutine wake-up and the queued click within the same frame budget as a normal run.
-     if (gameSpeed > 1f) Time.maximumDeltaTime = Mathf.Min(previousStepLimit, Time.fixedDeltaTime);
+     if (gameSpeed > 1f)
+     {
+      Time.fixedDeltaTime = Mathf.Min(previousFixedStep, RecoveryMeasurementStep);
+      Time.maximumDeltaTime = Mathf.Min(previousStepLimit, RecoveryMeasurementStep);
+     }
      float clickedAt=Time.time;
      Press(mouse.leftButton,queueEventOnly:true); Release(mouse.leftButton,queueEventOnly:true);
      yield return Until(()=>State=="Travelling" && anomaly==null,"hijack resumes normal travel");
      Assert.That(Time.time-clickedAt,Is.LessThanOrEqualTo(1f));
     }
-    finally { Time.maximumDeltaTime = previousStepLimit; }
+    finally
+    {
+     Time.maximumDeltaTime = previousStepLimit;
+     Time.fixedDeltaTime = previousFixedStep;
+    }
     Assert.That(StoryInt(floor,"CurrentDisplayedFloor"),Is.EqualTo(8));
     Assert.That(CampaignSaveTests.Get(floor,"IsShowingFloor"),Is.True);
     Assert.That(lamp.intensity,Is.EqualTo(baseline).Within(.001f));

@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using TMPro;
 using UnityEditor;
@@ -18,6 +19,75 @@ namespace GraduationProject.Tests
     public partial class PlayableDemoTests
     {
         private const string ExhibitionPreviewKey = "GraduationProject.Exhibition.Preview";
+
+        [UnityTest]
+        public IEnumerator Exhibition_ClearKeyAfterThreeSecondsReturnsToTitle()
+        {
+            SessionState.SetBool(ExhibitionPreviewKey, true);
+            try
+            {
+                yield return LoadPersistentScene();
+                yield return Ui("はじめる");
+                yield return Until(() => !Flag("IsTransitioning"), "intro before clear");
+                // Arrange the result screen. The dismissal itself uses a real Input System key event.
+                CampaignSaveTests.Call(demo, "ShowExhibitionClear");
+                var old = demo;
+                double started = CampaignSaveTests.Field<double>(demo, "clearStarted");
+                yield return new WaitForSecondsRealtime(3f);
+                Assert.That(old != null && Flag("IsComplete"), Is.True);
+                yield return Escape();
+                yield return Until(() => old == null, "the clear key starts a scene reload", 6);
+                Assert.That(Time.unscaledTimeAsDouble - started, Is.LessThan(15d));
+                RebindPersistentScene();
+                AssertTitleOpening();
+            }
+            finally { ResetExhibitionFixture(); }
+        }
+
+        [UnityTest]
+        public IEnumerator Exhibition_ReloadFailureReturnsToTitleAndCanRetry()
+        {
+            SessionState.SetBool(ExhibitionPreviewKey, true);
+            var loadHook = DemoTestField("LoadSceneForTests");
+            try
+            {
+                yield return LoadPersistentScene();
+                yield return Ui("はじめる");
+                yield return Until(() => !Flag("IsTransitioning"), "intro before leaving");
+                yield return Escape();
+                loadHook.SetValue(null, (Func<string, AsyncOperation>)(_ => null));
+                LogAssert.Expect(LogType.Error, new Regex(@"\[DemoSession\] Could not reload .*: no load operation\."));
+                yield return Ui("タイトルへ");
+                AssertReloadFailureTitle();
+
+                loadHook.SetValue(null, (Func<string, AsyncOperation>)(_ => throw new InvalidOperationException("Fixture load error")));
+                LogAssert.Expect(LogType.Error, new Regex(@"\[DemoSession\] Could not reload .*: System\.InvalidOperationException: Fixture load error"));
+                yield return Ui("再読み込み");
+                AssertReloadFailureTitle();
+
+                loadHook.SetValue(null, null);
+                var old = demo;
+                yield return Ui("再読み込み");
+                yield return Until(() => old == null, "retry loads the title", 6);
+                RebindPersistentScene();
+                AssertTitleOpening();
+            }
+            finally
+            {
+                loadHook.SetValue(null, null);
+                ResetExhibitionFixture();
+            }
+        }
+
+        private void AssertReloadFailureTitle()
+        {
+            Assert.That(CampaignSaveTests.Field<bool>(demo, "reloading"), Is.False);
+            Assert.That(Flag("IsPaused"), Is.True);
+            Assert.That(Flag("IsTransitioning"), Is.False);
+            Assert.That(Time.timeScale, Is.Zero);
+            Assert.That(CampaignSaveTests.Field<string>(demo, "page"), Is.EqualTo("Title"));
+            Assert.That(HasExhibitionText("読み込みに失敗しました。再読み込みをお試しください。"), Is.True);
+        }
 
         [UnityTest, Category(SlowCategory), Category(RealTimeCategory), Timeout(240000)]
         public IEnumerator Exhibition_ZeroToTwoAndClear_UseInputSystem()
@@ -52,7 +122,10 @@ namespace GraduationProject.Tests
                 TestContext.WriteLine($"Automatic return from clear took {elapsed:F2}s.");
                 RebindPersistentScene();
                 yield return null;
+                AssertTitleOpening();
+                yield return SkipTitleForMenu();
                 AssertExhibitionTitle();
+                yield return AssertTitleStartsZero();
             }
             finally { ResetExhibitionFixture(); }
         }
@@ -139,6 +212,8 @@ namespace GraduationProject.Tests
                 yield return Until(() => old == null, "title scene loads");
                 RebindPersistentScene();
                 yield return null;
+                AssertTitleOpening();
+                yield return SkipTitleForMenu();
                 AssertExhibitionTitle();
                 yield return Ui("はじめる");
                 double began = Time.timeAsDouble;
@@ -211,6 +286,8 @@ namespace GraduationProject.Tests
             try
             {
                 yield return LoadPersistentScene();
+                AssertTitleOpening();
+                yield return SkipTitleForMenu();
                 AssertExhibitionTitle();
                 timings = UnityEngine.Object.Instantiate(CampaignSaveTests.Field<UnityEngine.Object>(demo, "exhibition"));
                 using (var data = new SerializedObject(timings))
@@ -247,10 +324,13 @@ namespace GraduationProject.Tests
                 yield return Until(() => old == null, "timeout from pause returns to title");
                 RebindPersistentScene();
                 yield return null;
+                AssertTitleOpening();
+                yield return SkipTitleForMenu();
                 AssertExhibitionTitle();
                 Assert.That(File.ReadAllText(progress), Is.EqualTo(existing));
                 Assert.That(File.GetLastWriteTimeUtc(progress), Is.EqualTo(before));
                 Assert.That(Directory.GetFiles(saveDirectory), Is.EqualTo(new[] { progress }));
+                yield return AssertTitleStartsZero();
             }
             finally
             {
@@ -277,6 +357,7 @@ namespace GraduationProject.Tests
 
         private IEnumerator PlayExhibitionZero(Action<Component> setPlan = null)
         {
+            yield return SkipTitleForMenu();
             AssertExhibitionTitle();
             yield return Ui("はじめる");
             yield return Until(() => !Flag("IsTransitioning"), "exhibition introduction opens");

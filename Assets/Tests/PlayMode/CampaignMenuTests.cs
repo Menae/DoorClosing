@@ -70,6 +70,7 @@ namespace GraduationProject.Tests
    Assert.That(Flag("IsPaused"),Is.True); Assert.That(Elapsed,Is.EqualTo(paused).Within(.1));
    Assert.That(AudioListener.volume,Is.EqualTo(volume).Within(.001));
    Assert.That(CampaignSaveTests.Field<int>(Progress,"deaths"),Is.EqualTo(3));
+   yield return SkipTitleForMenu();
    ScreenCapture.CaptureScreenshot(Path.Combine(saveDirectory,"continue-title.png")); yield return null;
    yield return Ui("続きから"); yield return Until(()=>!Flag("IsTransitioning"),"second resume");
    Assert.That(StoryInt(Find("HomecomingCampaign"),"CurrentNight"),Is.EqualTo(2));
@@ -83,10 +84,11 @@ namespace GraduationProject.Tests
   {
    Directory.CreateDirectory(saveDirectory); string path=Path.Combine(saveDirectory,"progress.json"); File.WriteAllText(path,"unknown saved data");
    yield return LoadPersistentScene();
+   yield return SkipTitleForMenu();
    var buttons=UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None);
    Assert.That(buttons.Any(b=>b.name=="はじめる"),Is.True);
    Assert.That(buttons.Any(b=>b.name=="続きから"),Is.False);
-   yield return Ui("設定"); yield return Ui("戻る");
+   yield return Ui("設定"); yield return Ui("戻る"); yield return SkipTitleForMenu();
    Assert.That(File.ReadAllText(path),Is.EqualTo("unknown saved data"));
    ScreenCapture.CaptureScreenshot(Path.Combine(saveDirectory,"unreadable-title.png")); yield return null;
   }
