@@ -8,6 +8,8 @@ using UnityEngine.UI;
 public sealed partial class DemoSession
 {
     [SerializeField] private EditableNotice exhibitionNotice;
+    [SerializeField] private EntranceAccessController exhibitionEntrance;
+    [SerializeField] private Light exhibitionMailboxLight, exhibitionCallLight, exhibitionHomeLight;
     private HomecomingExhibition exhibition;
     private CampaignSaveStore exhibitionStore;
     private CampaignSaveStore.ProfileData ownerProfile;
@@ -18,6 +20,12 @@ public sealed partial class DemoSession
     private bool visitorSettingsChanged;
     private GameObject idleWarning;
     private double lastActivity, clearStarted;
+    private enum IntroductionHint { None, Mailbox, Keypad, Call, Home }
+    private IntroductionHint pendingHint, visibleHint;
+    private float hintElapsed;
+    private Light hintLight;
+    private float hintLightIntensity;
+    internal static bool HideMarkersDuringIntroductionHint => instance != null && instance.visibleHint != IntroductionHint.None;
 
 #if UNITY_EDITOR
     internal static string TestExhibitionSettingsDirectory;
@@ -64,6 +72,7 @@ public sealed partial class DemoSession
     private void InitializeExhibitionSettings()
     {
         var defaults = CampaignSaveStore.ProfileData.Defaults(fov);
+        defaults.volume = .8f;
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
         defaults.displaySet = defaults.fullscreen = true;
         defaults.width = HomecomingExhibition.MacWidth;
@@ -143,7 +152,7 @@ public sealed partial class DemoSession
             copy += "\n\n" + W("exhibition.notice.runaway", "走行中に表示が8を越えたら「非常停止」を押してください。");
             break;
         }
-        exhibitionNotice.ShowOverride(W("exhibition.notice.heading", "お降りの際のお願い"), copy);
+        exhibitionNotice.ShowOverride(W("exhibition.notice.heading", "お降りの際のお願い"), copy, .22f);
     }
 
     private void ShowExhibitionClear()
@@ -166,6 +175,11 @@ public sealed partial class DemoSession
             mouse.rightButton.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame ||
             mouse.forwardButton.wasPressedThisFrame || mouse.backButton.wasPressedThisFrame);
         double now = Time.unscaledTimeAsDouble;
+        bool activity = (keyboard != null && (keyboard.anyKey.isPressed || keyboard.anyKey.wasPressedThisFrame)) ||
+            mousePress || (mouse != null && (mouse.delta.ReadValue() != Vector2.zero ||
+                mouse.scroll.ReadValue() != Vector2.zero));
+        TickTitleDoors(now, activity);
+        TickIntroductionHint();
         if (ownerSaveAt >= 0 && now >= ownerSaveAt) FlushOwnerSettings();
         if (page == "Title" && keyboard != null && keyboard.shiftKey.isPressed && keyboard.oKey.isPressed)
         {
@@ -191,10 +205,7 @@ public sealed partial class DemoSession
         if ((page == "Title" && !visitorSettingsChanged) || page == "ExhibitionOwner" ||
             (page == "Resolutions" && resolutionsFromOwner)) return false;
 
-        if ((keyboard != null && (keyboard.anyKey.isPressed || keyboard.anyKey.wasPressedThisFrame)) ||
-            mousePress || (mouse != null && (mouse.delta.ReadValue() != Vector2.zero ||
-                mouse.scroll.ReadValue() != Vector2.zero)))
-            lastActivity = now;
+        if (activity) lastActivity = now;
 
         double idle = now - lastActivity;
         if (idle >= exhibition.IdleSeconds)
@@ -210,6 +221,66 @@ public sealed partial class DemoSession
         }
         SetIdleWarning(page != "Title" && exhibition.IdleWarningSeconds > 0 && idle >= exhibition.IdleSeconds - exhibition.IdleWarningSeconds);
         return false;
+    }
+
+    private IntroductionHint FindIntroductionHint()
+    {
+        if (!exhibitionEntrance.MailboxInspected) return IntroductionHint.Mailbox;
+        if (exhibitionEntrance.WaitingForNumber) return IntroductionHint.Keypad;
+        if (!exhibitionEntrance.DoorOpen) return IntroductionHint.None;
+        if (journey.State == NormalJourneyController.JourneyState.WaitingForCall) return IntroductionHint.Call;
+        if (journey.State == NormalJourneyController.JourneyState.Arrived && exhibitionHomeLight != null &&
+            Vector2.Distance(new Vector2(player.transform.position.x, player.transform.position.z),
+                new Vector2(exhibitionHomeLight.transform.position.x, exhibitionHomeLight.transform.position.z)) > 1.9f)
+            return IntroductionHint.Home;
+        return IntroductionHint.None;
+    }
+
+    private void TickIntroductionHint()
+    {
+        if (!introduction || campaign.CurrentNight != 0 || transition || menuOpen || exhibitionEntrance == null) return;
+        var next = FindIntroductionHint();
+        if (next != pendingHint)
+        {
+            SetIntroductionHint(IntroductionHint.None);
+            pendingHint = next;
+            hintElapsed = 0;
+        }
+        if (next == IntroductionHint.None) return;
+        hintElapsed += Time.deltaTime;
+        if (hintElapsed < exhibition.IntroductionHintSeconds) return;
+        SetIntroductionHint(next);
+        if (hintLight != null)
+        {
+            float phase = (hintElapsed - exhibition.IntroductionHintSeconds) * (2 * Mathf.PI / 3f);
+            hintLight.intensity = hintLightIntensity * (.65f - .35f * Mathf.Cos(phase));
+        }
+    }
+
+    private void SetIntroductionHint(IntroductionHint next)
+    {
+        if (next == visibleHint) return;
+        if (hintLight != null)
+        {
+            hintLight.enabled = false;
+            hintLight.intensity = hintLightIntensity;
+        }
+        if (visibleHint == IntroductionHint.Keypad) exhibitionEntrance.SetNumberHint(null);
+        visibleHint = next;
+        hintLight = next switch
+        {
+            IntroductionHint.Mailbox => exhibitionMailboxLight,
+            IntroductionHint.Call => exhibitionCallLight,
+            IntroductionHint.Home => exhibitionHomeLight,
+            _ => null
+        };
+        if (next == IntroductionHint.Keypad)
+            exhibitionEntrance.SetNumberHint(W("exhibition.hint.keypad", "部屋番号を入力"));
+        if (hintLight != null)
+        {
+            hintLightIntensity = hintLight.intensity;
+            hintLight.enabled = true;
+        }
     }
 
     private static bool AnyKeyPressed(Keyboard keyboard)

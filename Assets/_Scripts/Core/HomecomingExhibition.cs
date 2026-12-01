@@ -22,12 +22,18 @@ public sealed class HomecomingExhibition : ScriptableObject
     [SerializeField, Min(0)] private float idleWarningSeconds = 10f;
     [SerializeField, Min(0)] private float clearSeconds = 15f;
     [SerializeField, Min(0)] private float clearInputDelay = 3f;
+    [SerializeField, Range(3, 4)] private float nightTitleSeconds = 3.5f;
+    [SerializeField, Min(0)] private float introductionHintSeconds = 20f;
+    [SerializeField, Min(1)] private float titleIdleSeconds = 60f;
 
     public int NightCount => encountersPerNight.Length;
     internal float IdleSeconds => idleSeconds;
     internal float IdleWarningSeconds => Mathf.Min(idleWarningSeconds, idleSeconds);
     internal float ClearSeconds => clearSeconds;
     internal float ClearInputDelay => Mathf.Min(clearInputDelay, clearSeconds);
+    internal float NightTitleSeconds => nightTitleSeconds;
+    internal float IntroductionHintSeconds => introductionHintSeconds;
+    internal float TitleIdleSeconds => titleIdleSeconds;
 
 #if UNITY_EDITOR
     // Kept across a scene reload in preview, omitted from both shipping Players.

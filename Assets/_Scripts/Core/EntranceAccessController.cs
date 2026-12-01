@@ -15,14 +15,37 @@ public sealed class EntranceAccessController : MonoBehaviour
     [SerializeField] private AudioClip keySound;
     [SerializeField] private AudioClip doorSound;
     [SerializeField, Range(0, 1)] private float doorVolume = .025f;
+    [SerializeField, Range(0, 1)] private float exhibitionDoorVolume = .12f;
     private AudioSource audioSource;
     private AudioClip generatedKeySound;
     private string entered = "";
     private bool rejecting;
+    private string displayBeforeHint;
+    private float fontSizeBeforeHint;
     public bool MailboxInspected { get; private set; }
     public bool Unlocked { get; private set; }
     public bool DoorOpen { get; private set; }
     public string EnteredNumber => entered;
+    internal bool WaitingForNumber => MailboxInspected && !Unlocked && !rejecting && entered.Length == 0;
+
+    internal void SetNumberHint(string hint)
+    {
+        if (display == null) return;
+        if (hint == null)
+        {
+            if (displayBeforeHint == null) return;
+            display.text = displayBeforeHint;
+            display.fontSize = fontSizeBeforeHint;
+            displayBeforeHint = null;
+            return;
+        }
+        if (!WaitingForNumber || displayBeforeHint != null || hint.Length == 0) return;
+        displayBeforeHint = display.text;
+        fontSizeBeforeHint = display.fontSize;
+        float width = display.GetPreferredValues(hint, Mathf.Infinity, Mathf.Infinity).x;
+        display.fontSize *= Mathf.Min(1f, display.rectTransform.rect.width * .92f / Mathf.Max(.001f, width));
+        display.text = hint;
+    }
 
     private void Awake()
     {
@@ -73,6 +96,7 @@ public sealed class EntranceAccessController : MonoBehaviour
     internal void Press(string symbol)
     {
         if (!CanUse(EntranceControl.Kind.Key)) return;
+        SetNumberHint(null);
         if (keySound != null) audioSource.PlayOneShot(keySound, keyVolume);
         if (symbol == "C") { entered = ""; Draw("---", Color.white); return; }
         if (symbol.Length != 1 || symbol[0] < '0' || symbol[0] > '9') return;
@@ -97,7 +121,8 @@ public sealed class EntranceAccessController : MonoBehaviour
 
     private IEnumerator OpenDoors()
     {
-        if (doorSound != null) audioSource.PlayOneShot(doorSound, doorVolume);
+        if (doorSound != null)
+            audioSource.PlayOneShot(doorSound, HomecomingExhibition.Enabled ? exhibitionDoorVolume : doorVolume);
         Vector3 left = leftDoor.localPosition, right = rightDoor.localPosition;
         float time = 0;
         while (time < doorSeconds)

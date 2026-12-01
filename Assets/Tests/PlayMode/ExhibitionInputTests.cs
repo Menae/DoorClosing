@@ -346,48 +346,112 @@ namespace GraduationProject.Tests
             }
         }
 
-        private IEnumerator PlayExhibitionThroughSecondNight()
+        private IEnumerator PlayExhibitionThroughSecondNight(bool verifyOrientation = false)
         {
-            yield return PlayExhibitionZero();
+            yield return PlayExhibitionZero(verifyOrientation && IsOrientationCaptureRequested
+                ? SetExhibitionReadabilityPlan : null, verifyOrientation);
             var story = Find("HomecomingCampaign");
             for (int night = 1; night <= 2; night++)
             {
                 Assert.That(StoryInt(story, "CurrentNight"), Is.EqualTo(night));
+                if (verifyOrientation)
+                {
+                    yield return WaitUnscaled(1.5f);
+                    Assert.That(VisibleIntroductionHint, Is.EqualTo("None"));
+                    Assert.That(HasExhibitionText("部屋番号を入力"), Is.False);
+                    var notice = CampaignSaveTests.Field<Component>(demo, "exhibitionNotice");
+                    yield return CaptureNotice(CampaignSaveTests.Field<TMP_Text>(notice, "bodyView"), $"night-{night}-notice.png");
+                }
                 yield return BoardFromHall();
                 Assert.That(StoryInt(story, "HomeRide"), Is.EqualTo(night + 1));
                 yield return VerifyPhysicalArrivals(story, night + 1, recoverHijack: false);
                 yield return EnterExhibitionHome();
                 if (night == 1)
+                {
+                    if (verifyOrientation) yield return VerifyExhibitionNightTitle(2);
                     yield return Until(() => StoryInt(story, "CurrentNight") == 2 && !Flag("IsTransitioning"), "night two starts");
+                }
             }
         }
 
-        private IEnumerator PlayExhibitionZero(Action<Component> setPlan = null)
+        private IEnumerator PlayExhibitionZero(Action<Component> setPlan = null, bool verifyOrientation = false)
         {
             yield return SkipTitleForMenu();
             AssertExhibitionTitle();
+            if (verifyOrientation)
+            {
+                yield return CaptureOrientation("title.png");
+                yield return Ui("設定");
+                yield return CaptureOrientation("settings.png");
+                yield return Ui("戻る");
+            }
             yield return Ui("はじめる");
+            if (verifyOrientation) yield return VerifyExhibitionNightTitle(0);
             yield return Until(() => !Flag("IsTransitioning"), "exhibition introduction opens");
             var story = Find("HomecomingCampaign");
             setPlan?.Invoke(story);
+            if (verifyOrientation)
+            {
+                Assert.That(VisibleIntroductionHint, Is.EqualTo("None"), "The handoff does not immediately highlight the mailbox.");
+                yield return WaitForHint("Mailbox", "exhibitionMailboxLight");
+                yield return CaptureNotice(FindSceneText("部屋番号_805"), "mailbox-hint.png", Vector3.right);
+            }
             yield return WalkTo(new Vector3(-2.05f, .95f, Control("805_郵便受け").z));
             yield return ClickAt(Control("805_郵便受け"));
+            if (verifyOrientation) Assert.That(HintLight("exhibitionMailboxLight").enabled, Is.False);
             yield return WalkTo(new Vector3(1.48f, .95f, -6.2f));
-            foreach (string digit in new[] { "8", "0", "5" }) yield return ClickAt(Control("EntranceKey_" + digit));
+            if (verifyOrientation)
+            {
+                yield return WaitForHint("Keypad");
+                Assert.That(HasExhibitionText("部屋番号を入力"), Is.True);
+                yield return CaptureNotice(FindSceneText("入力番号"), "keypad-hint.png");
+            }
+            yield return ClickAt(Control("EntranceKey_8"));
+            if (verifyOrientation)
+            {
+                Assert.That(VisibleIntroductionHint, Is.EqualTo("None"));
+                Assert.That(FindSceneText("入力番号").text, Is.EqualTo("8--"));
+            }
+            foreach (string digit in new[] { "0", "5" }) yield return ClickAt(Control("EntranceKey_" + digit));
             var access = Find("EntranceAccessController");
             yield return Until(() => (bool)CampaignSaveTests.Get(access, "DoorOpen"), "entrance doors open");
             yield return WalkTo(new Vector3(0, .95f, -6.2f));
             yield return WalkTo(new Vector3(0, .95f, -3.5f));
-            yield return BoardFromHall();
+            if (verifyOrientation)
+            {
+                yield return CaptureNotice(FindSceneText("Body", "01_帰宅の手順_文章編集"), "lobby-notice.png");
+                yield return WaitForHint("Call", "exhibitionCallLight");
+                yield return CaptureNotice(FindSceneText("CallLegend"), "call-hint.png");
+                yield return BoardCabin();
+                Assert.That(HintLight("exhibitionCallLight").enabled, Is.False);
+                var cabinNotice = fixtureScene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<MeshRenderer>())
+                    .Single(r => r.name == "Notice" && r.sharedMaterial != null && r.sharedMaterial.name == "VIS003Notice");
+                yield return CaptureNoticeAt(cabinNotice.transform, "cabin-notice.png");
+                yield return ClickAt(Control("Floor8"));
+                yield return WaitState("Travelling");
+            }
+            else yield return BoardFromHall();
             yield return WaitState("Arrived");
             Assert.That(StoryInt(story, "HomeRide"), Is.EqualTo(1));
-            yield return EnterExhibitionHome();
+            if (verifyOrientation)
+            {
+                yield return WaitForHint("Home", "exhibitionHomeLight");
+                yield return CaptureNotice(FindSceneText("室番号_805"), "home-hint.png", Vector3.forward);
+            }
+            yield return EnterExhibitionHome(verifyOrientation);
+            if (verifyOrientation)
+            {
+                yield return VerifyExhibitionNightTitle(1);
+            }
             yield return Until(() => StoryInt(story, "CurrentNight") == 1 && !Flag("IsTransitioning"), "night one starts");
         }
 
-        private IEnumerator EnterExhibitionHome()
+        private IEnumerator EnterExhibitionHome(bool verifyHintClears = false)
         {
             yield return WalkTo(new Vector3(0, .95f, -10.7f));
+            if (verifyHintClears)
+                Assert.That(HintLight("exhibitionHomeLight").enabled, Is.False, "Approaching 805 clears the cue.");
             yield return ClickAt(Control("HomeDoor"));
         }
 

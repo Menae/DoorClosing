@@ -61,9 +61,10 @@ public sealed class NearbyInteractionMarkers : MonoBehaviour
     }
     private void LateUpdate()
     {
+        bool canShow = !DemoSession.BlocksGameplay && !DemoSession.HideMarkersDuringIntroductionHint;
         foreach (var item in marks)
         {
-            bool visible = !DemoSession.BlocksGameplay && item.target != null && item.target.isActiveAndEnabled &&
+            bool visible = canShow && item.target != null && item.target.isActiveAndEnabled &&
                 item.collider != null && item.collider.enabled && view != null;
             bool available = visible && (!item.target.TryGetComponent<EntranceControl>(out var entrance) || entrance.Available);
             Vector3 point = visible ? item.collider.bounds.center : Vector3.zero;

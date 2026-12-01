@@ -17,6 +17,7 @@ public sealed class EditableNotice : MonoBehaviour
     [SerializeField, HideInInspector] private TMP_Text bodyView;
     private bool pending;
     private string runtimeHeading, runtimeBody;
+    private float? runtimeBodySize;
 
     public string ContentId => contentId;
     public string Heading => heading;
@@ -43,13 +44,14 @@ public sealed class EditableNotice : MonoBehaviour
     {
         pending = false;
         Write(headingView, runtimeHeading ?? heading, headingSize);
-        Write(bodyView, runtimeBody ?? body, bodySize);
+        Write(bodyView, runtimeBody ?? body, runtimeBodySize ?? bodySize);
     }
 
-    internal void ShowOverride(string title, string copy)
+    internal void ShowOverride(string title, string copy, float bodyFontSize)
     {
         runtimeHeading = title;
         runtimeBody = copy;
+        runtimeBodySize = bodyFontSize;
         Apply();
     }
 

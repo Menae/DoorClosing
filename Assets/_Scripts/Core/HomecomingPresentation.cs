@@ -10,7 +10,7 @@ public sealed class HomecomingPresentation : MonoBehaviour
     [SerializeField, Min(0)] private float nightBlackSeconds = 2f;
     [SerializeField] private Transform followingNightStart;
     private Image cover;
-    private TMP_Text nightTitle;
+    private TMP_Text nightTitle, nightObjective;
     internal void PrepareFollowingNight(NormalJourneyController journey)
     {
         if (followingNightStart != null) journey.SetNightStartPose(followingNightStart.position, followingNightStart.rotation);
@@ -29,7 +29,7 @@ public sealed class HomecomingPresentation : MonoBehaviour
         }
         cover.gameObject.SetActive(true); cover.color = Color.black;
     }
-    internal IEnumerator ShowNightTitle(string title, TMP_FontAsset font)
+    internal IEnumerator ShowNightTitle(string title, TMP_FontAsset font, string objective = null, float? seconds = null)
     {
         Cover();
         if (nightTitle == null)
@@ -43,9 +43,27 @@ public sealed class HomecomingPresentation : MonoBehaviour
             nightTitle.font = font;
         }
         nightTitle.text = title;
+        nightTitle.rectTransform.anchoredPosition = objective == null ? Vector2.zero : new Vector2(0, 32);
         nightTitle.gameObject.SetActive(true);
-        yield return new WaitForSeconds(nightBlackSeconds);
+        if (objective != null)
+        {
+            if (nightObjective == null)
+            {
+                nightObjective = new GameObject("展示版の目的", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TMP_Text>();
+                nightObjective.transform.SetParent(cover.transform, false);
+                nightObjective.rectTransform.sizeDelta = new Vector2(1200, 80);
+                nightObjective.rectTransform.anchoredPosition = new Vector2(0, -44);
+                nightObjective.alignment = TextAlignmentOptions.Center;
+                nightObjective.fontSize = 32;
+                nightObjective.raycastTarget = false;
+                nightObjective.font = font;
+            }
+            nightObjective.text = objective;
+            nightObjective.gameObject.SetActive(true);
+        }
+        yield return new WaitForSeconds(seconds ?? nightBlackSeconds);
         nightTitle.gameObject.SetActive(false);
+        if (nightObjective != null) nightObjective.gameObject.SetActive(false);
     }
     internal IEnumerator Reveal()
     {

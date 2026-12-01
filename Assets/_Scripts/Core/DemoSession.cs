@@ -182,13 +182,14 @@ public sealed partial class DemoSession : MonoBehaviour
     {
         transition = true;
         if (campaign != null && campaign.FullStory)
-            yield return opening.ShowNightTitle(GameTextCollection.NightName(this, 0), font);
+            yield return ShowNightTitle(0);
         yield return opening.Reveal();
         transition = false; blockedFrame = Time.frameCount;
     }
     private void AfterIntroduction()
     {
         if (reloading || !introduction || transition) return;
+        if (exhibition != null) SetIntroductionHint(IntroductionHint.None);
         if (exhibition != null && !campaign.HasFollowingNight) ShowExhibitionClear();
         else StartCoroutine(NextNight());
     }
@@ -208,7 +209,7 @@ public sealed partial class DemoSession : MonoBehaviour
             journey.RestartNightAtEntrance();
             if (!menuOpen) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
             if (campaign != null && campaign.FullStory)
-                yield return opening.ShowNightTitle(GameTextCollection.NightName(this, campaign.CurrentNight), font);
+                yield return ShowNightTitle(campaign.CurrentNight);
             yield return opening.Reveal();
             transition = false; blockedFrame = Time.frameCount;
             yield break;
@@ -226,6 +227,14 @@ public sealed partial class DemoSession : MonoBehaviour
         Heading(W("menu.NextNight.1", "翌夜"));
         Copy(W("menu.NextNight.2", "いつもの８階へ、帰りましょう。\n気になるときは、入口の掲示を読み返せます。"));
         Button(W("menu.NextNight.3", "夜を始める"), Resume);
+    }
+
+    private IEnumerator ShowNightTitle(int night)
+    {
+        string name = GameTextCollection.NightName(this, night);
+        if (exhibition == null) return opening.ShowNightTitle(name, font);
+        string instruction = W("exhibition.night.objective", "自宅がある8階に辿り着き、無事に帰宅してください。");
+        return opening.ShowNightTitle(name, font, instruction, exhibition.NightTitleSeconds);
     }
 
     private void AfterHome()

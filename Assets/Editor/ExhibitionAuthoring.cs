@@ -40,6 +40,9 @@ namespace GraduationProject.EditorTools
             var settings = campaignData.FindProperty("exhibition").objectReferenceValue as HomecomingExhibition;
             if (settings == null || sessionData.FindProperty("exhibitionNotice").objectReferenceValue == null)
                 throw new InvalidOperationException("The exhibition settings and lobby notice must be linked.");
+            foreach (var field in new[] { "exhibitionEntrance", "exhibitionMailboxLight", "exhibitionCallLight", "exhibitionHomeLight" })
+                if (sessionData.FindProperty(field).objectReferenceValue == null)
+                    throw new InvalidOperationException("Missing exhibition guidance reference: " + field);
             settings.Draw(new System.Random(0));
             return settings;
         }
@@ -73,7 +76,19 @@ namespace GraduationProject.EditorTools
             Link(UnityEngine.Object.FindFirstObjectByType<HomecomingCampaign>(), "exhibition", settings);
             var notice = UnityEngine.Object.FindObjectsByType<EditableNotice>(FindObjectsInactive.Include, FindObjectsSortMode.None)
                 .Single(entry => entry.gameObject.scene == scene && entry.ContentId == "Inspection");
-            Link(UnityEngine.Object.FindFirstObjectByType<DemoSession>(), "exhibitionNotice", notice);
+            var session = UnityEngine.Object.FindFirstObjectByType<DemoSession>();
+            Link(session, "exhibitionNotice", notice);
+
+            var sceneObjects = scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<Transform>(true)).ToArray();
+            var entrance = sceneObjects.Select(t => t.GetComponent<EntranceAccessController>()).Single(c => c != null);
+            var mail = sceneObjects.Single(t => t.name == "805_郵便受け").parent;
+            var call = sceneObjects.Single(t => t.name == "CallLegend");
+            var home = sceneObjects.Single(t => t.name == "NumberPlate805");
+            Link(session, "exhibitionEntrance", entrance);
+            LinkHintLight(session, "exhibitionMailboxLight", mail, mail.Find("番号プレート").position +
+                new Vector3(.17f, .035f, .055f), .24f, .22f);
+            LinkHintLight(session, "exhibitionCallLight", call, call.position + Vector3.back * .105f, .19f, .4f);
+            LinkHintLight(session, "exhibitionHomeLight", home, home.position + Vector3.forward * .24f, .75f, .55f);
 
             var authoring = scene.GetRootGameObjects().Single(go => go.name == "テキスト編集" &&
                 go.GetComponent<GameTextCollection>() != null);
@@ -85,6 +100,8 @@ namespace GraduationProject.EditorTools
                 group.SetParent(authoring.transform, false);
             }
             var copy = group.GetComponent<GameTextCollection>();
+            copy.Add("exhibition.night.objective", "夜の区切りに表示する目的", "自宅がある8階に辿り着き、無事に帰宅してください。");
+            copy.Add("exhibition.hint.keypad", "操作盤の手がかり", "部屋番号を入力");
             copy.Add("exhibition.clear.heading", "クリア画面の見出し", "クリア！");
             copy.Add("exhibition.clear.body", "クリア画面の本文", "感想をお願いします！");
             copy.Add("exhibition.idle.warning", "放置予告", "操作がないため、まもなくタイトルに戻ります");
@@ -98,6 +115,26 @@ namespace GraduationProject.EditorTools
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
+        }
+
+        private static void LinkHintLight(DemoSession session, string field, Transform fixture, Vector3 position,
+            float range, float intensity)
+        {
+            using var data = new SerializedObject(session);
+            var property = data.FindProperty(field);
+            var lamp = property.objectReferenceValue as Light;
+            if (lamp == null) lamp = new GameObject("展示用の手がかり照明", typeof(Light)).GetComponent<Light>();
+            lamp.enabled = false;
+            lamp.transform.SetParent(fixture, false);
+            lamp.transform.position = position;
+            lamp.type = LightType.Point;
+            lamp.lightmapBakeType = LightmapBakeType.Realtime;
+            lamp.shadows = LightShadows.None;
+            lamp.range = range;
+            lamp.intensity = intensity;
+            lamp.color = new Color(1f, .92f, .77f);
+            property.objectReferenceValue = lamp;
+            data.ApplyModifiedPropertiesWithoutUndo();
         }
 
         internal static void RequireSavedScene()

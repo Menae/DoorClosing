@@ -6,6 +6,8 @@ public sealed partial class DemoSession
 {
     [SerializeField] private HomecomingTitle titleShot;
     private bool titleOpening;
+    private bool titleDoorsCycling;
+    private double titleActivity;
     private GameObject titleSkip;
     private static readonly Color MenuDimmer = new(.018f, .025f, .022f, .96f);
     private static readonly Color TitleInk = new(.93f, .93f, .88f);
@@ -92,6 +94,7 @@ public sealed partial class DemoSession
 
     private void ShowTitleMenu()
     {
+        titleActivity = Time.unscaledTimeAsDouble;
         dimmer.color = new Color(.008f, .012f, .012f, .18f);
 
         var viewport = copyScroll.viewport;
@@ -134,6 +137,22 @@ public sealed partial class DemoSession
         footer.pivot = new Vector2(.5f, 0);
         footer.sizeDelta = new Vector2(-PlatePadding * 2, 28f);
         footer.anchoredPosition = new Vector2(0, 6f);
+    }
+
+    private void TickTitleDoors(double now, bool activity)
+    {
+        if (page != "Title" || titleShot == null || reloadFailed) return;
+        if (activity) titleActivity = now;
+        if (titleDoorsCycling)
+        {
+            if (titleShot.AdvanceShot()) titleDoorsCycling = false;
+        }
+        else if (now - titleActivity >= exhibition.TitleIdleSeconds)
+        {
+            titleActivity = now;
+            titleDoorsCycling = true;
+            titleShot.StartDoorAnimation(1.45f);
+        }
     }
 
     private void CreateTitlePlate()
@@ -197,6 +216,11 @@ public sealed partial class DemoSession
     private void ResetTitleLayout()
     {
         titleOpening = false;
+        if (titleDoorsCycling)
+        {
+            titleShot.FinishShot(false);
+            titleDoorsCycling = false;
+        }
         titleShot.StopAnnouncement();
         if (titleSkip != null) titleSkip.SetActive(false);
         dimmer.color = MenuDimmer;

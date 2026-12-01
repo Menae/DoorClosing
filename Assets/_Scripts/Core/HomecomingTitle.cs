@@ -25,6 +25,7 @@ public sealed class HomecomingTitle : MonoBehaviour
     private Volume grade;
     private VolumeProfile gradeProfile;
     private double shotStarted;
+    private float openingSeconds;
 
     internal void BeginShot(Camera gameplayView)
     {
@@ -59,21 +60,32 @@ public sealed class HomecomingTitle : MonoBehaviour
             HideDoor(leftDoor);
             HideDoor(rightDoor);
         }
-        StopAnnouncement();
-        shotStarted = Time.unscaledTimeAsDouble;
-        PositionDoors(0f);
+        StartDoorAnimation(0f);
         leftVisual.gameObject.SetActive(true);
         rightVisual.gameObject.SetActive(true);
         grade.enabled = true;
         titleCamera.enabled = true;
     }
 
+    internal void StartDoorAnimation(float opening)
+    {
+        StopAnnouncement();
+        shotStarted = Time.unscaledTimeAsDouble;
+        openingSeconds = opening;
+        PositionDoors(opening > 0 ? 1f : 0f);
+    }
+
     internal bool AdvanceShot()
     {
         float elapsed = (float)(Time.unscaledTimeAsDouble - shotStarted);
-        float closed = Mathf.Clamp01((elapsed - openSeconds) / closingSeconds);
-        PositionDoors(Mathf.SmoothStep(0f, 1f, closed));
-        return closed >= 1f;
+        if (elapsed < openingSeconds)
+        {
+            PositionDoors(Mathf.SmoothStep(1f, 0f, elapsed / openingSeconds));
+            return false;
+        }
+        float progress = Mathf.Clamp01((elapsed - openingSeconds - openSeconds) / closingSeconds);
+        PositionDoors(Mathf.SmoothStep(0f, 1f, progress));
+        return progress >= 1f;
     }
 
     internal void FinishShot(bool playAnnouncement)
