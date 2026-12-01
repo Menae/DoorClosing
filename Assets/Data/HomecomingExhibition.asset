@@ -45,3 +45,6 @@ MonoBehaviour:
   idleWarningSeconds: 10
   clearSeconds: 15
   clearInputDelay: 3
+  nightTitleSeconds: 3.5
+  introductionHintSeconds: 20
+  titleIdleSeconds: 60

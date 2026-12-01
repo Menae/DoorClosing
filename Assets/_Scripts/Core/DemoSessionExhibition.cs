@@ -25,7 +25,9 @@ public sealed partial class DemoSession
     private float hintElapsed;
     private Light hintLight;
     private float hintLightIntensity;
-    internal static bool HideMarkersDuringIntroductionHint => instance != null && instance.visibleHint != IntroductionHint.None;
+    private const float OwnerIdleSeconds = 60f;
+    private bool IsOwnerPage => page is "ExhibitionOwner" or "ExhibitionQuit" ||
+        (page == "Resolutions" && resolutionsFromOwner);
 
 #if UNITY_EDITOR
     internal static string TestExhibitionSettingsDirectory;
@@ -106,7 +108,7 @@ public sealed partial class DemoSession
         ownerSaveWarning = null;
         ShowOwnerSaveWarning();
         Button(W("menu.ShowSettings.11", "戻る"), CloseOwnerSettings);
-        Button(W("exhibition.owner.quit", "終了"), RequestExhibitionQuit);
+        Button(W("exhibition.owner.quit", "終了"), ConfirmExhibitionQuit);
     }
 
     private void ShowOwnerSaveWarning()
@@ -128,12 +130,21 @@ public sealed partial class DemoSession
     private void CloseOwnerSettings()
     {
         FlushOwnerSettings();
+        SetIdleWarning(false);
         ShowTitle();
+    }
+
+    private void ConfirmExhibitionQuit()
+    {
+        Clear("ExhibitionQuit");
+        Heading(W("exhibition.owner.quitPrompt", "本当に終了しますか？"));
+        Button(W("exhibition.owner.quitConfirm", "終了する"), RequestExhibitionQuit);
+        Button(W("menu.ShowSettings.11", "戻る"), DrawOwnerSettings);
     }
 
     private void RequestExhibitionQuit()
     {
-        if (page != "ExhibitionOwner") return;
+        if (page != "ExhibitionQuit") return;
         FlushOwnerSettings();
         ownerQuitRequested = true;
 #if !UNITY_EDITOR
@@ -187,6 +198,7 @@ public sealed partial class DemoSession
             if (now - ownerHoldStarted >= 2)
             {
                 RestoreOwnerSettings();
+                lastActivity = now;
                 DrawOwnerSettings();
                 ownerHoldStarted = -1;
                 return true;
@@ -202,15 +214,17 @@ public sealed partial class DemoSession
                 Restart();
             return true;
         }
-        if ((page == "Title" && !visitorSettingsChanged) || page == "ExhibitionOwner" ||
-            (page == "Resolutions" && resolutionsFromOwner)) return false;
+        if (page == "Title" && !visitorSettingsChanged) return false;
 
         if (activity) lastActivity = now;
 
         double idle = now - lastActivity;
-        if (idle >= exhibition.IdleSeconds)
+        bool ownerPage = IsOwnerPage;
+        float timeout = ownerPage ? OwnerIdleSeconds : exhibition.IdleSeconds;
+        if (idle >= timeout)
         {
-            if (page == "Title") RestoreOwnerSettings();
+            if (ownerPage) CloseOwnerSettings();
+            else if (page == "Title") RestoreOwnerSettings();
             else if (page == "Settings" && settingsFromTitle)
             {
                 RestoreOwnerSettings();
@@ -219,7 +233,8 @@ public sealed partial class DemoSession
             else Restart();
             return true;
         }
-        SetIdleWarning(page != "Title" && exhibition.IdleWarningSeconds > 0 && idle >= exhibition.IdleSeconds - exhibition.IdleWarningSeconds);
+        SetIdleWarning(page != "Title" && exhibition.IdleWarningSeconds > 0 &&
+            idle >= timeout - Mathf.Min(exhibition.IdleWarningSeconds, timeout));
         return false;
     }
 

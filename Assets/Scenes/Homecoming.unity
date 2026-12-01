@@ -95442,6 +95442,14 @@ MonoBehaviour:
     label: "\u64CD\u4F5C\u76E4\u306E\u624B\u304C\u304B\u308A"
     value: "\u90E8\u5C4B\u756A\u53F7\u3092\u5165\u529B"
     target: {fileID: 0}
+  - key: exhibition.owner.quitPrompt
+    label: "\u6301\u3061\u4E3B\u306E\u7D42\u4E86\u78BA\u8A8D"
+    value: "\u672C\u5F53\u306B\u7D42\u4E86\u3057\u307E\u3059\u304B\uFF1F"
+    target: {fileID: 0}
+  - key: exhibition.owner.quitConfirm
+    label: "\u6301\u3061\u4E3B\u306E\u7D42\u4E86\u78BA\u8A8D\u30DC\u30BF\u30F3"
+    value: "\u7D42\u4E86\u3059\u308B"
+    target: {fileID: 0}
   notices: []
 --- !u!1 &1245684885
 GameObject:
@@ -134537,8 +134545,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1729073994}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.12599975, y: 0.013999939, z: -0.17800012}
+  m_LocalRotation: {x: -0.06611751, y: 0.06670841, z: 0.0044302177, w: 0.9955696}
+  m_LocalPosition: {x: 0.1170004, y: -0.029999971, z: -0.26800004}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -134553,12 +134561,12 @@ Light:
   m_GameObject: {fileID: 1729073994}
   m_Enabled: 0
   serializedVersion: 12
-  m_Type: 2
+  m_Type: 0
   m_Color: {r: 1, g: 0.92, b: 0.77, a: 1}
-  m_Intensity: 0.22
-  m_Range: 0.24
-  m_SpotAngle: 30
-  m_InnerSpotAngle: 21.80208
+  m_Intensity: 0.42
+  m_Range: 0.58
+  m_SpotAngle: 38
+  m_InnerSpotAngle: 7.6
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -159637,8 +159645,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2028724308}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.00000011591959, y: 0, z: -34.285683}
+  m_LocalRotation: {x: 0.10134833, y: -0.00000004348632, z: 0.0000000044300763, w: 0.99485105}
+  m_LocalPosition: {x: 0.00000016421966, y: 1.0294125, z: -48.571453}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -159653,12 +159661,12 @@ Light:
   m_GameObject: {fileID: 2028724308}
   m_Enabled: 0
   serializedVersion: 12
-  m_Type: 2
+  m_Type: 0
   m_Color: {r: 1, g: 0.92, b: 0.77, a: 1}
-  m_Intensity: 0.55
-  m_Range: 0.75
-  m_SpotAngle: 30
-  m_InnerSpotAngle: 21.80208
+  m_Intensity: 0.46
+  m_Range: 0.84
+  m_SpotAngle: 78
+  m_InnerSpotAngle: 15.6
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0

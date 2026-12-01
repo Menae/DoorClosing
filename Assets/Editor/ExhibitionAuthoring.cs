@@ -72,6 +72,14 @@ namespace GraduationProject.EditorTools
                 data.ApplyModifiedPropertiesWithoutUndo();
                 AssetDatabase.CreateAsset(settings, AssetPath);
             }
+            using (var data = new SerializedObject(settings))
+            {
+                data.FindProperty("nightTitleSeconds").floatValue = 3.5f;
+                data.FindProperty("introductionHintSeconds").floatValue = 20f;
+                data.FindProperty("titleIdleSeconds").floatValue = 60f;
+                data.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(settings);
+            }
 
             Link(UnityEngine.Object.FindFirstObjectByType<HomecomingCampaign>(), "exhibition", settings);
             var notice = UnityEngine.Object.FindObjectsByType<EditableNotice>(FindObjectsInactive.Include, FindObjectsSortMode.None)
@@ -85,10 +93,12 @@ namespace GraduationProject.EditorTools
             var call = sceneObjects.Single(t => t.name == "CallLegend");
             var home = sceneObjects.Single(t => t.name == "NumberPlate805");
             Link(session, "exhibitionEntrance", entrance);
-            LinkHintLight(session, "exhibitionMailboxLight", mail, mail.Find("番号プレート").position +
-                new Vector3(.17f, .035f, .055f), .24f, .22f);
+            var mailboxTarget = mail.Find("投函口").position + new Vector3(0f, -.025f, -.015f);
+            LinkHintLight(session, "exhibitionMailboxLight", mail, mailboxTarget + new Vector3(.26f, -.035f, -.035f),
+                .58f, .42f, mailboxTarget, 38f);
             LinkHintLight(session, "exhibitionCallLight", call, call.position + Vector3.back * .105f, .19f, .4f);
-            LinkHintLight(session, "exhibitionHomeLight", home, home.position + Vector3.forward * .24f, .75f, .55f);
+            LinkHintLight(session, "exhibitionHomeLight", home, home.position + new Vector3(0f, .07f, .34f),
+                .84f, .46f, home.position, 78f);
 
             var authoring = scene.GetRootGameObjects().Single(go => go.name == "テキスト編集" &&
                 go.GetComponent<GameTextCollection>() != null);
@@ -102,6 +112,8 @@ namespace GraduationProject.EditorTools
             var copy = group.GetComponent<GameTextCollection>();
             copy.Add("exhibition.night.objective", "夜の区切りに表示する目的", "自宅がある8階に辿り着き、無事に帰宅してください。");
             copy.Add("exhibition.hint.keypad", "操作盤の手がかり", "部屋番号を入力");
+            copy.Add("exhibition.owner.quitPrompt", "持ち主の終了確認", "本当に終了しますか？");
+            copy.Add("exhibition.owner.quitConfirm", "持ち主の終了確認ボタン", "終了する");
             copy.Add("exhibition.clear.heading", "クリア画面の見出し", "クリア！");
             copy.Add("exhibition.clear.body", "クリア画面の本文", "感想をお願いします！");
             copy.Add("exhibition.idle.warning", "放置予告", "操作がないため、まもなくタイトルに戻ります");
@@ -118,7 +130,7 @@ namespace GraduationProject.EditorTools
         }
 
         private static void LinkHintLight(DemoSession session, string field, Transform fixture, Vector3 position,
-            float range, float intensity)
+            float range, float intensity, Vector3? target = null, float spotAngle = 0)
         {
             using var data = new SerializedObject(session);
             var property = data.FindProperty(field);
@@ -127,7 +139,13 @@ namespace GraduationProject.EditorTools
             lamp.enabled = false;
             lamp.transform.SetParent(fixture, false);
             lamp.transform.position = position;
-            lamp.type = LightType.Point;
+            lamp.type = target.HasValue ? LightType.Spot : LightType.Point;
+            if (target.HasValue)
+            {
+                lamp.transform.rotation = Quaternion.LookRotation(target.Value - position);
+                lamp.spotAngle = spotAngle;
+                lamp.innerSpotAngle = spotAngle * .2f;
+            }
             lamp.lightmapBakeType = LightmapBakeType.Realtime;
             lamp.shadows = LightShadows.None;
             lamp.range = range;

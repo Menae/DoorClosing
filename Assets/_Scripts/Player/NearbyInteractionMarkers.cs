@@ -61,7 +61,7 @@ public sealed class NearbyInteractionMarkers : MonoBehaviour
     }
     private void LateUpdate()
     {
-        bool canShow = !DemoSession.BlocksGameplay && !DemoSession.HideMarkersDuringIntroductionHint;
+        bool canShow = !DemoSession.BlocksGameplay;
         foreach (var item in marks)
         {
             bool visible = canShow && item.target != null && item.target.isActiveAndEnabled &&

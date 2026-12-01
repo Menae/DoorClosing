@@ -105,6 +105,7 @@ public sealed partial class DemoSession : MonoBehaviour
             else if (page == "Pause") Resume();
             else if (page == "Settings") ShowPrevious();
             else if (page == "ExhibitionOwner") CloseOwnerSettings();
+            else if (page == "ExhibitionQuit") DrawOwnerSettings();
             else if (page == "Resolutions") BackFromResolutions();
         }
     }

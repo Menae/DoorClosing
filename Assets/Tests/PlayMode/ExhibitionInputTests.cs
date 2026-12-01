@@ -394,9 +394,17 @@ namespace GraduationProject.Tests
             {
                 Assert.That(VisibleIntroductionHint, Is.EqualTo("None"), "The handoff does not immediately highlight the mailbox.");
                 yield return WaitForHint("Mailbox", "exhibitionMailboxLight");
-                yield return CaptureNotice(FindSceneText("部屋番号_805"), "mailbox-hint.png", Vector3.right);
+                var plate = FindSceneText("部屋番号_805").transform;
+                var light = HintLight("exhibitionMailboxLight");
+                yield return CaptureHintPair("mailbox-start", light, plate);
+                yield return CaptureHintPair("mailbox-near", light, plate, plate.position + Vector3.right * .72f);
             }
             yield return WalkTo(new Vector3(-2.05f, .95f, Control("805_郵便受け").z));
+            if (verifyOrientation)
+            {
+                yield return Aim(Control("805_郵便受け"));
+                yield return Until(() => GameObject.Find("805_郵便受け_▲") != null, "the normal marker still appears with the delayed light");
+            }
             yield return ClickAt(Control("805_郵便受け"));
             if (verifyOrientation) Assert.That(HintLight("exhibitionMailboxLight").enabled, Is.False);
             yield return WalkTo(new Vector3(1.48f, .95f, -6.2f));
@@ -405,6 +413,8 @@ namespace GraduationProject.Tests
                 yield return WaitForHint("Keypad");
                 Assert.That(HasExhibitionText("部屋番号を入力"), Is.True);
                 yield return CaptureNotice(FindSceneText("入力番号"), "keypad-hint.png");
+                yield return ClickAt(Control("EntranceKey_C"));
+                Assert.That(HasExhibitionText("部屋番号を入力"), Is.True, "Cancel with an empty input keeps the keypad hint.");
             }
             yield return ClickAt(Control("EntranceKey_8"));
             if (verifyOrientation)
@@ -437,7 +447,14 @@ namespace GraduationProject.Tests
             if (verifyOrientation)
             {
                 yield return WaitForHint("Home", "exhibitionHomeLight");
-                yield return CaptureNotice(FindSceneText("室番号_805"), "home-hint.png", Vector3.forward);
+                if (IsOrientationCaptureRequested)
+                {
+                    yield return WalkTo(new Vector3(0, .95f, .7f));
+                    var plate = FindSceneText("室番号_805").transform;
+                    var light = HintLight("exhibitionHomeLight");
+                    yield return CaptureHintPair("home-landing", light, plate);
+                    yield return CaptureHintPair("home-near", light, plate, plate.position + Vector3.forward * 2.2f);
+                }
             }
             yield return EnterExhibitionHome(verifyOrientation);
             if (verifyOrientation)

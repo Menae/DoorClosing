@@ -17,6 +17,7 @@ namespace GraduationProject.Tests
  {
   private const string SlowCategory = "Slow";
   private const string RealTimeCategory = "RealTime";
+  private const string EnduranceCategory = "Endurance";
   private const float FastForward = 4f;
   // At Homecoming's 4 m/s sprint speed, each step stays inside the 0.24 m waypoint diameter.
   private const float MaxFastForwardStep = .05f;
@@ -45,7 +46,8 @@ namespace GraduationProject.Tests
    // The UI module also gates input on focus. InputTestFixture restores these isolated settings.
    InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
    var categories = TestContext.CurrentContext.Test.Properties["Category"];
-   gameSpeed = categories.Contains(SlowCategory) && !categories.Contains(RealTimeCategory) ? FastForward : 1f;
+   gameSpeed = (categories.Contains(SlowCategory) || categories.Contains(EnduranceCategory)) &&
+    !categories.Contains(RealTimeCategory) ? FastForward : 1f;
    if (gameSpeed > 1f)
    {
     // Leave room for the frame-by-frame input and coroutine steps in tight timing and walking checks.
@@ -69,11 +71,15 @@ namespace GraduationProject.Tests
   {
    try
    {
-    var fallback=SceneManager.CreateScene("DemoTestCleanup"); SceneManager.SetActiveScene(fallback);
-    if(fixtureScene.IsValid() && fixtureScene.isLoaded) yield return SceneManager.UnloadSceneAsync(fixtureScene);
+    if(fixtureScene.IsValid() && fixtureScene.isLoaded)
+    {
+     var fallback=SceneManager.CreateScene("DemoTestCleanup"); SceneManager.SetActiveScene(fallback);
+     yield return SceneManager.UnloadSceneAsync(fixtureScene);
+    }
    }
    finally
    {
+    RestoreEnduranceLogging();
     Time.timeScale = previousTimeScale;
     Time.fixedDeltaTime = previousFixedDeltaTime;
     Time.maximumDeltaTime = previousMaximumDeltaTime;

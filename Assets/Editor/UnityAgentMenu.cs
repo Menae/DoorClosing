@@ -155,7 +155,7 @@ namespace GraduationProject.EditorTools
         [MenuItem("Tools/Unity Agent/Run Input Regression Tests")]
         public static void RunInputTests()
         {
-            RunInputTests(null);
+            RunPlayModeTests(null, new[] { "!Endurance" });
         }
 
         public static void RunInputTests(string[] testNames)
@@ -164,11 +164,14 @@ namespace GraduationProject.EditorTools
         }
 
         [MenuItem("Tools/Unity Agent/Run Fast PlayMode Tests")]
-        public static void RunFastPlayModeTests() => RunPlayModeTests(null, new[] { "!Slow" });
+        public static void RunFastPlayModeTests() => RunPlayModeTests(null, new[] { "!Slow", "!Endurance" });
 
         // Fast-forwarded end-to-end tests; the real-time playthrough has its own menu for milestones.
         [MenuItem("Tools/Unity Agent/Run Slow PlayMode Tests")]
         public static void RunSlowPlayModeTests() => RunPlayModeTests(null, new[] { "Slow", "!RealTime" });
+
+        [MenuItem("Tools/Unity Agent/Run Exhibition Endurance Test")]
+        public static void RunExhibitionEnduranceTest() => RunPlayModeTests(null, new[] { "Endurance" });
 
         [MenuItem("Tools/Unity Agent/Run RealTime PlayMode Test")]
         public static void RunRealTimePlayModeTest() => RunPlayModeTests(null, new[] { "RealTime" });

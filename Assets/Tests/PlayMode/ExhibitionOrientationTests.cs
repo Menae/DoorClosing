@@ -20,6 +20,7 @@ namespace GraduationProject.Tests
     {
         private const string ExhibitionObjective = "自宅がある8階に辿り着き、無事に帰宅してください。";
         private const string ExhibitionCaptureFolder = "EXH-003.CaptureFolder";
+        private LogType? enduranceLogFilter;
         private static bool IsOrientationCaptureRequested =>
             !string.IsNullOrEmpty(SessionState.GetString(ExhibitionCaptureFolder, ""));
         private string VisibleIntroductionHint => CampaignSaveTests.Field<object>(demo, "visibleHint").ToString();
@@ -99,11 +100,11 @@ namespace GraduationProject.Tests
             finally { ResetExhibitionFixture(); }
         }
 
-        [UnityTest, Category(SlowCategory), Timeout(2400000)]
+        [UnityTest, Category(EnduranceCategory), Timeout(2400000)]
         public IEnumerator Exhibition_ThirtyClearAndIdleReturns_UseInputSystem()
         {
             const int repeats = 30;
-            const string folder = "artifacts/EXH-003";
+            const string folder = "artifacts/EXH-003/fix1";
             Directory.CreateDirectory(folder);
             var csv = Path.Combine(folder, "endurance.csv");
             File.WriteAllText(csv, "cycle,return,elapsed_seconds,unity_allocated_bytes,managed_live_bytes,scene_objects,materials,audioclips,render_textures\n");
@@ -111,11 +112,11 @@ namespace GraduationProject.Tests
             var idle = new List<EnduranceSample>();
             SessionState.SetBool(ExhibitionPreviewKey, true);
             double started = Time.realtimeSinceStartupAsDouble;
-            var originalLogFilter = Debug.unityLogger.filterLogType;
             try
             {
                 // The Editor and NUnit keep informational messages in memory. Keep warnings and errors
                 // visible while measuring the scene reloads independently of the growing log history.
+                enduranceLogFilter = Debug.unityLogger.filterLogType;
                 Debug.unityLogger.filterLogType = LogType.Warning;
                 yield return LoadPersistentScene();
                 for (int cycle = 1; cycle <= repeats; cycle++)
@@ -129,7 +130,7 @@ namespace GraduationProject.Tests
                     var before = demo;
                     yield return Escape();
                     yield return Until(() => before == null, "clear reload in cycle " + cycle, 10);
-                    yield return BindEnduranceTitle();
+                    yield return BindEnduranceTitle(cycle is 5 or 15 or 30);
                     clear.Add(RecordEnduranceSample(csv, cycle, "clear", started));
 
                     yield return Ui("はじめる");
@@ -147,7 +148,7 @@ namespace GraduationProject.Tests
             }
             finally
             {
-                Debug.unityLogger.filterLogType = originalLogFilter;
+                RestoreEnduranceLogging();
                 ResetExhibitionFixture();
             }
         }
@@ -159,12 +160,39 @@ namespace GraduationProject.Tests
             CampaignSaveTests.Set(journey, "returnTravelSeconds", 1f);
         }
 
-        private IEnumerator BindEnduranceTitle()
+        private void RestoreEnduranceLogging()
+        {
+            if (!enduranceLogFilter.HasValue) return;
+            Debug.unityLogger.filterLogType = enduranceLogFilter.Value;
+            enduranceLogFilter = null;
+        }
+
+        private IEnumerator BindEnduranceTitle(bool watchDoors = false)
         {
             RebindPersistentScene();
             yield return null;
             AssertTitleOpening();
-            yield return SkipTitleForMenu();
+            if (watchDoors)
+            {
+                Assert.That(EditorUtility.audioMasterMute, Is.True);
+                yield return Until(() => !TitleOpening, "the title closes and announces", 7f);
+                var voice = TitleShot.GetComponent<AudioSource>();
+                Assert.That(voice.isPlaying, Is.True);
+                yield return Until(() => !voice.isPlaying, "the first announcement finishes", 8f);
+                CampaignSaveTests.Set(demo, "titleActivity", Time.unscaledTimeAsDouble - 61d);
+                yield return Until(() => CampaignSaveTests.Field<bool>(demo, "titleDoorsCycling"), "idle title starts opening", 3f);
+                var left = CampaignSaveTests.Field<Transform>(TitleShot, "leftVisual");
+                var closed = CampaignSaveTests.Field<Transform>(TitleShot, "leftDoor").localPosition;
+                yield return Until(() => left.localPosition.x < closed.x - .02f, "idle title door moves", 3f);
+                yield return Until(() =>
+                {
+                    Assert.That(voice.isPlaying, Is.False);
+                    return !CampaignSaveTests.Field<bool>(demo, "titleDoorsCycling");
+                }, "the silent cycle finishes", 7f);
+                Assert.That(left.localPosition, Is.EqualTo(closed));
+                TestContext.WriteLine("Natural title announcement and silent idle cycle completed.");
+            }
+            else yield return SkipTitleForMenu();
             AssertExhibitionTitle();
             yield return null;
         }
@@ -187,8 +215,8 @@ namespace GraduationProject.Tests
             const long mib = 1024 * 1024;
             var early = samples.Skip(5).Take(5).ToArray();
             var late = samples.Skip(samples.Count - 5).ToArray();
-            Assert.That(late.Min(s => s.UnityBytes), Is.LessThanOrEqualTo(early.Max(s => s.UnityBytes) + 64 * mib));
-            Assert.That(late.Min(s => s.ManagedBytes), Is.LessThanOrEqualTo(early.Max(s => s.ManagedBytes) + 8 * mib));
+            Assert.That(late.Max(s => s.UnityBytes), Is.LessThanOrEqualTo(early.Max(s => s.UnityBytes) + 16 * mib));
+            Assert.That(late.Max(s => s.ManagedBytes), Is.LessThanOrEqualTo(early.Max(s => s.ManagedBytes) + 4 * mib));
             Assert.That(samples.Select(s => s.SceneObjects).Distinct().Count(), Is.EqualTo(1));
             Assert.That(late.Max(s => s.Materials), Is.LessThanOrEqualTo(early.Max(s => s.Materials) + 12));
             Assert.That(late.Max(s => s.AudioClips), Is.LessThanOrEqualTo(early.Max(s => s.AudioClips) + 4));
@@ -223,8 +251,6 @@ namespace GraduationProject.Tests
         {
             yield return Until(() => VisibleIntroductionHint == expected, "the delayed " + expected + " cue");
             if (lightField != null) Assert.That(HintLight(lightField).isActiveAndEnabled, Is.True);
-            yield return null;
-            Assert.That(HasExhibitionText("▲"), Is.False, "The delayed cue uses physical fixtures alone.");
         }
 
         private static void SetExhibitionReadabilityPlan(Component story)
@@ -262,6 +288,42 @@ namespace GraduationProject.Tests
             yield return CaptureOrientation(file);
             MoveCaptureFixture(oldPosition);
             yield return null;
+        }
+
+        private IEnumerator CaptureHintPair(string fileName, Light lamp, Transform target, Vector3? nearPosition = null)
+        {
+            if (!IsOrientationCaptureRequested) yield break;
+            var originalPosition = player.position;
+            float speed = Time.timeScale;
+            float elapsed = CampaignSaveTests.Field<float>(demo, "hintElapsed");
+            float wait = CampaignSaveTests.Field<float>(CampaignSaveTests.Field<Object>(demo, "exhibition"), "introductionHintSeconds");
+            try
+            {
+                if (nearPosition.HasValue)
+                {
+                    var position = nearPosition.Value;
+                    position.y = originalPosition.y;
+                    MoveCaptureFixture(position);
+                }
+                yield return Aim(target.position);
+                Time.timeScale = 0f;
+                CampaignSaveTests.Set(demo, "hintElapsed", wait + 1.5f);
+                lamp.enabled = false;
+                yield return null;
+                yield return CaptureOrientation(fileName + "-off.png");
+                yield return null;
+                lamp.enabled = true;
+                yield return null;
+                yield return CaptureOrientation(fileName + "-peak.png");
+                yield return null;
+            }
+            finally
+            {
+                Time.timeScale = speed;
+                CampaignSaveTests.Set(demo, "hintElapsed", elapsed);
+                lamp.enabled = true;
+                if (nearPosition.HasValue) MoveCaptureFixture(originalPosition);
+            }
         }
 
         private void MoveCaptureFixture(Vector3 position)

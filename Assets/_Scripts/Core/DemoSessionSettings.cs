@@ -12,7 +12,7 @@ public sealed partial class DemoSession
     private const string FpsFormat = "{0:F0} fps · 最大 {1:F1} ms";
     private static readonly string[] QualityNames = { "Low", "Medium", "High" };
     private bool settingsFromTitle, resolutionsFromOwner, displayFullscreen;
-    private Vector2Int displaySize;
+    private Vector2Int displaySize, defaultDisplaySize;
     private bool CurrentFullscreen
     {
         get
@@ -31,7 +31,10 @@ public sealed partial class DemoSession
     private void InitializeDisplaySettings()
     {
         displayFullscreen = Screen.fullScreen;
-        displaySize = new Vector2Int(Screen.width, Screen.height);
+        defaultDisplaySize = displaySize = new Vector2Int(Screen.width, Screen.height);
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+        if (exhibition != null) defaultDisplaySize = new Vector2Int(HomecomingExhibition.MacWidth, HomecomingExhibition.MacHeight);
+#endif
     }
 
     private void ApplyVisitorSettings(CampaignSaveStore.ProfileData profile)
@@ -143,7 +146,13 @@ public sealed partial class DemoSession
     {
         var profile = owner ? ownerProfile : save?.Profile;
         Button(W("menu.ShowSettings.7", "全画面／ウィンドウを切り替える"), () =>
-            ChangeDisplay(profile, owner, !CurrentFullscreen, displaySize));
+        {
+            bool fullscreen = !CurrentFullscreen;
+            var size = fullscreen ? displaySize : WindowSize(displaySize, MonitorSize(), DisplayModes());
+            ChangeDisplay(profile, owner, fullscreen, size);
+            if (owner) DrawOwnerSettings();
+            else DrawSettings();
+        });
         Button(ResolutionLabel(displaySize), () =>
         {
             resolutionsFromOwner = owner;
@@ -202,7 +211,8 @@ public sealed partial class DemoSession
         Clear("Resolutions");
         Heading(W("settings.resolution.heading", "解像度"));
         Button(W("menu.ShowSettings.11", "戻る"), BackFromResolutions);
-        var sizes = Screen.resolutions.Select(mode => new Vector2Int(mode.width, mode.height)).Distinct().ToArray();
+        var modes = DisplayModes();
+        var sizes = resolutionsFromOwner ? ExhibitionResolutionChoices(modes, MonitorSize(), defaultDisplaySize) : modes.ToArray();
         if (sizes.Length == 0) sizes = new[] { new Vector2Int(Screen.width, Screen.height) };
         if (first >= sizes.Length) first = 0;
         bool owner = resolutionsFromOwner;
@@ -221,6 +231,34 @@ public sealed partial class DemoSession
                 first / ResolutionsPerPage + 1, (sizes.Length + ResolutionsPerPage - 1) / ResolutionsPerPage);
             Button(label, () => ShowResolutions(first + ResolutionsPerPage));
         }
+    }
+
+    private static System.Collections.Generic.IEnumerable<Vector2Int> DisplayModes() =>
+        Screen.resolutions.Select(mode => new Vector2Int(mode.width, mode.height)).Distinct();
+
+    private static Vector2Int MonitorSize()
+    {
+        var mode = Screen.currentResolution;
+        return mode.width > 0 && mode.height > 0 ? new Vector2Int(mode.width, mode.height) :
+            new Vector2Int(Screen.width, Screen.height);
+    }
+
+    private static Vector2Int[] ExhibitionResolutionChoices(System.Collections.Generic.IEnumerable<Vector2Int> modes,
+        Vector2Int monitor, Vector2Int preferredDefault) =>
+        new[] { Vector2Int.Min(preferredDefault, monitor) }.Concat(modes
+            .Where(size => size.x <= monitor.x && size.y <= monitor.y)).Distinct().ToArray();
+
+    private static Vector2Int WindowSize(Vector2Int size, Vector2Int monitor,
+        System.Collections.Generic.IEnumerable<Vector2Int> modes)
+    {
+        if (size.x < monitor.x && size.y < monitor.y) return size;
+        var maximum = Vector2Int.Min(size, monitor);
+        var smaller = modes.Where(candidate => candidate.x < monitor.x && candidate.y < monitor.y &&
+                candidate.x <= maximum.x && candidate.y <= maximum.y)
+            .OrderByDescending(candidate => (long)candidate.x * candidate.y).FirstOrDefault();
+        if (smaller.x > 0 && smaller.y > 0) return smaller;
+        float scale = .85f * Mathf.Min((float)monitor.x / size.x, (float)monitor.y / size.y, 1f);
+        return new Vector2Int(Mathf.Max(1, (int)(size.x * scale)), Mathf.Max(1, (int)(size.y * scale)));
     }
 
     private void BackFromResolutions()

@@ -96,10 +96,15 @@ public sealed class EntranceAccessController : MonoBehaviour
     internal void Press(string symbol)
     {
         if (!CanUse(EntranceControl.Kind.Key)) return;
-        SetNumberHint(null);
         if (keySound != null) audioSource.PlayOneShot(keySound, keyVolume);
-        if (symbol == "C") { entered = ""; Draw("---", Color.white); return; }
+        if (symbol == "C")
+        {
+            entered = "";
+            if (displayBeforeHint == null) Draw("---", Color.white);
+            return;
+        }
         if (symbol.Length != 1 || symbol[0] < '0' || symbol[0] > '9') return;
+        SetNumberHint(null);
         entered += symbol;
         Draw(entered.PadRight(roomNumber.Length, '-'), Color.white);
         if (entered.Length < roomNumber.Length) return;

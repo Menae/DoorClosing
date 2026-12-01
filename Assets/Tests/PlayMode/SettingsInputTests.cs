@@ -56,6 +56,87 @@ namespace GraduationProject.Tests
             Assert.That(CampaignSaveTests.Field<Vector2Int>(demo, "displaySize"), Is.EqualTo(selectedSize));
         }
 
+        [Test]
+        public void ExhibitionResolutionChoices_AddDefaultAndCapEachDimension()
+        {
+            var desktop = new Vector2Int(2560, 1440);
+            var defaults = new Vector2Int(1920, 1200);
+            var one = new Vector2Int(1280, 800);
+            var modes = new[] { one, one, desktop, new Vector2Int(3840, 1080), new Vector2Int(1600, 1600) };
+            var choose = GameAccess.Type("DemoSession").GetMethod("ExhibitionResolutionChoices", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(choose.Invoke(null, new object[] { modes, desktop, defaults }), Is.EqualTo(new[] { defaults, one, desktop }));
+            Assert.That(choose.Invoke(null, new object[] { modes, one, defaults }), Is.EqualTo(new[] { one }));
+        }
+
+        [UnityTest]
+        public IEnumerator Homecoming_WindowFromDesktopSizedFullscreen_FitsDisplay()
+        {
+            yield return LoadPersistentScene();
+            yield return Ui("設定");
+            yield return VerifyWindowSwitchFits();
+        }
+
+        [UnityTest]
+        public IEnumerator Exhibition_OwnerIdleWarningAndShutdownConfirmation_UseInputSystem()
+        {
+            SessionState.SetBool(ExhibitionPreviewKey, true);
+            try
+            {
+                yield return LoadPersistentScene();
+                yield return SkipTitleForMenu();
+                yield return HoldOwnerKeys();
+                yield return VerifyWindowSwitchFits();
+                yield return ClickUi(ActiveButtonWithPrefix("解像度："));
+                Assert.That(SettingsPage, Is.EqualTo("Resolutions"));
+                var desktop = Screen.currentResolution;
+                var defaults = CampaignSaveTests.Field<Vector2Int>(demo, "defaultDisplaySize");
+                const string prefix = "解像度：";
+                var choices = ActiveButtonNames().Where(label => label.StartsWith(prefix, StringComparison.Ordinal)).ToArray();
+                Assert.That(choices, Does.Contain($"{prefix}{Math.Min(defaults.x, desktop.width)} × {Math.Min(defaults.y, desktop.height)}"));
+                foreach (string label in choices)
+                {
+                    var dimensions = label.Substring(prefix.Length).Split('×');
+                    Assert.That(int.Parse(dimensions[0]), Is.LessThanOrEqualTo(desktop.width));
+                    Assert.That(int.Parse(dimensions[1]), Is.LessThanOrEqualTo(desktop.height));
+                }
+                yield return ClickUi("戻る");
+                yield return ClickUi("終了");
+                Assert.That(HasExhibitionText("本当に終了しますか？"), Is.True);
+                Assert.That(ExhibitionQuitAllowed(), Is.False);
+                yield return CaptureOrientation("owner-quit-confirmation.png");
+                yield return ClickUi("戻る");
+                Assert.That(SettingsPage, Is.EqualTo("ExhibitionOwner"));
+                Assert.That(ExhibitionQuitAllowed(), Is.False);
+
+                const string warning = "操作がないため、まもなくタイトルに戻ります";
+                foreach (string submenu in new[] { "owner", "resolutions", "confirmation" })
+                {
+                    if (submenu == "resolutions") yield return ClickUi(ActiveButtonWithPrefix(prefix));
+                    if (submenu == "confirmation") yield return ClickUi("終了");
+                    CampaignSaveTests.Set(demo, "lastActivity", Time.unscaledTimeAsDouble - 51d);
+                    yield return Until(() => HasExhibitionText(warning), "owner idle shows the warning in " + submenu);
+                    CampaignSaveTests.Set(demo, "lastActivity", Time.unscaledTimeAsDouble - 61d);
+                    yield return Until(() => SettingsPage == "Title", "owner idle returns to title in " + submenu);
+                    Assert.That(HasExhibitionText(warning), Is.False);
+                    Assert.That(ExhibitionQuitAllowed(), Is.False);
+                    if (submenu != "confirmation") yield return HoldOwnerKeys();
+                }
+            }
+            finally { ResetExhibitionFixture(); }
+        }
+
+        private IEnumerator VerifyWindowSwitchFits()
+        {
+            var desktop = Screen.currentResolution;
+            CampaignSaveTests.Set(demo, "displaySize", new Vector2Int(desktop.width, desktop.height));
+            CampaignSaveTests.Set(demo, "displayFullscreen", true);
+            yield return ClickUi("全画面／ウィンドウを切り替える");
+            var actual = CampaignSaveTests.Field<Vector2Int>(demo, "displaySize");
+            Assert.That(CampaignSaveTests.Field<bool>(demo, "displayFullscreen"), Is.False);
+            Assert.That(actual.x, Is.Positive.And.LessThan(desktop.width));
+            Assert.That(actual.y, Is.Positive.And.LessThan(desktop.height));
+        }
+
         [UnityTest, Timeout(30000)]
         public IEnumerator Exhibition_OwnerHoldQuitAndResetAcrossReload_UseInputSystem()
         {
@@ -106,6 +187,8 @@ namespace GraduationProject.Tests
                 yield return HoldOwnerKeys();
                 Assert.That(ExhibitionQuitAllowed(), Is.False);
                 yield return ClickUi("終了");
+                Assert.That(ExhibitionQuitAllowed(), Is.False);
+                yield return ClickUi("終了する");
                 Assert.That(ExhibitionQuitAllowed(), Is.True);
             }
             finally { ResetExhibitionFixture(); }
