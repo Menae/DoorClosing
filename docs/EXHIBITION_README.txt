@@ -14,10 +14,11 @@ ZIPをFinderで展開して、Homecoming-Mac フォルダ内の Homecoming.app �
 macOSが起動を止めた場合は、いったんアプリを開こうとした後、システム設定の
 「プライバシーとセキュリティ」で「このまま開く」を選びます。
 Appleの案内 https://support.apple.com/ja-jp/102445
-Apple SiliconとIntelに対応します。初期表示は1280 × 720のウィンドウ、品質は中です。
+Apple SiliconとIntelに対応します。初期表示はボーダーレス全画面（1280 × 800）、品質は中です。
 
 操作
 WASDで移動、Shiftで走る、マウスで視点を動かす、左クリックで調べる／操作します。
 マウスでのプレイを推奨します。Escでポーズし、設定や「タイトルへ」を選べます。
+アプリを終了するときは、係員がWindowsならAlt＋F4、MacならCmd＋Qを押します。
 
 素材の利用条件とクレジットは同梱の licenses フォルダを参照してください。

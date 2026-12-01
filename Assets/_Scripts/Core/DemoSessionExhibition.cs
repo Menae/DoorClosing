@@ -31,6 +31,12 @@ public sealed partial class DemoSession
         int medium = System.Array.IndexOf(QualitySettings.names, "Medium");
         if (medium >= 0 && QualitySettings.GetQualityLevel() != medium)
             QualitySettings.SetQualityLevel(medium, true);
+        Screen.SetResolution(HomecomingExhibition.MacWidth, HomecomingExhibition.MacHeight, FullScreenMode.FullScreenWindow);
+        if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset pipeline)
+        {
+            // Keep the scene pixel count close to the former 1280×720 at 0.78 scale.
+            pipeline.renderScale = .74f;
+        }
 #endif
     }
 #endif
@@ -73,6 +79,7 @@ public sealed partial class DemoSession
     private void ShowExhibitionClear()
     {
         completed = true;
+        run.HideClearMessage();
         SetIdleWarning(false);
         SetMenu(true);
         Clear("ExhibitionClear");
@@ -83,7 +90,6 @@ public sealed partial class DemoSession
 
     private bool TickExhibition()
     {
-        if (page == "Loading") return true;
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
         bool mousePress = mouse != null && (mouse.leftButton.wasPressedThisFrame ||

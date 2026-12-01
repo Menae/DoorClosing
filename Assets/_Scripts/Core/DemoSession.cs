@@ -26,7 +26,7 @@ public sealed partial class DemoSession : MonoBehaviour
     internal static float UnscaledTimeMultiplierForTests = 1f;
 #endif
     private int blockedFrame;
-    private bool menuOpen = true, introduction = true, transition, completed;
+    private bool menuOpen = true, introduction = true, transition, completed, reloading;
     private string page = "Title";
     private RectTransform panel;
     private ScrollRect copyScroll;
@@ -80,6 +80,7 @@ public sealed partial class DemoSession : MonoBehaviour
 
     private void Update()
     {
+        if (reloading) return;
         TickPersistence();
         if (exhibition != null && TickExhibition()) return;
         if (page == "Credits" && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
@@ -95,6 +96,7 @@ public sealed partial class DemoSession : MonoBehaviour
 
     private void OnApplicationFocus(bool focused)
     {
+        if (reloading) return;
 #if VIS_BENCHMARK || UNITY_EDITOR
         if (VisualBenchmark.Active) return;
 #endif
@@ -123,6 +125,7 @@ public sealed partial class DemoSession : MonoBehaviour
 
     private void SetMenu(bool open)
     {
+        if (reloading) return;
         if (open) PersistSession();
         menuOpen = open; blockedFrame = Time.frameCount + 1;
         Time.timeScale = open ? 0 : oldTimeScale;
@@ -159,7 +162,7 @@ public sealed partial class DemoSession : MonoBehaviour
     }
     private void AfterIntroduction()
     {
-        if (!introduction || transition) return;
+        if (reloading || !introduction || transition) return;
         if (exhibition != null && !campaign.HasFollowingNight) ShowExhibitionClear();
         else StartCoroutine(NextNight());
     }
@@ -201,6 +204,7 @@ public sealed partial class DemoSession : MonoBehaviour
 
     private void AfterHome()
     {
+        if (reloading) return;
         if (campaign != null && campaign.FullStory && campaign.HasFollowingNight)
         {
             if (!transition) StartCoroutine(NextNight());
@@ -217,6 +221,9 @@ public sealed partial class DemoSession : MonoBehaviour
 
     private void Restart()
     {
+        if (reloading) return;
+        reloading = true;
+        StopAllCoroutines();
         if (exhibition != null)
         {
             RememberExhibitionSettings();
@@ -250,7 +257,7 @@ public sealed partial class DemoSession : MonoBehaviour
         if (save == null || save.Available) Button(W("menu.ShowTitle.4", "はじめる"), Begin);
         if (save != null) PersistentTitle();
         Button(W("menu.ShowTitle.5", "設定"), ShowSettings);
-        Button(W("menu.ShowTitle.6", "終了"), Quit);
+        if (exhibition == null) Button(W("menu.ShowTitle.6", "終了"), Quit);
     }
 
     private void ShowPause()

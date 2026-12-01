@@ -83,9 +83,9 @@ namespace GraduationProject.EditorTools
                     PlayerSettings.SetGraphicsAPIs(target, new[] { GraphicsDeviceType.Metal });
                     PlayerSettings.macRetinaSupport = false;
                     PlayerSettings.defaultIsNativeResolution = false;
-                    PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
-                    PlayerSettings.defaultScreenWidth = 1280;
-                    PlayerSettings.defaultScreenHeight = 720;
+                    PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+                    PlayerSettings.defaultScreenWidth = HomecomingExhibition.MacWidth;
+                    PlayerSettings.defaultScreenHeight = HomecomingExhibition.MacHeight;
                 }
                 var build = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {

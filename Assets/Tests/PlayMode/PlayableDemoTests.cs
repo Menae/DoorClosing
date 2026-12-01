@@ -37,6 +37,7 @@ namespace GraduationProject.Tests
 
   public override void Setup()
   {
+   UnityEditor.SessionState.EraseBool(ExhibitionPreviewKey);
    previousTimeScale = Time.timeScale;
    previousFixedDeltaTime = Time.fixedDeltaTime;
    previousMaximumDeltaTime = Time.maximumDeltaTime;

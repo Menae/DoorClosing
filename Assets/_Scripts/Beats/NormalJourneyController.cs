@@ -224,7 +224,7 @@ public class NormalJourneyController : MonoBehaviour
         if (travelStartFloor != travelEndFloor)
         {
             // Short trips use 70% of the first 1-to-8 ride's time per floor.
-            duration = Mathf.Abs(travelEndFloor - travelStartFloor) * travelSeconds * .7f / 7f;
+            duration = ShortTripSeconds(Mathf.Abs(travelEndFloor - travelStartFloor));
             continueFloorDisplay = true;
         }
         StartTravel(duration > 0 ? duration : returnTravelSeconds, false, continueFloorDisplay);
@@ -318,9 +318,11 @@ public class NormalJourneyController : MonoBehaviour
     {
         travelStartFloor = 1;
         travelEndFloor = campaign?.Exhibition != null ? campaign.NextEncounterFloor : 8;
-        float duration = travelEndFloor == 8 ? travelSeconds : travelSeconds * (travelEndFloor - travelStartFloor) / 7f;
+        float duration = travelEndFloor == 8 ? travelSeconds : ShortTripSeconds(travelEndFloor - travelStartFloor);
         StartTravel(duration, true);
     }
+
+    private float ShortTripSeconds(int floors) => floors * travelSeconds * .7f / 7f;
 
     private void StartTravel(float duration, bool first, bool continueFloorDisplay = false)
     {

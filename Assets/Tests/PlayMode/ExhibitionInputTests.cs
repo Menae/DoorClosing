@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -26,39 +27,124 @@ namespace GraduationProject.Tests
             {
                 yield return LoadPersistentScene();
                 double started = Time.realtimeSinceStartupAsDouble;
-                yield return PlayExhibitionZero();
-                var story = Find("HomecomingCampaign");
-                for (int night = 1; night <= 2; night++)
-                {
-                    Assert.That(StoryInt(story, "CurrentNight"), Is.EqualTo(night));
-                    yield return BoardFromHall();
-                    Assert.That(StoryInt(story, "HomeRide"), Is.EqualTo(night + 1));
-                    yield return VerifyPhysicalArrivals(story, night + 1, recoverHijack: false);
-                    yield return EnterExhibitionHome();
-                    if (night == 1)
-                        yield return Until(() => StoryInt(story, "CurrentNight") == 2 && !Flag("IsTransitioning"), "night two starts");
-                }
+                yield return PlayExhibitionThroughSecondNight();
                 yield return Until(() => Flag("IsComplete"), "exhibition clear");
                 TestContext.WriteLine($"Exhibition unaccelerated start to clear: {Time.realtimeSinceStartupAsDouble - started:F1}s.");
-                Assert.That(StoryInt(story, "CurrentNight"), Is.EqualTo(2));
+                Assert.That(StoryInt(Find("HomecomingCampaign"), "CurrentNight"), Is.EqualTo(2));
                 Assert.That(HasExhibitionText("クリア！"), Is.True);
                 Assert.That(HasExhibitionText("感想をお願いします！"), Is.True);
+                Assert.That(CampaignSaveTests.Field<TMP_Text>(Find("RunManager"), "nightClearText").gameObject.activeInHierarchy,
+                    Is.False, "The normal home HUD is hidden during exhibition clear.");
                 Assert.That(Save, Is.Null);
 
                 var old = demo;
+                double clearStarted = CampaignSaveTests.Field<double>(demo, "clearStarted");
+                if (SessionState.GetBool("EXH-001.Fix1.Capture", false))
+                    yield return CaptureGameViewEvidence("clear-fix1.png", "artifacts/captures/EXH-001");
                 Press(mouse.leftButton, queueEventOnly: true);
                 yield return null;
                 Release(mouse.leftButton, queueEventOnly: true);
                 yield return null;
                 Assert.That(old != null && Flag("IsComplete"), Is.True, "Click during the first three seconds is ignored.");
-                yield return new WaitForSecondsRealtime(3.05f);
-                Press(keyboard.enterKey, queueEventOnly: true);
-                yield return null;
-                Release(keyboard.enterKey, queueEventOnly: true);
-                yield return Until(() => old == null, "clear returns to title");
+                yield return Until(() => old == null, "clear returns to title without input", 18f);
+                double elapsed = Time.unscaledTimeAsDouble - clearStarted;
+                Assert.That(elapsed, Is.InRange(15d, 17d), "Default clear timeout including scene reload.");
+                TestContext.WriteLine($"Automatic return from clear took {elapsed:F2}s.");
                 RebindPersistentScene();
                 yield return null;
                 AssertExhibitionTitle();
+            }
+            finally { ResetExhibitionFixture(); }
+        }
+
+        [UnityTest, Category(SlowCategory)]
+        public IEnumerator Exhibition_FirstRideThirdFloorDeathAndReturn_UseInputSystem() =>
+            VerifyExhibitionFirstRide(3, retryAfterDeath: true);
+
+        [UnityTest, Category(SlowCategory)]
+        public IEnumerator Exhibition_FirstRideFifthFloorAndReturn_UseInputSystem() =>
+            VerifyExhibitionFirstRide(5, retryAfterDeath: false);
+
+        private IEnumerator VerifyExhibitionFirstRide(int floor, bool retryAfterDeath)
+        {
+            SessionState.SetBool(ExhibitionPreviewKey, true);
+            try
+            {
+                yield return LoadPersistentScene();
+                yield return PlayExhibitionZero(story => SetExhibitionFirstNightEncounter(story, floor));
+                var story = Find("HomecomingCampaign");
+                var start = player.position;
+                Assert.That(ExhibitionNoticeBody(), Does.Contain("廊下がいつもどおり"));
+                Assert.That(ExhibitionNoticeBody(), Does.Not.Contain("非常停止"));
+                yield return ReachExhibitionOtherHome(floor);
+
+                if (retryAfterDeath)
+                {
+                    yield return ClickAt(Control("SideRightEmergency"));
+                    yield return Until(() => EncounterState() == "Grace", "first mistake starts grace");
+                    yield return ClickAt(Control("SideRightEmergency"));
+                    yield return Until(() => State == "WaitingForCall" &&
+                        !CampaignSaveTests.Field<bool>(Find("RunManager"), "deathRestartInProgress"), "death returns to the lobby");
+                    Assert.That(StoryInt(story, "CurrentNight"), Is.EqualTo(1));
+                    Assert.That(Vector3.Distance(player.position, start), Is.LessThan(.15f));
+                    Assert.That(ExhibitionNoticeBody(), Does.Not.Contain("非常停止"));
+                    yield return ReachExhibitionOtherHome(floor);
+                    Assert.That(StoryInt(story, "Attempt"), Is.EqualTo(2));
+                }
+
+                yield return FinishEncounter();
+                yield return WaitState("Travelling");
+                Assert.That(StoryInt(story, "CurrentRide"), Is.EqualTo(2));
+                yield return VerifyExhibitionRideFloors(floor, 8);
+                yield return WaitState("Arrived");
+                Assert.That(Find("AnomalyBehaviour"), Is.Null);
+                yield return EnterExhibitionHome();
+                yield return Until(() => StoryInt(story, "CurrentNight") == 2 && !Flag("IsTransitioning"), "night two starts");
+                Assert.That(ExhibitionNoticeBody(), Does.Contain("走行中に表示が8を越えたら「非常停止」"));
+            }
+            finally { ResetExhibitionFixture(); }
+        }
+
+        [UnityTest, Category(SlowCategory), Timeout(180000)]
+        public IEnumerator Exhibition_TitleDuringFinalFade_NextStartAdvancesTime_UseInputSystem()
+        {
+            SessionState.SetBool(ExhibitionPreviewKey, true);
+            try
+            {
+                yield return LoadPersistentScene();
+                yield return PlayExhibitionThroughSecondNight();
+                var run = Find("RunManager");
+                var fade = CampaignSaveTests.Field<Image>(run, "blackFadeImage");
+                Assert.That(fade.gameObject.activeInHierarchy && fade.color.a < 1f && !Flag("IsComplete"), Is.True,
+                    "Pause while 805's final fade is in progress.");
+                yield return Escape();
+                Assert.That(Flag("IsPaused") && !Flag("IsComplete"), Is.True);
+
+                var old = demo;
+                var lateCompletion = CampaignSaveTests.Field<Action>(run, "HomeRunCompleted");
+                var title = UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Single(b => b.name == "タイトルへ");
+                string pageAfterLateCompletion = null;
+                float timeScaleAfterLateCompletion = 0;
+                // Deliver the pending fade callback after the real UI click starts the async reload.
+                // This makes the old scene's callback order independent of asset-loading speed.
+                title.onClick.AddListener(() =>
+                {
+                    lateCompletion();
+                    pageAfterLateCompletion = CampaignSaveTests.Field<string>(old, "page");
+                    timeScaleAfterLateCompletion = Time.timeScale;
+                });
+                yield return Ui("タイトルへ");
+                Assert.That(pageAfterLateCompletion, Is.EqualTo("Loading"));
+                Assert.That(timeScaleAfterLateCompletion, Is.EqualTo(gameSpeed));
+                yield return Until(() => old == null, "title scene loads");
+                RebindPersistentScene();
+                yield return null;
+                AssertExhibitionTitle();
+                yield return Ui("はじめる");
+                double began = Time.timeAsDouble;
+                yield return Until(() => !Flag("IsTransitioning"), "the reloaded introduction reveals");
+                Assert.That(Time.timeScale, Is.EqualTo(gameSpeed));
+                Assert.That(Time.timeAsDouble - began, Is.GreaterThan(1d));
             }
             finally { ResetExhibitionFixture(); }
         }
@@ -152,8 +238,13 @@ namespace GraduationProject.Tests
                 yield return null;
                 Release(keyboard.wKey, queueEventOnly: true);
                 Assert.That(HasExhibitionText(warning), Is.False, "Keyboard activity cancels the idle warning.");
+                yield return null;
+                yield return Escape();
+                Assert.That(keyboard.anyKey.isPressed, Is.False);
+                Assert.That(Flag("IsPaused"), Is.True);
                 yield return Until(() => HasExhibitionText(warning), "warning before the timeout");
-                yield return Until(() => old == null, "timeout returns to title");
+                Assert.That(Time.timeScale, Is.Zero);
+                yield return Until(() => old == null, "timeout from pause returns to title");
                 RebindPersistentScene();
                 yield return null;
                 AssertExhibitionTitle();
@@ -168,12 +259,29 @@ namespace GraduationProject.Tests
             }
         }
 
-        private IEnumerator PlayExhibitionZero()
+        private IEnumerator PlayExhibitionThroughSecondNight()
+        {
+            yield return PlayExhibitionZero();
+            var story = Find("HomecomingCampaign");
+            for (int night = 1; night <= 2; night++)
+            {
+                Assert.That(StoryInt(story, "CurrentNight"), Is.EqualTo(night));
+                yield return BoardFromHall();
+                Assert.That(StoryInt(story, "HomeRide"), Is.EqualTo(night + 1));
+                yield return VerifyPhysicalArrivals(story, night + 1, recoverHijack: false);
+                yield return EnterExhibitionHome();
+                if (night == 1)
+                    yield return Until(() => StoryInt(story, "CurrentNight") == 2 && !Flag("IsTransitioning"), "night two starts");
+            }
+        }
+
+        private IEnumerator PlayExhibitionZero(Action<Component> setPlan = null)
         {
             AssertExhibitionTitle();
             yield return Ui("はじめる");
             yield return Until(() => !Flag("IsTransitioning"), "exhibition introduction opens");
             var story = Find("HomecomingCampaign");
+            setPlan?.Invoke(story);
             yield return WalkTo(new Vector3(-2.05f, .95f, Control("805_郵便受け").z));
             yield return ClickAt(Control("805_郵便受け"));
             yield return WalkTo(new Vector3(1.48f, .95f, -6.2f));
@@ -195,11 +303,50 @@ namespace GraduationProject.Tests
             yield return ClickAt(Control("HomeDoor"));
         }
 
+        private static void SetExhibitionFirstNightEncounter(Component story, int floor)
+        {
+            var plan = CampaignSaveTests.Field<UnityEngine.Object[][]>(story, "exhibitionPlan");
+            plan[1][0] = AssetDatabase.LoadMainAssetAtPath($"Assets/Data/other_home_{floor}.asset");
+            plan[2][0] = AssetDatabase.LoadMainAssetAtPath("Assets/Data/lure_snow.asset");
+            plan[2][1] = AssetDatabase.LoadMainAssetAtPath("Assets/Data/hijack.asset");
+        }
+
+        private IEnumerator ReachExhibitionOtherHome(int floor)
+        {
+            yield return BoardFromHall();
+            Assert.That(StoryInt(Find("HomecomingCampaign"), "HomeRide"), Is.EqualTo(2));
+            yield return VerifyExhibitionRideFloors(1, floor);
+            yield return Until(() => OtherHomeShowing() && EncounterState() == "Diagnosis", "first ride arrives at the other home");
+            Assert.That(DisplayedFloor(), Is.EqualTo(floor));
+        }
+
+        private IEnumerator VerifyExhibitionRideFloors(int start, int end)
+        {
+            float secondsPerFloor = CampaignSaveTests.Field<float>(journey, "activeTravelSeconds") / (end - start);
+            Assert.That(secondsPerFloor, Is.EqualTo(2.4f).Within(.03f));
+            var visited = new List<int>();
+            yield return Until(() =>
+            {
+                int floor = DisplayedFloor();
+                if (visited.Count == 0 || visited[visited.Count - 1] != floor) visited.Add(floor);
+                return State != "Travelling";
+            }, $"ride from {start} to {end}");
+            Assert.That(visited, Is.EqualTo(Enumerable.Range(start, end - start + 1)));
+            TestContext.WriteLine($"{start} → {end}: {secondsPerFloor:F2}s per floor.");
+        }
+
+        private string ExhibitionNoticeBody()
+        {
+            var notice = CampaignSaveTests.Field<Component>(demo, "exhibitionNotice");
+            return CampaignSaveTests.Field<TMP_Text>(notice, "bodyView").text;
+        }
+
         private void AssertExhibitionTitle()
         {
             var buttons = UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Select(b => b.name);
             Assert.That(buttons, Does.Contain("はじめる"));
             Assert.That(buttons, Does.Not.Contain("続きから"));
+            Assert.That(buttons, Does.Not.Contain("終了"));
             Assert.That(Save, Is.Null, "Exhibition never opens a campaign save store.");
             Assert.That(StoryInt(Find("HomecomingCampaign"), "CurrentNight"), Is.Zero);
         }
