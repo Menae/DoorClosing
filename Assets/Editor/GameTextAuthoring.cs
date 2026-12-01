@@ -20,6 +20,37 @@ namespace GraduationProject.EditorTools
             Selection.activeGameObject = root;
             EditorGUIUtility.PingObject(root);
         }
+
+        public static void AddExhibitionSettingsCopy()
+        {
+            var scene = EditorSceneManager.GetActiveScene();
+            if (EditorApplication.isPlayingOrWillChangePlaymode || scene.isDirty || scene.path != HomecomingSceneBuilder.ScenePath)
+                throw new InvalidOperationException("Open the saved Homecoming scene in Edit Mode.");
+            var group = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<GameTextCollection>(true))
+                .Single(collection => collection.entries.Any(entry => entry.key == "menu.ShowSettings.1"));
+            Undo.RecordObject(group, "展示と表示設定の文章を追加");
+            group.entries.RemoveAll(entry => entry.key is "menu.ShowSettings.8" or "menu.ShowSettings.9");
+            AddDisplayCopy(group);
+            EditorSceneManager.MarkSceneDirty(scene);
+        }
+
+        private static void AddDisplayCopy(GameTextCollection group)
+        {
+            group.Add("settings.quality.prefix", "画質の接頭辞", "画質：");
+            group.Add("settings.quality.low", "画質の段階（低）", "低");
+            group.Add("settings.quality.medium", "画質の段階（中）", "中");
+            group.Add("settings.quality.high", "画質の段階（高）", "高");
+            group.Add("settings.resolution.heading", "解像度一覧の見出し", "解像度");
+            group.Add("settings.resolution.format", "解像度の表示（{0} 幅、{1} 高さ）", "解像度：{0} × {1}");
+            group.Add("settings.resolution.next", "解像度のページ切替（{0} 現在、{1} 総数）", "次の候補（{0}/{1}）");
+            group.Add("settings.fps.toggle", "fps表示の接頭辞", "fps表示：");
+            group.Add("settings.fps.wait", "fpsの計測開始時", "fps 計測中");
+            group.Add("settings.fps.format", "fps表示（{0} 平均fps、{1} 最長フレームms）", "{0:F0} fps · 最大 {1:F1} ms");
+            group.Add("exhibition.owner.heading", "持ち主の設定の見出し", "持ち主の設定");
+            group.Add("exhibition.owner.quit", "持ち主の設定の終了ボタン", "終了");
+            group.Add("exhibition.owner.saveError", "持ち主の設定の保存エラー", "持ち主の設定を保存できません。保存先を確認してください。");
+        }
+
         public static void Install()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play before editing scene copy.");
@@ -77,8 +108,7 @@ namespace GraduationProject.EditorTools
             Group("04_設定画面").Add("menu.ShowSettings.5", "明るさの項目名", "明るさ");
             Group("04_設定画面").Add("menu.ShowSettings.6", "音量の項目名", "音量");
             Group("04_設定画面").Add("menu.ShowSettings.7", "画面切替ボタン", "全画面／ウィンドウを切り替える");
-            Group("04_設定画面").Add("menu.ShowSettings.8", "720pボタン", "表示サイズ：1280 × 720");
-            Group("04_設定画面").Add("menu.ShowSettings.9", "1080pボタン", "表示サイズ：1920 × 1080");
+            AddDisplayCopy(Group("04_設定画面"));
             Group("04_設定画面").Add("menu.ShowSettings.10", "設定の説明", "設定は今回のプレイ中に適用されます。");
             Group("04_設定画面").Add("menu.ShowSettings.11", "戻るボタン", "戻る");
                 Group("04_設定画面").Add("settings.on", "上下反転：有効", "オン");

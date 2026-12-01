@@ -22,6 +22,8 @@ internal sealed class CampaignSaveStore : IDisposable
         public float sensitivity, fov, brightness, volume;
         public bool inverted, displaySet, fullscreen;
         public int width, height;
+        public string quality;
+        public bool showFps;
 
         internal static ProfileData Defaults(float fieldOfView) => new ProfileData
         { sensitivity = .12f, fov = fieldOfView, volume = 1 };
@@ -50,10 +52,12 @@ internal sealed class CampaignSaveStore : IDisposable
     private long ignoredProgressLength;
     private DateTime ignoredProgressWriteTime;
 
-    internal CampaignSaveStore(string directory, float defaultFov)
+    internal CampaignSaveStore(string directory, float defaultFov) : this(directory, ProfileData.Defaults(defaultFov)) { }
+
+    internal CampaignSaveStore(string directory, ProfileData defaults)
     {
         this.directory = directory;
-        Profile = ProfileData.Defaults(defaultFov);
+        Profile = defaults;
         try
         {
             Directory.CreateDirectory(directory);
@@ -155,7 +159,8 @@ internal sealed class CampaignSaveStore : IDisposable
         {
             if (!Range(profile.sensitivity, .04, .24) || !Range(profile.fov, 50, 85) || !Range(profile.brightness, -1, 1)
                 || !Range(profile.volume, 0, 1) || !Finite(profile.bestSeconds) || profile.bestSeconds < 0 || profile.bestDeaths < 0
-                || (profile.displaySet && !((profile.width == 1280 && profile.height == 720) || (profile.width == 1920 && profile.height == 1080))))
+                || (profile.displaySet && (profile.width <= 0 || profile.height <= 0))
+                || (!string.IsNullOrEmpty(profile.quality) && profile.quality is not ("Low" or "Medium" or "High")))
                 throw new InvalidDataException("Invalid profile");
         }
         else throw new InvalidDataException("Missing save data");

@@ -302,6 +302,13 @@ namespace GraduationProject.Tests
                 Assert.That(old == demo && old != null, Is.True);
                 AssertExhibitionTitle();
 
+                yield return Ui("設定");
+                yield return ClickUi("上下反転：オフ");
+                yield return ClickUi("戻る");
+                Assert.That(CampaignSaveTests.Field<bool>(demo, "inverted"), Is.True);
+                yield return Until(() => !CampaignSaveTests.Field<bool>(demo, "inverted"), "title idle clears visitor settings");
+                Assert.That(old == demo && old != null, Is.True, "Title idle clears settings without replaying the introduction.");
+
                 yield return Ui("はじめる");
                 const string warning = "操作がないため、まもなくタイトルに戻ります";
                 yield return Until(() => !Flag("IsTransitioning") && HasExhibitionText(warning), "warning appears");

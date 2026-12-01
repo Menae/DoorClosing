@@ -5,7 +5,7 @@ using UnityEngine;
 [CreateAssetMenu(menuName = "Graduation Project/展示設定")]
 public sealed class HomecomingExhibition : ScriptableObject
 {
-    public const int MacWidth = 1280, MacHeight = 800;
+    public const int MacWidth = 1920, MacHeight = 1200;
 
     [Serializable]
     private sealed class Candidate

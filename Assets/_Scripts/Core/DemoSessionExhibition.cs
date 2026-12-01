@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -5,61 +7,129 @@ using UnityEngine.UI;
 
 public sealed partial class DemoSession
 {
-    private sealed class ExhibitionSettings
-    {
-        public float sensitivity, fov, brightness, volume;
-        public bool inverted;
-    }
-
-    private static ExhibitionSettings exhibitionSettings;
     [SerializeField] private EditableNotice exhibitionNotice;
     private HomecomingExhibition exhibition;
+    private CampaignSaveStore exhibitionStore;
+    private CampaignSaveStore.ProfileData ownerProfile;
+    private float exhibitionVolume;
+    private double ownerHoldStarted = -1, ownerSaveAt = -1;
+    private TMP_Text ownerSaveWarning;
+    private static bool ownerQuitRequested;
+    private bool visitorSettingsChanged;
     private GameObject idleWarning;
     private double lastActivity, clearStarted;
 
 #if UNITY_EDITOR
-    internal static void ResetExhibitionSettingsForTests() => exhibitionSettings = null;
+    internal static string TestExhibitionSettingsDirectory;
+    internal static void ResetExhibitionSettingsForTests()
+    {
+        TestExhibitionSettingsDirectory = null;
+        ownerQuitRequested = false;
+    }
 #endif
 
 #if HOMECOMING_EXHIBITION && !UNITY_EDITOR
+    private const string QuitMarkerArgument = "-exhibition-quit-marker";
+    private static readonly bool ExhibitionMuted = Array.IndexOf(Environment.GetCommandLineArgs(), "-mute") >= 0;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-    private static void ApplyExhibitionLaunchSettings()
+    private static void RegisterExhibitionQuitGuard()
     {
-        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mute") >= 0)
-            AudioListener.volume = 0;
-#if UNITY_STANDALONE_OSX
-        int medium = System.Array.IndexOf(QualitySettings.names, "Medium");
-        if (medium >= 0 && QualitySettings.GetQualityLevel() != medium)
-            QualitySettings.SetQualityLevel(medium, true);
-        Screen.SetResolution(HomecomingExhibition.MacWidth, HomecomingExhibition.MacHeight, FullScreenMode.FullScreenWindow);
-        if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset pipeline)
+        Application.wantsToQuit += AllowExhibitionQuit;
+        Application.quitting += WriteExhibitionQuitMarker;
+        if (ExhibitionMuted) AudioListener.volume = 0;
+    }
+
+    private static void WriteExhibitionQuitMarker()
+    {
+        if (!AllowExhibitionQuit()) return;
+        var args = Environment.GetCommandLineArgs();
+        int index = Array.IndexOf(args, QuitMarkerArgument);
+        if (index < 0 || index + 1 >= args.Length) return;
+        try
         {
-            // Keep the scene pixel count close to the former 1280×720 at 0.78 scale.
-            pipeline.renderScale = .74f;
+            using var marker = new FileStream(args[index + 1], FileMode.CreateNew, FileAccess.Write);
         }
-#endif
-    }
-#endif
-
-    private void ApplyExhibitionSettings()
-    {
-        var settings = exhibitionSettings;
-        if (settings == null) return;
-        sensitivity = settings.sensitivity;
-        inverted = settings.inverted;
-        player.SetLookSettings(sensitivity, inverted);
-        view.fieldOfView = fov = settings.fov;
-        colorAdjustments.postExposure.value = brightness = settings.brightness;
-        AudioListener.volume = settings.volume;
-    }
-
-    private void RememberExhibitionSettings()
-    {
-        exhibitionSettings = new ExhibitionSettings
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
         {
-            sensitivity = sensitivity, inverted = inverted, fov = fov,
-            brightness = brightness, volume = AudioListener.volume
-        };
+            Debug.LogWarning("[Exhibition] Could not notify the launcher: " + ex.Message);
+        }
+    }
+#else
+    private const bool ExhibitionMuted = false;
+#endif
+
+    private static bool AllowExhibitionQuit() => ownerQuitRequested;
+
+    private void InitializeExhibitionSettings()
+    {
+        var defaults = CampaignSaveStore.ProfileData.Defaults(fov);
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+        defaults.displaySet = defaults.fullscreen = true;
+        defaults.width = HomecomingExhibition.MacWidth;
+        defaults.height = HomecomingExhibition.MacHeight;
+        defaults.quality = "High";
+#endif
+#if UNITY_EDITOR
+        string directory = TestExhibitionSettingsDirectory;
+#else
+        string directory = Path.Combine(Application.persistentDataPath, "Exhibition");
+#endif
+        if (directory != null) exhibitionStore = new CampaignSaveStore(directory, defaults);
+        ownerProfile = exhibitionStore?.Profile ?? defaults;
+        RestoreOwnerSettings();
+    }
+
+    private void RestoreOwnerSettings()
+    {
+        ApplyVisitorSettings(ownerProfile);
+        ApplyDisplaySettings(ownerProfile);
+        visitorSettingsChanged = false;
+    }
+
+    private void DrawOwnerSettings()
+    {
+        Clear("ExhibitionOwner");
+        Heading(W("exhibition.owner.heading", "持ち主の設定"));
+        AddDisplayControls(true);
+        AddSensitivity(true);
+        AddBrightnessAndVolume(true);
+        ownerSaveWarning = null;
+        ShowOwnerSaveWarning();
+        Button(W("menu.ShowSettings.11", "戻る"), CloseOwnerSettings);
+        Button(W("exhibition.owner.quit", "終了"), RequestExhibitionQuit);
+    }
+
+    private void ShowOwnerSaveWarning()
+    {
+        if (exhibitionStore?.Error == null || page != "ExhibitionOwner" || ownerSaveWarning != null) return;
+        ownerSaveWarning = Copy(W("exhibition.owner.saveError", "持ち主の設定を保存できません。保存先を確認してください。"), 21);
+    }
+
+    private void QueueOwnerSave() => ownerSaveAt = Time.unscaledTimeAsDouble + .35;
+
+    private void FlushOwnerSettings()
+    {
+        if (ownerSaveAt < 0) return;
+        ownerSaveAt = -1;
+        exhibitionStore?.SaveProfile();
+        ShowOwnerSaveWarning();
+    }
+
+    private void CloseOwnerSettings()
+    {
+        FlushOwnerSettings();
+        ShowTitle();
+    }
+
+    private void RequestExhibitionQuit()
+    {
+        if (page != "ExhibitionOwner") return;
+        FlushOwnerSettings();
+        ownerQuitRequested = true;
+#if !UNITY_EDITOR
+        Application.Quit();
+#endif
     }
 
     private void ShowExhibitionNotice()
@@ -96,6 +166,20 @@ public sealed partial class DemoSession
             mouse.rightButton.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame ||
             mouse.forwardButton.wasPressedThisFrame || mouse.backButton.wasPressedThisFrame);
         double now = Time.unscaledTimeAsDouble;
+        if (ownerSaveAt >= 0 && now >= ownerSaveAt) FlushOwnerSettings();
+        if (page == "Title" && keyboard != null && keyboard.shiftKey.isPressed && keyboard.oKey.isPressed)
+        {
+            if (ownerHoldStarted < 0) ownerHoldStarted = now;
+            if (now - ownerHoldStarted >= 2)
+            {
+                RestoreOwnerSettings();
+                DrawOwnerSettings();
+                ownerHoldStarted = -1;
+                return true;
+            }
+        }
+        else ownerHoldStarted = -1;
+
         if (page == "ExhibitionClear")
         {
             double elapsed = now - clearStarted;
@@ -104,7 +188,8 @@ public sealed partial class DemoSession
                 Restart();
             return true;
         }
-        if (page == "Title" || (page == "Settings" && settingsFromTitle)) return false;
+        if ((page == "Title" && !visitorSettingsChanged) || page == "ExhibitionOwner" ||
+            (page == "Resolutions" && resolutionsFromOwner)) return false;
 
         if ((keyboard != null && (keyboard.anyKey.isPressed || keyboard.anyKey.wasPressedThisFrame)) ||
             mousePress || (mouse != null && (mouse.delta.ReadValue() != Vector2.zero ||
@@ -112,8 +197,18 @@ public sealed partial class DemoSession
             lastActivity = now;
 
         double idle = now - lastActivity;
-        if (idle >= exhibition.IdleSeconds) { Restart(); return true; }
-        SetIdleWarning(exhibition.IdleWarningSeconds > 0 && idle >= exhibition.IdleSeconds - exhibition.IdleWarningSeconds);
+        if (idle >= exhibition.IdleSeconds)
+        {
+            if (page == "Title") RestoreOwnerSettings();
+            else if (page == "Settings" && settingsFromTitle)
+            {
+                RestoreOwnerSettings();
+                ShowPrevious();
+            }
+            else Restart();
+            return true;
+        }
+        SetIdleWarning(page != "Title" && exhibition.IdleWarningSeconds > 0 && idle >= exhibition.IdleSeconds - exhibition.IdleWarningSeconds);
         return false;
     }
 

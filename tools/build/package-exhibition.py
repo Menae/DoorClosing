@@ -4,6 +4,7 @@ import importlib.util
 import json
 import re
 import shutil
+import stat
 import sys
 import zipfile
 from pathlib import Path
@@ -11,14 +12,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILDS = ROOT / "artifacts" / "builds"
+WINDOWS_LAUNCHER = "Start-Exhibition.bat"
+MAC_LAUNCHER = "Start-Exhibition.command"
 module_spec = importlib.util.spec_from_file_location("mac_package", ROOT / "tools" / "package-mac-playtest.py")
 mac_package = importlib.util.module_from_spec(module_spec)
 sys.dont_write_bytecode = True
 module_spec.loader.exec_module(mac_package)
 
 
-def stage_readme(payload):
+def stage_distribution_files(payload, launcher):
     shutil.copy2(ROOT / "docs" / "EXHIBITION_README.txt", payload / "README.txt")
+    source = ROOT / "docs" / "exhibition" / launcher
+    if launcher == WINDOWS_LAUNCHER:
+        (payload / launcher).write_bytes(source.read_text(encoding="ascii").replace("\n", "\r\n").encode("ascii"))
+    else:
+        (payload / launcher).write_bytes(source.read_text(encoding="ascii").encode("ascii"))
     licenses = payload / "licenses"
     licenses.mkdir(exist_ok=True)
     for path in sorted((ROOT / "docs" / "licenses").glob("*.txt")):
@@ -34,7 +42,20 @@ def package_windows(payload, output):
             if path.is_file() and not any(part.endswith("_DoNotShip") for part in rel.parts):
                 archive.write(path, rel.as_posix())
     mac_package.verify_zip(output)
-    return {**mac_package.zip_evidence(output), **checks}
+    with zipfile.ZipFile(output) as archive:
+        archive.getinfo(payload.name + "/" + WINDOWS_LAUNCHER)
+    return {**mac_package.zip_evidence(output), **checks, "launcher": WINDOWS_LAUNCHER}
+
+
+def package_mac(payload, output):
+    result = mac_package.package(payload, output, executable_files=(MAC_LAUNCHER,))
+    with zipfile.ZipFile(output) as archive:
+        entry = archive.getinfo("Homecoming-Mac/" + MAC_LAUNCHER)
+        mode = entry.external_attr >> 16
+        mac_package.require(entry.create_system == 3 and stat.S_ISREG(mode) and mode & 0o111 == 0o111,
+                            "ZIP launcher executable permissions missing")
+        mac_package.require(archive.read(entry).startswith(b"#!/bin/bash\n"), "Invalid Mac launcher header")
+    return {**result, "launcher": MAC_LAUNCHER, "launcher_mode": oct(mode & 0o777)}
 
 
 def main():
@@ -53,8 +74,8 @@ def main():
     mac = args.platform == "mac"
     output = build / ("Homecoming-Exhibition-Mac.zip" if mac else "Homecoming-Exhibition-Windows.zip")
     payload = build if mac else build / "Homecoming-Windows"
-    stage_readme(payload)
-    result = (mac_package.package if mac else package_windows)(payload, output)
+    stage_distribution_files(payload, MAC_LAUNCHER if mac else WINDOWS_LAUNCHER)
+    result = (package_mac if mac else package_windows)(payload, output)
     mac_package.write_result(output, result)
 
     for old in parent.iterdir():

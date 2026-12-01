@@ -69,19 +69,21 @@ namespace GraduationProject.EditorTools
             int width = PlayerSettings.defaultScreenWidth, height = PlayerSettings.defaultScreenHeight;
             bool native = PlayerSettings.defaultIsNativeResolution, retina = PlayerSettings.macRetinaSupport;
             bool background = PlayerSettings.runInBackground;
+            bool allowFullscreenSwitch = PlayerSettings.allowFullscreenSwitch;
             File.WriteAllText(statusFile, JsonUtility.ToJson(info, true));
             try
             {
                 PlayerSettings.productName = "Homecoming Exhibition";
                 PlayerSettings.SetApplicationIdentifier(standalone, "com.graduationproject.homecoming.exhibition");
                 PlayerSettings.runInBackground = true;
+                PlayerSettings.allowFullscreenSwitch = false;
                 if (mac)
                 {
                     UnityEditor.OSXStandalone.UserBuildSettings.architecture = OSArchitecture.x64ARM64;
                     PlayerSettings.SetScriptingBackend(standalone, ScriptingImplementation.Mono2x);
                     PlayerSettings.SetUseDefaultGraphicsAPIs(target, false);
                     PlayerSettings.SetGraphicsAPIs(target, new[] { GraphicsDeviceType.Metal });
-                    PlayerSettings.macRetinaSupport = false;
+                    PlayerSettings.macRetinaSupport = true;
                     PlayerSettings.defaultIsNativeResolution = false;
                     PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
                     PlayerSettings.defaultScreenWidth = HomecomingExhibition.MacWidth;
@@ -114,6 +116,7 @@ namespace GraduationProject.EditorTools
                     PlayerSettings.productName = product;
                     PlayerSettings.SetApplicationIdentifier(standalone, id);
                     PlayerSettings.runInBackground = background;
+                    PlayerSettings.allowFullscreenSwitch = allowFullscreenSwitch;
                     if (mac)
                     {
                         PlayerSettings.SetScriptingBackend(standalone, backend);

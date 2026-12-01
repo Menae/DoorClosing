@@ -25,6 +25,7 @@ public sealed partial class DemoSession : MonoBehaviour
     internal static bool IgnoreFocusForTests;
     internal static float UnscaledTimeMultiplierForTests = 1f;
     internal static System.Func<string, AsyncOperation> LoadSceneForTests;
+    private int previousQualityLevel;
 #endif
     private int blockedFrame;
     private bool menuOpen = true, introduction = true, transition, completed, reloading, reloadFailed;
@@ -49,6 +50,9 @@ public sealed partial class DemoSession : MonoBehaviour
     private void Awake()
     {
         instance = this;
+#if UNITY_EDITOR
+        previousQualityLevel = QualitySettings.GetQualityLevel();
+#endif
         oldTimeScale = Time.timeScale; oldAudioPause = AudioListener.pause; oldVolume = AudioListener.volume;
         fov = view.fieldOfView;
         journey.SetDemoNight(false);
@@ -64,6 +68,7 @@ public sealed partial class DemoSession : MonoBehaviour
         colorAdjustments.postExposure.overrideState = true;
         view.GetUniversalAdditionalCameraData().renderPostProcessing = true;
         CreateCanvas();
+        InitializeDisplaySettings();
 #if VIS_BENCHMARK || UNITY_EDITOR
         if (VisualBenchmark.Active)
         {
@@ -74,7 +79,7 @@ public sealed partial class DemoSession : MonoBehaviour
         }
 #endif
         InitializePersistence();
-        if (exhibition != null) ApplyExhibitionSettings();
+        if (exhibition != null) InitializeExhibitionSettings();
         SetMenu(true);
         StartTitle();
     }
@@ -82,6 +87,7 @@ public sealed partial class DemoSession : MonoBehaviour
     private void Update()
     {
         if (reloading) return;
+        TickFps();
         TickPersistence();
         if (titleOpening)
         {
@@ -98,6 +104,8 @@ public sealed partial class DemoSession : MonoBehaviour
             if (!menuOpen) { SetMenu(true); ShowPause(); }
             else if (page == "Pause") Resume();
             else if (page == "Settings") ShowPrevious();
+            else if (page == "ExhibitionOwner") CloseOwnerSettings();
+            else if (page == "Resolutions") BackFromResolutions();
         }
     }
 
@@ -116,12 +124,17 @@ public sealed partial class DemoSession : MonoBehaviour
     private void OnDestroy()
     {
         ClosePersistence();
+        exhibitionStore?.Dispose();
         if (journey != null) journey.IntroductionCompleted -= AfterIntroduction;
         if (run != null) run.HomeRunCompleted -= AfterHome;
         if (instance == this)
         {
             instance = null; Time.timeScale = oldTimeScale;
             AudioListener.pause = oldAudioPause; AudioListener.volume = oldVolume;
+#if UNITY_EDITOR
+            if (QualitySettings.GetQualityLevel() != previousQualityLevel)
+                QualitySettings.SetQualityLevel(previousQualityLevel, true);
+#endif
         }
         if (volumeProfile != null)
         {
@@ -143,7 +156,12 @@ public sealed partial class DemoSession : MonoBehaviour
         Cursor.visible = open;
     }
 
-    private void Resume() { page = "Playing"; SetMenu(false); }
+    private void Resume()
+    {
+        if (UsesTitleLayout) ResetTitleLayout();
+        page = "Playing";
+        SetMenu(false);
+    }
     private void Begin()
     {
         if (save != null && !campaign.FullStory) ClosePersistence();
@@ -232,11 +250,7 @@ public sealed partial class DemoSession : MonoBehaviour
         if (reloading) return;
         reloading = true;
         StopAllCoroutines();
-        if (exhibition != null)
-        {
-            RememberExhibitionSettings();
-            SetIdleWarning(false);
-        }
+        if (exhibition != null) SetIdleWarning(false);
         PersistSession(); transition = true;
         Clear("Loading"); Heading(W("menu.Restart.1", "読み込み中"));
         Time.timeScale = oldTimeScale; AudioListener.pause = oldAudioPause;
@@ -253,6 +267,7 @@ public sealed partial class DemoSession : MonoBehaviour
 
         reloading = transition = completed = false;
         reloadFailed = true;
+        if (exhibition != null) RestoreOwnerSettings();
         SetMenu(true);
         ShowTitle();
     }
@@ -298,28 +313,6 @@ public sealed partial class DemoSession : MonoBehaviour
         });
     }
 
-    private bool settingsFromTitle;
-    private void ShowSettings()
-    {
-        settingsFromTitle = page == "Title";
-        Clear("Settings"); Heading(W("menu.ShowSettings.1", "設定"));
-        Slider(W("menu.ShowSettings.2", "視点感度"), .04f, .24f, sensitivity, v => { sensitivity = v; player.SetLookSettings(v, inverted); });
-        Button(W("menu.ShowSettings.3", "上下反転：") + (inverted ? W("settings.on", "オン") : W("settings.off", "オフ")), () =>
-        { inverted = !inverted; player.SetLookSettings(sensitivity, inverted); RefreshSettings(); });
-        Slider(W("menu.ShowSettings.4", "視野角"), 50, 85, fov, v => { fov = v; view.fieldOfView = v; });
-        Slider(W("menu.ShowSettings.5", "明るさ"), -1, 1, brightness, v => { brightness = v; colorAdjustments.postExposure.value = v; });
-        Slider(W("menu.ShowSettings.6", "音量"), 0, 1, AudioListener.volume, v => AudioListener.volume = v);
-        Button(W("menu.ShowSettings.7", "全画面／ウィンドウを切り替える"), () =>
-        { SetDisplay(!Screen.fullScreen, 0, 0); });
-        Button(W("menu.ShowSettings.8", "表示サイズ：1280 × 720"), () => SetDisplay(Screen.fullScreen, 1280, 720));
-        Button(W("menu.ShowSettings.9", "表示サイズ：1920 × 1080"), () => SetDisplay(Screen.fullScreen, 1920, 1080));
-        Copy(save == null ? W("menu.ShowSettings.10", "設定は今回のプレイ中に適用されます。") : S("settings"), 21);
-        Button(W("menu.ShowSettings.11", "戻る"), ShowPrevious);
-    }
-
-    private void RefreshSettings() { bool wasTitle = settingsFromTitle; ShowSettings(); settingsFromTitle = wasTitle; }
-    private void ShowPrevious() { PersistSession(); if (settingsFromTitle) ShowTitle(); else ShowPause(); }
-
     private void CreateCanvas()
     {
         overlay = new GameObject("デモメニュー", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -361,7 +354,7 @@ public sealed partial class DemoSession : MonoBehaviour
     private string W(string key, string fallback) => GameTextCollection.Get(this, key, fallback);
 
     private void Heading(string value) => Copy(value, 38);
-    private void Copy(string value, float size = 27)
+    private TMP_Text Copy(string value, float size = 27)
     {
         var text = Text(panel, value, size);
         text.alignment = UsesTitleLayout ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Center;
@@ -369,6 +362,7 @@ public sealed partial class DemoSession : MonoBehaviour
         var layout = text.gameObject.AddComponent<LayoutElement>();
         layout.preferredHeight = Mathf.Max(size * 1.5f,
             text.GetPreferredValues(value, UsesTitleLayout ? TitleTextWidth : 820, Mathf.Infinity).y + size * .75f);
+        return text;
     }
 
     private TMP_Text Text(Transform parent, string value, float size)
@@ -379,7 +373,7 @@ public sealed partial class DemoSession : MonoBehaviour
         return text;
     }
 
-    private void Button(string label, UnityEngine.Events.UnityAction action)
+    private TMP_Text Button(string label, UnityEngine.Events.UnityAction action)
     {
         var go = new GameObject(label, typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
         go.transform.SetParent(panel, false);
@@ -389,6 +383,7 @@ public sealed partial class DemoSession : MonoBehaviour
         go.GetComponent<LayoutElement>().preferredHeight = Mathf.Max(56, text.GetPreferredValues(label, 800, Mathf.Infinity).y + 16);
         text.rectTransform.anchorMin = Vector2.zero; text.rectTransform.anchorMax = Vector2.one; text.rectTransform.sizeDelta = Vector2.zero;
         if (UsesTitleLayout) StyleTitleButton(button, text);
+        return text;
     }
 
     private void Slider(string label, float min, float max, float value, UnityEngine.Events.UnityAction<float> changed)

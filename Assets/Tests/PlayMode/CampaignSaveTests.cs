@@ -152,6 +152,48 @@ namespace GraduationProject.Tests
             try { Assert.That(Get(store,"Available"),Is.False); Assert.That(File.ReadAllText(Path.Combine(directory,"profile.json.bak")),Is.EqualTo("unknown backup")); }
             finally { Close(store); }
         }
+
+        [Test] public void LegacyProfile_LoadsAndRoundTripsNewDisplaySettings()
+        {
+            const string payload = "{\"sensitivity\":0.12,\"fov\":65,\"volume\":0.4,\"displaySet\":true,\"fullscreen\":true,\"width\":1280,\"height\":720}";
+            using var sha = SHA256.Create();
+            var envelope = new LegacyEnvelope
+            {
+                kind = "profile",
+                payload = payload,
+                checksum = Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(payload)))
+            };
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(Path.Combine(directory, "profile.json"), JsonUtility.ToJson(envelope));
+
+            var store = Store();
+            try
+            {
+                Assert.That(Get(store, "Available"), Is.True);
+                var profile = Get(store, "Profile");
+                Assert.That(Field<float>(profile, "volume"), Is.EqualTo(.4f));
+                Assert.That(Field<int>(profile, "width"), Is.EqualTo(1280));
+                Assert.That(Field<string>(profile, "quality"), Is.Null.Or.Empty);
+                Assert.That(Field<bool>(profile, "showFps"), Is.False);
+                Set(profile, "width", 1920);
+                Set(profile, "height", 1200);
+                Set(profile, "quality", "High");
+                Set(profile, "showFps", true);
+                Assert.That(Call(store, "SaveProfile"), Is.True);
+            }
+            finally { Close(store); }
+
+            store = Store();
+            try
+            {
+                Assert.That(Get(store, "Available"), Is.True);
+                var profile = Get(store, "Profile");
+                Assert.That(Field<int>(profile, "height"), Is.EqualTo(1200));
+                Assert.That(Field<string>(profile, "quality"), Is.EqualTo("High"));
+                Assert.That(Field<bool>(profile, "showFps"), Is.True);
+            }
+            finally { Close(store); }
+        }
     }
 }
 #endif

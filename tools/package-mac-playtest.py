@@ -46,7 +46,8 @@ def check_product_data(data):
     require(not any("MCP" in name and name != "MCPForUnity.Runtime.dll" for name in all_names), "Editor MCP included")
     require(not any("PerformanceTest" in path.name for path in data.rglob("*")), "Test metadata included")
     product = (data / "Managed" / "Assembly-CSharp.dll").read_bytes()
-    for name in (b"VisualBenchmark", b"TestSaveDirectory", b"IgnoreFocusForTests", b"ResetExhibitionSettingsForTests"):
+    for name in (b"VisualBenchmark", b"TestSaveDirectory", b"IgnoreFocusForTests", b"ResetExhibitionSettingsForTests",
+                 b"TestExhibitionSettingsDirectory"):
         require(name not in product, f"Editor entry included: {name.decode()}")
     return {"assembly_count": len(names), "product_assemblies": "pass",
             "mcp_runtime_helpers": "MCPForUnity.Runtime.dll" in all_names}
@@ -63,7 +64,7 @@ def zip_evidence(output):
     return {"zip": str(output), "bytes": output.stat().st_size, "sha256": digest, "zip_crc": "pass"}
 
 
-def package(build, output):
+def package(build, output, executable_files=()):
     app = build / "Homecoming.app"
     report = json.loads((build / "build.json").read_text(encoding="utf-8"))
     require(report["status"] == "Succeeded" and not report["development"], "Expected a release build")
@@ -88,13 +89,14 @@ def package(build, output):
     with zipfile.ZipFile(output, "x", zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         for source in sorted(build.rglob("*")):
             rel = source.relative_to(build)
-            if rel.parts[0] not in {"Homecoming.app", "README.txt", "licenses"}:
+            if rel.parts[0] not in {"Homecoming.app", "README.txt", "licenses", *executable_files}:
                 continue
             directory = source.is_dir()
             entry = zipfile.ZipInfo.from_file(source, root + rel.as_posix())
             entry.create_system = 3
             native = rel.parts[0] == "Homecoming.app" and Path(*rel.parts[1:]).as_posix() in binaries
-            mode = (stat.S_IFDIR | 0o755) if directory else (stat.S_IFREG | (0o755 if native else 0o644))
+            executable_file = native or rel.as_posix() in executable_files
+            mode = (stat.S_IFDIR | 0o755) if directory else (stat.S_IFREG | (0o755 if executable_file else 0o644))
             entry.external_attr = (mode << 16) | (0x10 if directory else 0)
             entry.compress_type = zipfile.ZIP_DEFLATED
             if directory:

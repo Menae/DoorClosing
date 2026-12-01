@@ -24,12 +24,8 @@ public sealed partial class DemoSession
         save = new CampaignSaveStore(directory, fov);
         if (!save.Available) return;
         var profile = save.Profile;
-        sensitivity = profile.sensitivity; inverted = profile.inverted; fov = profile.fov; brightness = profile.brightness;
-        player.SetLookSettings(sensitivity, inverted); view.fieldOfView = fov;
-        colorAdjustments.postExposure.value = brightness; AudioListener.volume = profile.volume;
-#if !UNITY_EDITOR
-        if (profile.displaySet) Screen.SetResolution(profile.width, profile.height, profile.fullscreen);
-#endif
+        ApplyVisitorSettings(profile);
+        ApplyDisplaySettings(profile);
         run.PlayerDied += RecordDeath;
     }
 
@@ -81,19 +77,6 @@ public sealed partial class DemoSession
     {
         if (!runStarted || save == null || completed) return;
         save.Progress.deaths++; PersistSession();
-    }
-
-    private void SetDisplay(bool fullscreen, int width, int height)
-    {
-        if (save != null)
-        {
-            var profile = save.Profile;
-            if (width == 0) { width = profile.displaySet ? profile.width : 1920; height = profile.displaySet ? profile.height : 1080; }
-            profile.displaySet = true; profile.fullscreen = fullscreen; profile.width = width; profile.height = height;
-        }
-        if (width > 0) Screen.SetResolution(width, height, fullscreen);
-        else Screen.fullScreen = fullscreen;
-        PersistSession();
     }
 
     private string S(string key) => GameTextCollection.Get(this, "save." + key, CampaignMenuCopy.Get(key));

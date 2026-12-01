@@ -30114,14 +30114,6 @@ MonoBehaviour:
     label: "\u753B\u9762\u5207\u66FF\u30DC\u30BF\u30F3"
     value: "\u5168\u753B\u9762\uFF0F\u30A6\u30A3\u30F3\u30C9\u30A6\u3092\u5207\u308A\u66FF\u3048\u308B"
     target: {fileID: 0}
-  - key: menu.ShowSettings.8
-    label: "720p\u30DC\u30BF\u30F3"
-    value: "\u8868\u793A\u30B5\u30A4\u30BA\uFF1A1280 \xD7 720"
-    target: {fileID: 0}
-  - key: menu.ShowSettings.9
-    label: "1080p\u30DC\u30BF\u30F3"
-    value: "\u8868\u793A\u30B5\u30A4\u30BA\uFF1A1920 \xD7 1080"
-    target: {fileID: 0}
   - key: menu.ShowSettings.10
     label: "\u8A2D\u5B9A\u306E\u8AAC\u660E"
     value: "\u8A2D\u5B9A\u306F\u4ECA\u56DE\u306E\u30D7\u30EC\u30A4\u4E2D\u306B\u9069\u7528\u3055\u308C\u307E\u3059\u3002"
@@ -30137,6 +30129,59 @@ MonoBehaviour:
   - key: settings.off
     label: "\u4E0A\u4E0B\u53CD\u8EE2\uFF1A\u7121\u52B9"
     value: "\u30AA\u30D5"
+    target: {fileID: 0}
+  - key: settings.quality.prefix
+    label: "\u753B\u8CEA\u306E\u63A5\u982D\u8F9E"
+    value: "\u753B\u8CEA\uFF1A"
+    target: {fileID: 0}
+  - key: settings.quality.low
+    label: "\u753B\u8CEA\u306E\u6BB5\u968E\uFF08\u4F4E\uFF09"
+    value: "\u4F4E"
+    target: {fileID: 0}
+  - key: settings.quality.medium
+    label: "\u753B\u8CEA\u306E\u6BB5\u968E\uFF08\u4E2D\uFF09"
+    value: "\u4E2D"
+    target: {fileID: 0}
+  - key: settings.quality.high
+    label: "\u753B\u8CEA\u306E\u6BB5\u968E\uFF08\u9AD8\uFF09"
+    value: "\u9AD8"
+    target: {fileID: 0}
+  - key: settings.resolution.heading
+    label: "\u89E3\u50CF\u5EA6\u4E00\u89A7\u306E\u898B\u51FA\u3057"
+    value: "\u89E3\u50CF\u5EA6"
+    target: {fileID: 0}
+  - key: settings.resolution.format
+    label: "\u89E3\u50CF\u5EA6\u306E\u8868\u793A\uFF08{0} \u5E45\u3001{1} \u9AD8\u3055\uFF09"
+    value: "\u89E3\u50CF\u5EA6\uFF1A{0} \xD7 {1}"
+    target: {fileID: 0}
+  - key: settings.resolution.next
+    label: "\u89E3\u50CF\u5EA6\u306E\u30DA\u30FC\u30B8\u5207\u66FF\uFF08{0} \u73FE\u5728\u3001{1}
+      \u7DCF\u6570\uFF09"
+    value: "\u6B21\u306E\u5019\u88DC\uFF08{0}/{1}\uFF09"
+    target: {fileID: 0}
+  - key: settings.fps.toggle
+    label: "fps\u8868\u793A\u306E\u63A5\u982D\u8F9E"
+    value: "fps\u8868\u793A\uFF1A"
+    target: {fileID: 0}
+  - key: settings.fps.wait
+    label: "fps\u306E\u8A08\u6E2C\u958B\u59CB\u6642"
+    value: "fps \u8A08\u6E2C\u4E2D"
+    target: {fileID: 0}
+  - key: settings.fps.format
+    label: "fps\u8868\u793A\uFF08{0} \u5E73\u5747fps\u3001{1} \u6700\u9577\u30D5\u30EC\u30FC\u30E0ms\uFF09"
+    value: "{0:F0} fps \xB7 \u6700\u5927 {1:F1} ms"
+    target: {fileID: 0}
+  - key: exhibition.owner.heading
+    label: "\u6301\u3061\u4E3B\u306E\u8A2D\u5B9A\u306E\u898B\u51FA\u3057"
+    value: "\u6301\u3061\u4E3B\u306E\u8A2D\u5B9A"
+    target: {fileID: 0}
+  - key: exhibition.owner.quit
+    label: "\u6301\u3061\u4E3B\u306E\u8A2D\u5B9A\u306E\u7D42\u4E86\u30DC\u30BF\u30F3"
+    value: "\u7D42\u4E86"
+    target: {fileID: 0}
+  - key: exhibition.owner.saveError
+    label: "\u6301\u3061\u4E3B\u306E\u8A2D\u5B9A\u306E\u4FDD\u5B58\u30A8\u30E9\u30FC"
+    value: "\u6301\u3061\u4E3B\u306E\u8A2D\u5B9A\u3092\u4FDD\u5B58\u3067\u304D\u307E\u305B\u3093\u3002\u4FDD\u5B58\u5148\u3092\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
     target: {fileID: 0}
   notices: []
 --- !u!1 &426420952
