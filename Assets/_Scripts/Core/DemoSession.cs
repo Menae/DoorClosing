@@ -76,7 +76,7 @@ public sealed partial class DemoSession : MonoBehaviour
         InitializePersistence();
         if (exhibition != null) ApplyExhibitionSettings();
         SetMenu(true);
-        ShowTitle();
+        StartTitle();
     }
 
     private void Update()

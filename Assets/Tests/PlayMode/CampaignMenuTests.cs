@@ -45,9 +45,10 @@ namespace GraduationProject.Tests
    Assert.That(CampaignSaveTests.Call(store,"SaveProgress"),Is.True); ((IDisposable)store).Dispose();
    yield return LoadPersistentScene();
    yield return new WaitForSecondsRealtime(.3f); Assert.That(Elapsed,Is.EqualTo(123),"Title is not timed");
+   double shotStarted=TitleShotStarted;
    yield return Ui("はじめる"); Assert.That(Elapsed,Is.EqualTo(123));
    Assert.That(CampaignSaveTests.Field<int>(Progress,"deaths"),Is.EqualTo(3),"Unconfirmed new game must not overwrite");
-   yield return Ui("戻る"); yield return Ui("続きから");
+   yield return Ui("戻る"); AssertTitleStillClosed(shotStarted); yield return Ui("続きから");
    Assert.That(Flag("IsTransitioning"),Is.True); Assert.That(Elapsed,Is.EqualTo(123),"Load fade is not timed");
    yield return Until(()=>!Flag("IsTransitioning"),"saved night revealed");
    Assert.That(StoryInt(Find("HomecomingCampaign"),"CurrentNight"),Is.EqualTo(2));
@@ -100,7 +101,9 @@ namespace GraduationProject.Tests
    CampaignSaveTests.Set(data,"hasRun",true); CampaignSaveTests.Set(data,"completed",true); CampaignSaveTests.Set(data,"night",4);
    CampaignSaveTests.Set(data,"deaths",2); CampaignSaveTests.Set(data,"elapsedSeconds",600d);
    Assert.That(CampaignSaveTests.Call(store,"SaveProgress"),Is.True); ((IDisposable)store).Dispose();
-   yield return LoadPersistentScene(); yield return Ui("はじめる");
+   yield return LoadPersistentScene(); double shotStarted=TitleShotStarted;
+   yield return Ui("はじめる"); yield return Ui("戻る"); AssertTitleStillClosed(shotStarted);
+   yield return Ui("はじめる");
    ScreenCapture.CaptureScreenshot(Path.Combine(saveDirectory,"skip-choice.png")); yield return null;
    yield return Ui("導入を省略する"); yield return Until(()=>!Flag("IsTransitioning"),"skip intro reveal");
    Assert.That(Flag("IsIntroduction"),Is.False); Assert.That(StoryInt(Find("HomecomingCampaign"),"CurrentNight"),Is.EqualTo(1));

@@ -89928,6 +89928,10 @@ MonoBehaviour:
     label: "\u30BF\u30A4\u30C8\u30EB\u6F14\u51FA\u306E\u30B9\u30AD\u30C3\u30D7\u6848\u5185"
     value: "\u30AF\u30EA\u30C3\u30AF\u30FB\u30AD\u30FC\u3067\u30B9\u30AD\u30C3\u30D7"
     target: {fileID: 0}
+  - key: menu.ShowTitle.voiceCredit
+    label: "\u30BF\u30A4\u30C8\u30EB\u4E0B\u306E\u97F3\u58F0\u30AF\u30EC\u30B8\u30C3\u30C8"
+    value: "\u97F3\u58F0: VOICEVOX:\u51A5\u9CF4\u3072\u307E\u308A\u3001VOICEVOX:\u767D\u4E0A\u864E\u592A\u90CE"
+    target: {fileID: 0}
   notices: []
 --- !u!1 &1160190965
 GameObject:

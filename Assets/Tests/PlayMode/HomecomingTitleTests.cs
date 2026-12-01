@@ -14,10 +14,59 @@ namespace GraduationProject.Tests
     {
         private const string TitleSkipControl = "タイトル演出をスキップ";
         private const string TitleCopy = "ドアが閉まります";
+        private const string TitleCredit = "音声: VOICEVOX:冥鳴ひまり、VOICEVOX:白上虎太郎";
         private const string TitleCaptureFolder = "artifacts/captures/TITLE-001";
         private bool TitleOpening => CampaignSaveTests.Field<bool>(demo, "titleOpening");
         private Component TitleShot => CampaignSaveTests.Field<Component>(demo, "titleShot");
         private static bool CaptureTitleEvidence => SessionState.GetBool("TITLE-001.Capture", false);
+        private double TitleShotStarted => CampaignSaveTests.Field<double>(TitleShot, "shotStarted");
+
+        [UnityTest]
+        public IEnumerator Homecoming_TitleSettingsReturnKeepsClosedDoorsAndCredit()
+        {
+            yield return LoadPersistentScene();
+            yield return Until(() => !TitleOpening, "the title shot closes naturally", 6);
+            Assert.That(TitleShot.GetComponent<AudioSource>().isPlaying, Is.True);
+            yield return VerifyTitleSettingsReturn("main-menu.png");
+        }
+
+        [UnityTest]
+        public IEnumerator Exhibition_TitleSettingsReturnKeepsClosedDoorsAndCredit()
+        {
+            SessionState.SetBool(ExhibitionPreviewKey, true);
+            try
+            {
+                yield return LoadPersistentScene();
+                yield return ClickUi(TitleSkipControl);
+                yield return VerifyTitleSettingsReturn("exhibition-menu.png");
+                AssertExhibitionTitle();
+            }
+            finally { ResetExhibitionFixture(); }
+        }
+
+        private IEnumerator VerifyTitleSettingsReturn(string screenshot)
+        {
+            double started = TitleShotStarted;
+            yield return ClickUi("設定");
+            Assert.That(HasExhibitionText(TitleCredit), Is.False);
+            yield return ClickUi("戻る");
+            AssertTitleStillClosed(started);
+            if (SessionState.GetBool("TITLE-001.Fix2.Capture", false))
+                yield return CaptureGameViewEvidence(screenshot, TitleCaptureFolder + "/fix2");
+        }
+
+        private void AssertTitleStillClosed(double started)
+        {
+            Assert.That(TitleOpening, Is.False);
+            Assert.That(TitleShotStarted, Is.EqualTo(started), "Returning must not begin a new shot.");
+            foreach (var (door, visual) in new[] { ("leftDoor", "leftVisual"), ("rightDoor", "rightVisual") })
+                Assert.That(CampaignSaveTests.Field<Transform>(TitleShot, visual).localPosition,
+                    Is.EqualTo(CampaignSaveTests.Field<Transform>(TitleShot, door).localPosition));
+            Assert.That(TitleShot.GetComponent<AudioSource>().isPlaying, Is.False);
+            Assert.That(HasExhibitionText(TitleCredit), Is.True);
+            Assert.That(UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Select(b => b.name),
+                Does.Contain("はじめる").And.Not.Contain(TitleSkipControl));
+        }
 
         [UnityTest]
         public IEnumerator Homecoming_TitleClickSkipStartsZero_UseInputSystem()
