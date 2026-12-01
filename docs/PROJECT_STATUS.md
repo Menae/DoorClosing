@@ -59,7 +59,7 @@
 
 0. **EGGまで（12/1〜12/4）**:
    - 12/1 23時半すぎ: ユーザーがWindows版とMac版の展示版を試遊する。Mac実機で、起動（アプリと.commandのGatekeeperの許可）・全画面・滑らかさ・音・Cmd+Qが効かないこと・持ち主の「終了」で止まることを確かめる。零夜の虫と手がかりの見え方も見る。Mac版のzipは10MBを超えるので、Googleドライブの連携からは上げられない（ユーザーが手で運ぶ）。
-   - 12/2: 試遊で出た問題を直し、展示版を作り直して、もう一度試遊する。
+   - 12/2: 試遊で出た問題を直し、展示版を作り直して、もう一度試遊する。あわせて、READMEに展示版のPlayer.logの場所（Windows: `%USERPROFILE%\AppData\LocalLow\DefaultCompany\Homecoming Exhibition\Player.log`、Mac: `~/Library/Logs/DefaultCompany/Homecoming Exhibition/Player.log`）を足す（EXH-003のreview-3）。製品Playerで設定から全画面とウィンドウを往復する確認も、まだしていない。
    - 12/3: 最終の展示版。以後は不具合の直しだけ。12/4は予備日（大きな変更を入れない）。
    - EGGの後に回すもの: 偽8階の見せ場の残り（候補3・5・6・8〜12）、まれな死、実績、競合テストの追加（EXH-001のレビュー）、Unityの通信（Analytics等）を製品で止めること、会社名（今は DefaultCompany）、本編の閉じ込めテストの時間計測のゆらぎ（Slowで5.096秒 vs 5.133秒、単独では合格）。
 1. 見た目の土台（VIS-001）: 方向（かごの内装、建物の想定、光）は2026-11-30に決めてGAME_SPECに書いた。Astraが次の順に作る。
