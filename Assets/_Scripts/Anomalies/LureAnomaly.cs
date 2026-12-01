@@ -46,7 +46,7 @@ public class LureAnomaly : AnomalyBehaviour
     {
         if (IsShowcase)
         {
-            presentation.Begin(this, definition);
+            if (presentation != null) presentation.Begin(this, definition);
             return;
         }
         SetActiveIfPresent(hallwayRoot, nameof(hallwayRoot), true);

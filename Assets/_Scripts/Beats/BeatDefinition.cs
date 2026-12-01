@@ -24,7 +24,7 @@ public class BeatDefinition : ScriptableObject
     [Header("偽8階の見せ場")]
     [SerializeField] private ShowcaseWorld showcase;
     [SerializeField, Min(.05f)] private float escalationSeconds = 1.3f;
-    [SerializeField, Min(0f)] private float exteriorIntensity = 1f;
+    [SerializeField, Min(0f), Tooltip("昼・雪の外光の強さ。暗闇では使わない。")] private float exteriorIntensity = 1f;
     internal ShowcaseWorld Showcase => showcase;
     internal float EscalationSeconds => Mathf.Max(.05f, escalationSeconds);
     internal float ExteriorIntensity => exteriorIntensity;

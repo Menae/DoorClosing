@@ -6,6 +6,8 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
 
 namespace GraduationProject.Tests
 {
@@ -17,8 +19,80 @@ namespace GraduationProject.Tests
         [UnityTest, Category(SlowCategory)] public IEnumerator Blackout_ReturnFrom803() => ShowcaseJourney("lure_blackout", true);
         [UnityTest, Category(SlowCategory)] public IEnumerator Daylight_ReturnFrom803() => ShowcaseJourney("lure_daylight", true);
         [UnityTest, Category(SlowCategory)] public IEnumerator Snow_ReturnFrom803() => ShowcaseJourney("lure_snow", true);
+        [UnityTest, Category(SlowCategory)] public IEnumerator Blackout_DeathFadeAndRetry() => ShowcaseJourney("lure_blackout", true, dies: true);
+        [UnityTest, Category(SlowCategory)] public IEnumerator Daylight_DeathFadeAndRetry() => ShowcaseJourney("lure_daylight", true, dies: true);
+        [UnityTest, Category(SlowCategory)] public IEnumerator Snow_DeathFadeAndRetry() => ShowcaseJourney("lure_snow", true, dies: true);
+        [UnityTest, Category(SlowCategory)] public IEnumerator Snow_OverloadChainRestoresLighting() => ShowcaseJourney("lure_snow", false, chain: true);
 
-        private IEnumerator ShowcaseJourney(string variant, bool crossBoundary)
+        [UnityTest]
+        public IEnumerator ShowcaseDraw_UsesTheScenePoolsAlongsideBothRequiredPairs()
+        {
+            yield return LoadSavedNight(4);
+            var campaign = Find("HomecomingCampaign");
+            using var setup = new SerializedObject(campaign);
+            var night = setup.FindProperty("nights").GetArrayElementAtIndex(4);
+            var firstStop = night.FindPropertyRelative("firstEntrapment").objectReferenceValue;
+            var laterStop = night.FindPropertyRelative("laterEntrapment").objectReferenceValue;
+            var pairs = night.FindPropertyRelative("confusablePairs");
+            Assert.That(pairs.arraySize, Is.EqualTo(2));
+            var worlds = PoolEntries(setup.FindProperty("showcases"));
+            var homes = PoolEntries(setup.FindProperty("otherHomes"));
+            var ordinary = AssetDatabase.LoadMainAssetAtPath("Assets/Data/lure.asset");
+            night.FindPropertyRelative("otherHomeChance").floatValue = 1;
+            setup.FindProperty("showcaseChance").floatValue = 1;
+            var together = new bool[pairs.arraySize];
+            for (int pairIndex = 0; pairIndex < pairs.arraySize; pairIndex++)
+            {
+                for (int i = 0; i < pairs.arraySize; i++)
+                    pairs.GetArrayElementAtIndex(i).FindPropertyRelative("weight").floatValue = i == pairIndex ? 1 : 0;
+                var required = PoolEntries(pairs.GetArrayElementAtIndex(pairIndex).FindPropertyRelative("requiredVariants"));
+                foreach (string field in new[] { "showcases", "otherHomes" })
+                {
+                    var pool = setup.FindProperty(field);
+                    var valid = field == "showcases" ? worlds : homes;
+                    pool.arraySize = valid.Length + 2;
+                    pool.GetArrayElementAtIndex(0).objectReferenceValue = null;
+                    pool.GetArrayElementAtIndex(1).objectReferenceValue = ordinary;
+                    for (int i = 0; i < valid.Length; i++) pool.GetArrayElementAtIndex(i + 2).objectReferenceValue = valid[i];
+                }
+                setup.ApplyModifiedPropertiesWithoutUndo();
+                Assert.That(CampaignSaveTests.Get(campaign, "BenchmarkOtherHome"), Is.SameAs(homes[0]));
+                Assert.That(CampaignSaveTests.Call(campaign, "BenchmarkShowcase", GameAccess.Enum("ShowcaseWorld", "None")), Is.Null);
+                foreach (var world in worlds)
+                    Assert.That(CampaignSaveTests.Call(campaign, "BenchmarkShowcase", CampaignSaveTests.Get(world, "Showcase")), Is.SameAs(world));
+
+                for (int attempt = 0; attempt < 64; attempt++)
+                {
+                    CampaignSaveTests.Call(campaign, "StartAttempt");
+                    var plan = CampaignSaveTests.Field<IEnumerable>(campaign, "upcoming").Cast<Object>().ToArray();
+                    Assert.That(plan, Has.Length.EqualTo(StoryInt(campaign, "HomeRide") - 1));
+                    Assert.That(plan, Has.None.Null);
+                    Assert.That(plan[0], Is.SameAs(firstStop));
+                    foreach (var beat in required.Append(laterStop))
+                        Assert.That(plan.Count(b => b == beat), Is.EqualTo(1));
+                    for (int i = 1; i < plan.Length; i++)
+                        Assert.That(CampaignSaveTests.Get(plan[i], "Category"), Is.Not.EqualTo(CampaignSaveTests.Get(plan[i - 1], "Category")));
+                    int worldCount = plan.Count(worlds.Contains);
+                    int homeCount = plan.Count(homes.Contains);
+                    Assert.That(worldCount, Is.LessThanOrEqualTo(1));
+                    Assert.That(homeCount, Is.LessThanOrEqualTo(1));
+                    if (worldCount == 1 && homeCount == 1) together[pairIndex] = true;
+                }
+            }
+            Assert.That(together, Is.EqualTo(new[] { true, true }));
+
+            foreach (string field in new[] { "showcases", "otherHomes" }) setup.FindProperty(field).arraySize = 2;
+            setup.ApplyModifiedPropertiesWithoutUndo();
+            CampaignSaveTests.Call(campaign, "StartAttempt");
+            Assert.That(CampaignSaveTests.Get(campaign, "BenchmarkOtherHome"), Is.Null);
+            Assert.That(CampaignSaveTests.Call(campaign, "BenchmarkShowcase", GameAccess.Enum("ShowcaseWorld", "Snow")), Is.Null);
+            Assert.That(CampaignSaveTests.Field<IEnumerable>(campaign, "upcoming").Cast<Object>(), Has.None.Null);
+        }
+
+        private static Object[] PoolEntries(SerializedProperty pool) =>
+            Enumerable.Range(0, pool.arraySize).Select(i => pool.GetArrayElementAtIndex(i).objectReferenceValue).ToArray();
+
+        private IEnumerator ShowcaseJourney(string variant, bool crossBoundary, bool dies = false, bool chain = false)
         {
             yield return LoadSavedNight(4);
             var campaign = Find("HomecomingCampaign");
@@ -27,7 +101,8 @@ namespace GraduationProject.Tests
                 var night = setup.FindProperty("nights").GetArrayElementAtIndex(4);
                 night.FindPropertyRelative("homeRideRange").vector2IntValue = new Vector2Int(2, 2);
                 night.FindPropertyRelative("firstEntrapment").objectReferenceValue = null;
-                night.FindPropertyRelative("lureFollowUp").objectReferenceValue = null;
+                night.FindPropertyRelative("lureFollowUp").objectReferenceValue =
+                    chain ? AssetDatabase.LoadMainAssetAtPath("Assets/Data/overload_wet.asset") : null;
                 night.FindPropertyRelative("otherHomeChance").floatValue = 0;
                 var order = night.FindPropertyRelative("longOrder");
                 order.arraySize = 1;
@@ -47,16 +122,42 @@ namespace GraduationProject.Tests
             var lamps = Enumerable.Range(0, 3).Select(i => floor.Find("InteriorVisuals/FixtureLight" + i).GetComponent<Light>()).ToArray();
             var intensities = lamps.Select(l => l.intensity).ToArray();
             var enabledLamps = lamps.Select(l => l.enabled).ToArray();
-            var originalMaps = LightmapSettings.lightmaps.Select(m => m.lightmapColor).ToArray();
-            var receivers = floor.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.lightmapIndex >= 0 && r.lightmapIndex < LightmapSettings.lightmaps.Length).ToArray();
+            static (Texture2D color, Texture2D directional, Texture2D shadowMask)[] LightmapTextures() =>
+                LightmapSettings.lightmaps.Select(m => (m.lightmapColor, m.lightmapDir, m.shadowMask)).ToArray();
+            var originalMaps = LightmapTextures();
+            var receivers = floor.GetComponentsInChildren<Renderer>(true)
+                .Where(r => r.lightmapIndex >= 0 && r.lightmapIndex < originalMaps.Length).ToArray();
             var indices = receivers.Select(r => r.lightmapIndex).ToArray();
+            var offsets = receivers.Select(r => r.lightmapScaleOffset).ToArray();
             Assert.That(receivers.Length, Is.GreaterThan(0));
-            Assert.That(spill.enabled, Is.True);
+            bool spillEnabled = spill.enabled;
+            void AssertShowcaseLighting()
+            {
+                Assert.That(LightmapSettings.lightmaps.Length, Is.EqualTo(originalMaps.Length + 1));
+                Assert.That(LightmapSettings.lightmaps.Last().lightmapColor.width, Is.EqualTo(1));
+                Assert.That(receivers.All(r => r.lightmapIndex == originalMaps.Length), Is.True);
+                Assert.That(skyline.sharedMaterial, Is.Not.SameAs(originalSkylineMaterial));
+            }
+            void AssertRestoredLighting()
+            {
+                Assert.That(nightView.gameObject.activeSelf, Is.EqualTo(originalActive));
+                Assert.That(skyline.sharedMaterial, Is.SameAs(originalSkylineMaterial));
+                var snow = floor.Find("ShowcaseSnow");
+                Assert.That(snow != null && snow.gameObject.activeSelf, Is.False);
+                Assert.That(spill.enabled, Is.EqualTo(spillEnabled));
+                Assert.That(receivers.Select(r => r.lightmapIndex), Is.EqualTo(indices));
+                Assert.That(receivers.Select(r => r.lightmapScaleOffset), Is.EqualTo(offsets));
+                Assert.That(lamps.Select(l => l.intensity), Is.EqualTo(intensities));
+                Assert.That(lamps.Select(l => l.enabled), Is.EqualTo(enabledLamps));
+                Assert.That(LightmapTextures(), Is.EqualTo(originalMaps));
+                Assert.That(floor.GetComponentsInChildren<Light>(true)
+                    .Any(l => l.name.StartsWith("Exterior light ", StringComparison.Ordinal) && l.enabled), Is.False);
+            }
             yield return BoardFromHall();
-            yield return Until(() => !spill.enabled, "night lighting is removed before opening", 45);
+            yield return Until(() => LightmapSettings.lightmaps.Length > originalMaps.Length,
+                "the showcase lightmap is installed before the doors open", 45);
             Assert.That(DoorOpen(), Is.False);
-            Assert.That(receivers.All(r => r.lightmapIndex == originalMaps.Length), Is.True);
-            Assert.That(LightmapSettings.lightmaps.Last().lightmapColor.width, Is.EqualTo(1));
+            AssertShowcaseLighting();
             if (variant == "lure_daylight") Assert.That(lamps.All(l => !l.enabled), Is.True);
             yield return Until(() => EncounterState() == "Diagnosis", "doors open at the false eighth floor");
             Assert.That(DisplayedFloor(), Is.EqualTo(8));
@@ -77,14 +178,64 @@ namespace GraduationProject.Tests
                 Assert.That(EncounterState(), Is.EqualTo("Reveal"));
                 Assert.That((bool)CampaignSaveTests.Get(presentation, "IsRevealing"), Is.True);
                 crossed = Time.time;
-                yield return WalkTo(CabinStandingPoint, true);
-                Assert.That(EncounterState(), Is.EqualTo("Grace"));
+                if (!dies)
+                {
+                    yield return WalkTo(CabinStandingPoint, true);
+                    Assert.That(EncounterState(), Is.EqualTo("Grace"));
+                }
                 Assert.That(grace, Is.EqualTo(7).Within(.001f));
+            }
+            if (dies)
+            {
+                var run = Find("RunManager");
+                var fade = CampaignSaveTests.Field<Image>(run, "blackFadeImage");
+                bool Restarting() => CampaignSaveTests.Field<bool>(run, "deathRestartInProgress");
+                yield return Until(Restarting, "showcase grace expires after crossing 803");
+                var intensitiesAtDeath = lamps.Select(l => l.intensity).ToArray();
+                var exterior = skyline.sharedMaterial;
+                float escalationAtDeath = exterior.GetFloat("_Escalation");
+                Assert.That(escalationAtDeath, Is.Positive);
+                yield return Until(() =>
+                {
+                    AssertShowcaseLighting();
+                    Assert.That(skyline.sharedMaterial, Is.SameAs(exterior));
+                    Assert.That(exterior.GetFloat("_Escalation"), Is.EqualTo(escalationAtDeath));
+                    Assert.That(lamps.Select(l => l.intensity), Is.EqualTo(intensitiesAtDeath));
+                    return fade.color.a >= .999f;
+                }, "the escalated showcase is held until the death fade is opaque", 4f);
+                yield return Until(() => State == "WaitingForCall" && !Restarting(), "death restarts the night");
+                AssertRestoredLighting();
+                Assert.That(CampaignSaveTests.Field<int>(Progress, "deaths"), Is.EqualTo(1));
+                Time.maximumDeltaTime = stepLimit;
+                Time.fixedDeltaTime = fixedStep;
+
+                using (var setup = new SerializedObject(campaign))
+                {
+                    var night = setup.FindProperty("nights").GetArrayElementAtIndex(4);
+                    night.FindPropertyRelative("homeRideRange").vector2IntValue = Vector2Int.one;
+                    setup.ApplyModifiedPropertiesWithoutUndo();
+                }
+                yield return BoardFromHall();
+                yield return WaitState("Arrived");
+                Assert.That(DisplayedFloor(), Is.EqualTo(8));
+                AssertRestoredLighting();
+                yield break;
             }
             yield return Aim(Control("SideRightClose"));
             Assert.That(((Component)CampaignSaveTests.Get(Find("InteractionRaycaster"), "CurrentTarget")).name, Is.EqualTo("SideRightClose"));
             Press(mouse.leftButton, queueEventOnly: true);
             Release(mouse.leftButton, queueEventOnly: true);
+            if (chain)
+            {
+                yield return Until(() => OverloadCue() && DoorOpen() && !DoorMoving(), "the showcase starts the wet overload chain");
+                AssertShowcaseLighting();
+                Assert.That(CampaignSaveTests.Field<bool>(campaign, "usedLureFollowUp"), Is.True);
+                yield return CompleteOverloadHold("SideRightOpen");
+                AssertRestoredLighting();
+                yield return WaitState("Arrived");
+                AssertRestoredLighting();
+                yield break;
+            }
             yield return Until(() => EncounterState() == "Resolve", "the fully closed doors resolve the encounter");
             Assert.That(DoorOpen() || DoorMoving(), Is.False);
             if (crossBoundary)
@@ -97,16 +248,7 @@ namespace GraduationProject.Tests
             }
             yield return WaitState("Arrived");
             Assert.That(DisplayedFloor(), Is.EqualTo(8));
-            Assert.That(nightView.gameObject.activeSelf, Is.EqualTo(originalActive));
-            Assert.That(skyline.sharedMaterial, Is.SameAs(originalSkylineMaterial));
-            var snow = floor.Find("ShowcaseSnow");
-            Assert.That(snow != null && snow.gameObject.activeSelf, Is.False);
-            Assert.That(spill.enabled, Is.True);
-            Assert.That(receivers.Select(r => r.lightmapIndex), Is.EqualTo(indices));
-            Assert.That(lamps.Select(l => l.intensity), Is.EqualTo(intensities));
-            Assert.That(lamps.Select(l => l.enabled), Is.EqualTo(enabledLamps));
-            Assert.That(LightmapSettings.lightmaps.Select(m => m.lightmapColor), Is.EqualTo(originalMaps));
-            Assert.That(floor.GetComponentsInChildren<Light>().Any(l => l.name.StartsWith("Exterior light ") && l.enabled), Is.False);
+            AssertRestoredLighting();
         }
     }
 }

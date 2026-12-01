@@ -10,6 +10,7 @@ internal sealed class ShowcaseCorridorLighting
     private readonly Light[] fill = new Light[3];
     private Renderer[] receivers;
     private int[] atlas;
+    private bool restoreStreetlight;
     private bool streetlightEnabled;
     private LightmapData[] nightMaps;
     private Texture2D skyIrradiance;
@@ -27,6 +28,8 @@ internal sealed class ShowcaseCorridorLighting
 
     internal void Begin(ShowcaseWorld world)
     {
+        if (corridor == null) return;
+
         nightMaps = LightmapSettings.lightmaps;
         int atlasCount = nightMaps.Length;
         if (skyIrradiance == null)
@@ -43,8 +46,13 @@ internal sealed class ShowcaseCorridorLighting
             atlas[i] = receivers[i].lightmapIndex;
             receivers[i].lightmapIndex = atlasCount;
         }
-        streetlightEnabled = streetlight.enabled;
-        streetlight.enabled = false;
+        // The baked spill is replaced through the receivers' lightmap indices.
+        restoreStreetlight = streetlight != null && streetlight.bakingOutput.lightmapBakeType != LightmapBakeType.Baked;
+        if (restoreStreetlight)
+        {
+            streetlightEnabled = streetlight.enabled;
+            streetlight.enabled = false;
+        }
         for (int i = 0; i < fill.Length; i++)
         {
             if (fill[i] == null)
@@ -87,6 +95,8 @@ internal sealed class ShowcaseCorridorLighting
 
     internal void Apply(ShowcaseWorld world, float progression, float intensity)
     {
+        if (receivers == null) return;
+
         bool dark = world == ShowcaseWorld.Blackout;
         bool day = world == ShowcaseWorld.Daylight;
         Color tint = dark ? new Color(.83f, .89f, .91f) :
@@ -128,7 +138,7 @@ internal sealed class ShowcaseCorridorLighting
             diffusers = null;
             diffuserState = null;
         }
-        if (streetlight != null) streetlight.enabled = streetlightEnabled;
+        if (restoreStreetlight && streetlight != null) streetlight.enabled = streetlightEnabled;
         foreach (var light in fill)
             if (light != null) light.enabled = false;
         receivers = null;

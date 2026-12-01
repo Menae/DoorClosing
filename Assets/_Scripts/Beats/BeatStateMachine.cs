@@ -243,8 +243,7 @@ public partial class BeatStateMachine : MonoBehaviour
             }
 
             currentAnomaly?.OnGraceEnd(false);
-            if (def.IsOtherHome) otherHome.HoldForDeathFade();
-            else CleanupCurrentAnomaly();
+            CleanupForDeathFade();
             GameEvents.RaiseBeatResolved(BeatOutcome.Death);
             beatRoutine = null;
             yield break;
@@ -525,7 +524,19 @@ public partial class BeatStateMachine : MonoBehaviour
         currentAnomalyInstance = null;
     }
 
+    private void CleanupForDeathFade()
+    {
+        if (currentBeat.IsOtherHome) otherHome.HoldForDeathFade();
+        else if (currentAnomaly is LureAnomaly && lurePresentation != null) lurePresentation.HoldForDeathFade();
+        else CleanupCurrentAnomaly();
+    }
+
     internal void ResetOtherHome() => otherHome?.Restore();
+
+    internal void ResetLure()
+    {
+        if (currentAnomaly is LureAnomaly) CleanupCurrentAnomaly();
+    }
 
     private void SetState(BeatState newState)
     {

@@ -33,7 +33,7 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
     private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
     private LureAnomaly owner;
-    private bool hasSnapshot, revealing, overloadEscalation, escalationPaused;
+    private bool hasSnapshot, revealing, overloadEscalation, escalationPaused, heldForDeathFade;
     private float elapsed;
     private float soundElapsed;
     private float previousVolume;
@@ -41,6 +41,7 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     private float originalReflection;
     public bool IsRevealing => revealing;
     internal void PauseEscalation(bool paused) => escalationPaused = paused;
+    internal void HoldForDeathFade() => heldForDeathFade = true;
 
     internal void BeginOverloadEscalation()
     {
@@ -110,7 +111,7 @@ public sealed class LureCorridorPresentation : MonoBehaviour
 
     private void Update()
     {
-        if ((!revealing && !overloadEscalation) || escalationPaused) return;
+        if ((!revealing && !overloadEscalation) || escalationPaused || heldForDeathFade) return;
         elapsed += Time.deltaTime;
         UpdateLighting();
         if (revealing)
@@ -169,6 +170,7 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         revealing = false;
         overloadEscalation = false;
         escalationPaused = false;
+        heldForDeathFade = false;
         if (!hasSnapshot) return;
         lightingRig?.Restore();
         scenery?.Restore();

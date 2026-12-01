@@ -93,8 +93,9 @@ public sealed class HomecomingCampaign : MonoBehaviour
     internal bool IntroducesEntrapment => Attempt == 1 && CurrentRide == 1 && nights[CurrentNight].firstEntrapment != null;
     internal bool HasFirstDeparture => nights[CurrentNight].firstDeparture != null;
 #if VIS_BENCHMARK || UNITY_EDITOR
-    internal BeatDefinition BenchmarkOtherHome => otherHomes[0];
-    internal BeatDefinition BenchmarkShowcase(ShowcaseWorld world) => Array.Find(showcases, b => b.Showcase == world);
+    internal BeatDefinition BenchmarkOtherHome => Array.Find(otherHomes, IsOtherHomeCandidate);
+    internal BeatDefinition BenchmarkShowcase(ShowcaseWorld world) =>
+        Array.Find(showcases, b => IsShowcaseCandidate(b) && b.Showcase == world);
 #endif
 
     internal void ResetStory() => RestoreNight(0);
@@ -124,7 +125,8 @@ public sealed class HomecomingCampaign : MonoBehaviour
         int encounterCount = HomeRide - 1;
         var required = night.firstEntrapment == null ? Array.Empty<BeatDefinition>() : DrawConfusablePair(night);
         confusableVariants.UnionWith(required);
-        bool includeOtherHome = CurrentNight >= 2 && otherHomes.Length != 0 && RollOtherHome(night, required);
+        var otherHomeCandidates = CurrentNight >= 2 ? Array.FindAll(otherHomes, IsOtherHomeCandidate) : Array.Empty<BeatDefinition>();
+        bool includeOtherHome = otherHomeCandidates.Length != 0 && RollOtherHome(night, required);
         // Keep the physical arrival count. For a selected mixed night, draw a legal
         // arrangement around its introductions, confusable pair and marked false floor.
         // A custom Inspector composition may have no legal slot at all.
@@ -133,7 +135,7 @@ public sealed class HomecomingCampaign : MonoBehaviour
             PlanEncounters(night, order, encounterCount, required);
             if (night.firstEntrapment == null || HasSeparatedFamilies())
             {
-                if (!includeOtherHome || TryPlaceOtherHome(night) || CurrentNight == 2 || draw >= 63) break;
+                if (!includeOtherHome || TryPlaceOtherHome(night, otherHomeCandidates) || CurrentNight == 2 || draw >= 63) break;
             }
             else if (draw >= 63)
             {
@@ -149,7 +151,9 @@ public sealed class HomecomingCampaign : MonoBehaviour
 
     private void PlaceShowcase()
     {
-        if (CurrentNight < 2 || showcases.Length == 0 || random.NextDouble() >= showcaseChance) return;
+        if (CurrentNight < 2) return;
+        var candidates = Array.FindAll(showcases, IsShowcaseCandidate);
+        if (candidates.Length == 0 || random.NextDouble() >= showcaseChance) return;
         var plan = upcoming.ToArray();
         var slots = new List<int>();
         for (int i = 0; i < plan.Length; i++)
@@ -160,11 +164,15 @@ public sealed class HomecomingCampaign : MonoBehaviour
                 slots.Add(i);
         }
         if (slots.Count == 0) return;
-        plan[slots[random.Next(slots.Count)]] = showcases[random.Next(showcases.Length)];
+        plan[slots[random.Next(slots.Count)]] = candidates[random.Next(candidates.Length)];
         upcoming.Clear();
         foreach (var beat in plan) upcoming.Enqueue(beat);
         lastPlanned = plan[plan.Length - 1];
     }
+
+    private static bool IsShowcaseCandidate(BeatDefinition beat) => beat != null && beat.Showcase != ShowcaseWorld.None;
+
+    private static bool IsOtherHomeCandidate(BeatDefinition beat) => beat != null && beat.IsOtherHome;
 
     private bool HasSeparatedFamilies()
     {
@@ -245,7 +253,7 @@ public sealed class HomecomingCampaign : MonoBehaviour
         }
     }
 
-    private bool TryPlaceOtherHome(Night night)
+    private bool TryPlaceOtherHome(Night night, BeatDefinition[] candidates)
     {
         // Substitute one optional arrival, preserving introductions, the marked chain and confusable pair.
         var plan = upcoming.ToArray();
@@ -263,7 +271,7 @@ public sealed class HomecomingCampaign : MonoBehaviour
             slots.Add(i);
         }
         if (slots.Count == 0) return false;
-        plan[slots[random.Next(slots.Count)]] = otherHomes[random.Next(otherHomes.Length)];
+        plan[slots[random.Next(slots.Count)]] = candidates[random.Next(candidates.Length)];
         upcoming.Clear();
         foreach (var beat in plan) upcoming.Enqueue(beat);
         lastPlanned = plan[plan.Length - 1];

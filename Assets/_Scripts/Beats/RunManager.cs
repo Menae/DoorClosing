@@ -347,6 +347,7 @@ public class RunManager : MonoBehaviour
             Debug.Log("[Run] Death fade image is not assigned. Restarting immediately.", this);
             beatStateMachine?.ResetEntrapment();
             beatStateMachine?.ResetOtherHome();
+            beatStateMachine?.ResetLure();
             StartRunFromBeginning();
             deathRoutine = null;
             yield break;
@@ -362,6 +363,7 @@ public class RunManager : MonoBehaviour
         yield return WaitForSecondsFromDefinition(deathBlackHoldSeconds);
         beatStateMachine?.ResetEntrapment();
         beatStateMachine?.ResetOtherHome();
+        beatStateMachine?.ResetLure();
 
         if (nightJourney != null)
         {

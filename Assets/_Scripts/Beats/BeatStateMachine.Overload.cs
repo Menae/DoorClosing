@@ -321,13 +321,14 @@ public partial class BeatStateMachine
     private void FinishOverload(OverloadResult result)
     {
         ResetOverload();
-        CleanupCurrentAnomaly();
         beatRoutine = null;
         if (result == OverloadResult.Death)
         {
+            CleanupForDeathFade();
             GameEvents.RaiseBeatResolved(BeatOutcome.Death);
             return;
         }
+        CleanupCurrentAnomaly();
         SetState(BeatState.Depart);
         GameEvents.RaiseBeatResolved(result == OverloadResult.Recovered ? BeatOutcome.GraceRecovered : BeatOutcome.Correct);
     }

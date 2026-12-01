@@ -197,8 +197,8 @@ public sealed class VisualBenchmark : MonoBehaviour
         var campaign = FindFirstObjectByType<HomecomingCampaign>();
         var lure = FindFirstObjectByType<LureCorridorPresentation>();
         lure.PreviewWorld(view.world == ShowcaseWorld.None ? null : campaign.BenchmarkShowcase(view.world), view.progression);
-        if (view.name == "open-805")
-            home.PreviewOpen(campaign.BenchmarkOtherHome);
+        if (view.name == "open-805" && campaign.BenchmarkOtherHome is { } otherHome)
+            home.PreviewOpen(otherHome);
         var doors = FindFirstObjectByType<ElevatorController>();
         doors.SetTravelling(view.shaft);
         if (view.open) doors.OpenDoors(); else doors.ResetDoorsClosed();
