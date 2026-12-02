@@ -59,7 +59,7 @@
   - **Run Fast PlayMode Tests**: `Slow`・`Endurance` 以外（2026-12-01で65件）。約2分。作業ごとに回す。
   - **Run Slow PlayMode Tests**: 遊びを通すテスト（`Slow`、`RealTime`は除く。2026-12-01で63件）。テストの間だけゲームを早送り（1.25〜4倍）にする。約19分。区切りで回す。
   - **Run RealTime PlayMode Test**: 本物の速さで通す2本（本編の5夜と展示版、`RealTime`）。約10分。ビルドの前に回す。
-  - **Run Exhibition Endurance Test**: 展示の流れ（クリア→タイトル、放置→タイトル）を各30回くり返し、メモリとオブジェクトの数が増え続けないかを見る1本（`Endurance`）。約15分。普段は回さず、展示の流れ・タイトル・放置に触ったときだけ回す。数字は `artifacts/EXH-003/fix1/endurance.csv` に上書きで残る（残したいときは回す前に写しを取る）。
+  - **Run Exhibition Endurance Test**: 展示の流れ（クリア→タイトル、放置→タイトル）を各30回くり返し、メモリとオブジェクトの数が増え続けないかを見る1本（`Endurance`）。約15分。普段は回さず、展示の流れ・タイトル・放置に触ったときだけ回す。数字は回すたびに `artifacts/EXH-003/endurance-<UTC>/endurance.csv` に残る。
   - **Run Input Regression Tests**: `Endurance` 以外の全件。普段は回さない。
   - **名前で絞る**: MCPの `execute_code` から、テストの完全名を渡して呼ぶ。
     - 例: `GraduationProject.EditorTools.UnityAgentMenu.RunInputTests(new[] { "GraduationProject.Tests.PlayableDemoTests.<テスト名>" })`
@@ -97,6 +97,26 @@
   - `open_application("Unity")` は別の版を起動するおそれがあるので使わない。
   - Windows Playerを操作するときは、そのexeにも許可を求める。
 - **長い自動実行の前**: `request_keep_awake` でスリープを防ぐ。
+
+## リーダーの補助スクリプト（`tools/leader/`）
+
+Computer Useを使わずに、Windows Playerを確かめるための道具。PowerShellから `& tools\leader\<名前>` で呼ぶ。
+
+- **`audio_outputs.ps1`**: PCの出力機器（18個）のミュートを扱う。ユーザーはPCの近くで寝るので、音が出うる作業の前に必ずミュートする。
+  - 使い方は `-Mode status|mute|restore|unmute`。
+  - 既定の出力はVoicemeeter Inputで、その先の実機も別にミュートされる。タスクバーのスピーカーだけでは音は戻らない。
+  - ユーザーが戻ったら、すぐに `restore`（状態が無い・怪しいときは `unmute`）で戻す。2026-12-01に、戻し忘れで帰宅後に音が出なかった。
+- **`player_registry.ps1`**: Playerの起動がレジストリに残す画面の設定（Window Position・Resolution・Fullscreen modeなど）を片付ける。
+  - 起動前に `-Mode save`、Playerの終了後に `-Mode clean`。saveの後に増えた値だけを消す。
+  - 既定は展示版のキー。展示版は、テストの起動前の時点で14個の値があった。
+- **`capture_window.ps1 -ProcessId <pid> -OutPath <png>`**: Playerのウィンドウを撮る。ほかの窓に隠れていても撮れる。
+- **`click_window.ps1 -ProcessId <pid> -FracX <0-1> -FracY <0-1>`**: OSの本物のクリックを送る（Input System → Raycastの経路を通る）。
+  - 窓を前面に出してマウスを動かすので、ユーザーのフォーカスを一瞬奪う。
+  - 1280×800のタイトルの「はじめる」は (0.234, 0.4375)。
+- **`sol_watch.py`**: 最新のSol実行を日本語の1行ずつで追う。終わると自分で止まる。
+  - ユーザーに見せる端末で `python tools/leader/sol_watch.py` として動かす。
+  - 最後の数行だけを見るときは `--once N`。
+- **Playerの起動**: `-mute` を付ける。展示版のexeは `artifacts/builds/exhibition-win-*/` のzipを展開した `Homecoming-Windows\Homecoming.exe`。
 
 ## 困ったとき
 
