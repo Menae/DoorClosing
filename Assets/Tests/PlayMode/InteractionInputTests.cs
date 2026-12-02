@@ -21,7 +21,7 @@ namespace GraduationProject.Tests
         internal static object Enum(string type, string value) => System.Enum.Parse(Type(type), value);
         internal static void Set(object target, string name, object value)
         {
-            var field = target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+            var field = target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             Assert.That(field, Is.Not.Null, $"Missing game field: {target.GetType().Name}.{name}");
             field.SetValue(target, value);
         }
@@ -34,6 +34,7 @@ namespace GraduationProject.Tests
         private GameObject root;
         private Component machine;
         private Component elevator;
+        private Component tuning;
         private Component target;
         private ScriptableObject beat;
         private Image gauge;
@@ -67,7 +68,11 @@ namespace GraduationProject.Tests
             root.SetActive(false);
             root.AddComponent(GameAccess.Type("ResponseEvaluator"));
             elevator = root.AddComponent(GameAccess.Type("ElevatorController"));
-            GameAccess.Set(elevator, "doorSlideSeconds", 0.05f);
+            tuning = root.AddComponent(GameAccess.Type("ElevatorTuning"));
+            GameAccess.Set(tuning, "doorSlideSeconds", 0.05f);
+            GameAccess.Set(tuning, "doorHoldSeconds", 0f);
+            GameAccess.Set(tuning, "representedTravelSeconds", 0f);
+            GameAccess.Set(tuning, "チャイムから開扉まで", 0f);
 
             var passengerObject = new GameObject("Passenger");
             passengerObject.transform.SetParent(root.transform);
@@ -98,10 +103,6 @@ namespace GraduationProject.Tests
             boundary.SetParent(root.transform);
             boundary.position = OccupancyOrigin + Vector3.forward * 5f;
             GameAccess.Set(machine, "lureSafetyBoundary", boundary);
-            GameAccess.Set(machine, "doorOpenSeconds", 0f);
-            GameAccess.Set(machine, "doorCloseSeconds", 0f);
-            GameAccess.Set(machine, "resolveSeconds", 0f);
-            GameAccess.Set(machine, "representedTravelSeconds", 0f);
 
             var cameraObject = new GameObject("FixtureCamera", typeof(Camera));
             cameraObject.transform.SetParent(root.transform);
@@ -423,7 +424,7 @@ namespace GraduationProject.Tests
         [UnityTest]
         public IEnumerator Lure_LeavingDuringDiagnosisClose_ReopensAndKeepsDiagnosis()
         {
-            GameAccess.Set(elevator, "doorSlideSeconds", 0.15f);
+            GameAccess.Set(tuning, "doorSlideSeconds", 0.15f);
             yield return Diagnose();
             yield return ClickAction("PressClose");
             Assert.That(DoorMoving, Is.True);
@@ -444,7 +445,7 @@ namespace GraduationProject.Tests
         {
             const float graceSeconds = 0.18f;
             GameAccess.Set(beat, "graceSeconds", graceSeconds);
-            GameAccess.Set(elevator, "doorSlideSeconds", 0.4f);
+            GameAccess.Set(tuning, "doorSlideSeconds", 0.4f);
             yield return Diagnose();
             MovePassenger(OccupancyOrigin + Vector3.forward * 6f);
             yield return Until(() => states.Contains("Grace"), "lure grace");
@@ -466,7 +467,7 @@ namespace GraduationProject.Tests
         {
             const float graceSeconds = 0.18f;
             GameAccess.Set(beat, "graceSeconds", graceSeconds);
-            GameAccess.Set(elevator, "doorSlideSeconds", 0.45f);
+            GameAccess.Set(tuning, "doorSlideSeconds", 0.45f);
             yield return Diagnose();
             MovePassenger(OccupancyOrigin + Vector3.forward * 6f);
             yield return Until(() => states.Contains("Grace"), "lure grace");
@@ -487,7 +488,7 @@ namespace GraduationProject.Tests
         {
             const float graceSeconds = 0.45f;
             GameAccess.Set(beat, "graceSeconds", graceSeconds);
-            GameAccess.Set(elevator, "doorSlideSeconds", 0.08f);
+            GameAccess.Set(tuning, "doorSlideSeconds", 0.08f);
             yield return Diagnose();
             MovePassenger(OccupancyOrigin + Vector3.forward * 6f);
             yield return Until(() => states.Contains("Grace"), "lure grace");
@@ -509,7 +510,7 @@ namespace GraduationProject.Tests
         public IEnumerator Hijack_EmergencyStopBeforeDeadline_PausesThenResumesTravel()
         {
             ConfigureHijack(0.4f, 0.2f);
-            GameAccess.Set(machine, "resolveSeconds", 0.1f);
+            GameAccess.Set(tuning, "doorHoldSeconds", 0.1f);
             yield return Diagnose();
             Assert.That(Travelling, Is.True);
             yield return ClickAction("PressEmergencyStop");
@@ -538,7 +539,7 @@ namespace GraduationProject.Tests
             motor.clip = motorClip;
             var anomaly = template.AddComponent(GameAccess.Type("HijackAnomaly"));
             GameAccess.Set(anomaly, "motor", motor);
-            GameAccess.Set(anomaly, "driftIntervalSeconds", driftInterval);
+            GameAccess.Set(tuning, "怪異の階数上昇間隔", driftInterval);
             template.SetActive(true);
             GameAccess.Set(beat, "anomalyPrefab", template);
             return (indicator, motor);
@@ -548,7 +549,7 @@ namespace GraduationProject.Tests
         public IEnumerator Hijack_EmergencyStop_AfterCueGetsFullDeadlineAndRestoresFloor()
         {
             ConfigureHijack(.2f, 1f);
-            GameAccess.Set(machine, "resolveSeconds", 0.5f);
+            GameAccess.Set(tuning, "doorHoldSeconds", 0.5f);
             var (indicator, motor) = AddHijackPresentation();
             yield return Diagnose();
             var activeMotor = root.GetComponentsInChildren<AudioSource>().Single(source => source != motor);
@@ -632,7 +633,7 @@ namespace GraduationProject.Tests
         [UnityTest]
         public IEnumerator ResolveClick_IsIgnored()
         {
-            GameAccess.Set(machine, "resolveSeconds", 0.25f);
+            GameAccess.Set(tuning, "doorHoldSeconds", 0.25f);
             yield return Diagnose();
             yield return ClickAction("PressClose");
             yield return Until(() => states.Contains("Resolve"), "resolve");

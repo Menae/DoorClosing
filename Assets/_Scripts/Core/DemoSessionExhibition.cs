@@ -173,6 +173,7 @@ public sealed partial class DemoSession
         SetIdleWarning(false);
         SetMenu(true);
         Clear("ExhibitionClear");
+        dimmer.color = Color.black;
         Heading(W("exhibition.clear.heading", "クリア！"));
         Copy(W("exhibition.clear.body", "感想をお願いします！"));
         clearStarted = Time.unscaledTimeAsDouble;

@@ -55,6 +55,7 @@
 
 ## Unity Agentメニュー（Tools > Unity Agent）
 
+- エレベーターの調整は、Homecoming の Hierarchy 先頭「★エレベーターの調整」で行う。走行速度の横に、加速・減速を含む1階→8階の所要時間が出る。Play中は次の走行・扉の動きから試せる。採用する値はPlayを止めて入力し、シーンを保存する。
 - **PlayModeのテスト**（TEST-002）: 結果はすべて `artifacts/tests/<UTC>/playmode.xml` に保存する。未保存シーンがあれば拒否する。Editorは背面のままでよい。
   - **Run Fast PlayMode Tests**: `Slow`・`Endurance` 以外（2026-12-01で65件）。約2分。作業ごとに回す。
   - **Run Slow PlayMode Tests**: 遊びを通すテスト（`Slow`、`RealTime`は除く。2026-12-01で63件）。テストの間だけゲームを早送り（1.25〜4倍）にする。約19分。区切りで回す。

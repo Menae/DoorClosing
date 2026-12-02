@@ -11,6 +11,47 @@ namespace GraduationProject.Tests
     public partial class PlayableDemoTests
     {
         [UnityTest, Category(SlowCategory)]
+        public IEnumerator Homecoming_ChangingSpeedAppliesToTheNextRide_UseInputSystem()
+        {
+            yield return LoadSavedNight(1);
+            using (var settings = new SerializedObject(Find("HomecomingCampaign")))
+            {
+                settings.FindProperty("nights").GetArrayElementAtIndex(1).FindPropertyRelative("homeRideRange")
+                    .vector2IntValue = Vector2Int.one;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+            }
+            var tuning = Find("ElevatorTuning");
+            var shaft = Find("ShaftWindowPresentation");
+            float ramp = CampaignSaveTests.Field<float>(tuning, "rampSeconds");
+            float firstSpeed = CampaignSaveTests.Field<float>(tuning, "speedMetresPerMinute");
+            yield return BoardFromHall();
+            double started = Time.timeAsDouble;
+            float faster = firstSpeed * 2f;
+            GameAccess.Set(tuning, "speedMetresPerMinute", faster);
+            yield return VerifyArrival(started, firstSpeed);
+
+            // Arrange the same route again in this Play instance, keeping the Inspector change.
+            CampaignSaveTests.Call(journey, "RestartNightAtEntrance");
+            yield return BoardFromHall();
+            yield return VerifyArrival(Time.timeAsDouble, faster);
+
+            IEnumerator VerifyArrival(double start, float metresPerMinute)
+            {
+                float expected = 21f * 60f / metresPerMinute + ramp;
+                yield return Until(() => State != "Travelling", "ride reaches 8", expected + 2f);
+                double measured = Time.timeAsDouble - start;
+                Assert.That(measured, Is.EqualTo(expected).Within(2f * Time.maximumDeltaTime));
+                yield return null; // Read the final position written by LateUpdate.
+                Assert.That(DisplayedFloor(), Is.EqualTo(8));
+                Assert.That(CampaignSaveTests.Field<int>(shaft, "landingFloor"), Is.EqualTo(8));
+                Assert.That(CampaignSaveTests.Field<double>(shaft, "carFloor"), Is.EqualTo(8d).Within(.001d));
+                yield return WaitState("Arrived");
+                Assert.That(CampaignSaveTests.Field<double>(shaft, "carFloor"), Is.EqualTo(8d).Within(.001d));
+                TestContext.WriteLine($"{metresPerMinute:F1} m/min: {measured:F3} s, expected {expected:F3} s.");
+            }
+        }
+
+        [UnityTest, Category(SlowCategory)]
         public IEnumerator Homecoming_WindowSillsFollowDisplayAndEmergencyStop_UseInputSystem()
         {
             // A sampled frame at 4× can otherwise move the sill farther than the

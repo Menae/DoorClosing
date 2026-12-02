@@ -11,7 +11,7 @@ namespace GraduationProject.Tests
     public class NormalJourneyInputTests : InputTestFixture
     {
         private GameObject root, hall, corridor;
-        private Component journey, elevator, target;
+        private Component journey, elevator, target, tuning;
         private CharacterController body;
         private BoxCollider safety;
         private Mouse mouse;
@@ -29,7 +29,12 @@ namespace GraduationProject.Tests
             hall = new GameObject("Hall"); hall.transform.SetParent(root.transform);
             corridor = new GameObject("Corridor"); corridor.transform.SetParent(root.transform);
             elevator = root.AddComponent(GameAccess.Type("ElevatorController"));
-            GameAccess.Set(elevator, "doorSlideSeconds", 0.1f);
+            tuning = root.AddComponent(GameAccess.Type("ElevatorTuning"));
+            GameAccess.Set(tuning, "doorSlideSeconds", 0.1f);
+            GameAccess.Set(tuning, "emergencyStopSeconds", 0.3f);
+            GameAccess.Set(tuning, "チャイムから開扉まで", 0f);
+            GameAccess.Set(tuning, "rampSeconds", 0f);
+            GameAccess.Set(tuning, "speedMetresPerMinute", 1800f); // 21 m in 0.7 s.
             var bodyObject = new GameObject("Body"); bodyObject.transform.SetParent(root.transform);
             body = bodyObject.AddComponent<CharacterController>(); body.height = 1.8f; body.radius = 0.25f;
             bodyObject.transform.position = Origin + Vector3.right * 5;
@@ -41,7 +46,6 @@ namespace GraduationProject.Tests
             journey = root.AddComponent(GameAccess.Type("NormalJourneyController"));
             GameAccess.Set(journey, "elevator", elevator); GameAccess.Set(journey, "passenger", body); GameAccess.Set(journey, "cabin", cabin);
             GameAccess.Set(journey, "entranceHall", hall); GameAccess.Set(journey, "homeCorridor", corridor);
-            GameAccess.Set(journey, "travelSeconds", 0.7f); GameAccess.Set(journey, "emergencyStopSeconds", 0.3f);
             var cameraObject = new GameObject("RayCamera", typeof(Camera)); cameraObject.transform.SetParent(root.transform); cameraObject.transform.position = Origin;
             var camera = cameraObject.GetComponent<Camera>(); camera.enabled = false;
             var button = new GameObject("Button", typeof(BoxCollider)); button.transform.SetParent(root.transform); button.transform.position = Origin + Vector3.forward;
@@ -225,7 +229,7 @@ namespace GraduationProject.Tests
         [UnityTest]
         public IEnumerator EnteringDoorwayDuringClosing_CancelsDeparture()
         {
-            GameAccess.Set(elevator, "doorSlideSeconds", 0.3f);
+            GameAccess.Set(tuning, "doorSlideSeconds", 0.3f);
             yield return null;
             yield return Click("PressOpen");
             yield return new WaitForSeconds(0.35f);

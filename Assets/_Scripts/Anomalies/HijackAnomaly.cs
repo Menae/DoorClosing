@@ -10,7 +10,6 @@ public class HijackAnomaly : AnomalyBehaviour
 
     [Header("Hijack")]
     [SerializeField] private AudioSource motor;
-    [SerializeField, Min(.05f)] private float driftIntervalSeconds = 1f;
     private ElevatorTuning tuning;
     private SpatialCabinPresentation spatialPresentation;
     private CabinPowerPresentation mountedPower;
@@ -32,7 +31,12 @@ public class HijackAnomaly : AnomalyBehaviour
 
     internal void BindCabinPower(CabinPowerPresentation presentation)
     {
-        if (presentation == null || spatialPresentation != null) return;
+        if (spatialPresentation != null)
+        {
+            spatialPresentation.BindCabinPower(presentation);
+            return;
+        }
+        if (presentation == null) return;
         mountedPower = presentation;
         // Homecoming uses the real cabin fixtures; the old debugging cube is not equipment.
         foreach (var renderer in GetComponentsInChildren<Renderer>(true)) renderer.enabled = false;
@@ -65,7 +69,7 @@ public class HijackAnomaly : AnomalyBehaviour
         {
             normalDisplayFloor = floorIndicator.CurrentDisplayedFloor;
             hasNormalDisplayFloor = true;
-            floorIndicator.StartContinuousRise(tuning!=null ? tuning.怪異の階数上昇間隔 : driftIntervalSeconds);
+            floorIndicator.StartContinuousRise(tuning != null ? tuning.怪異の階数上昇間隔 : 1f);
         }
         else
         {

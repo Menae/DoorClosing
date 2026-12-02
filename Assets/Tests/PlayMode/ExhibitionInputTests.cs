@@ -31,6 +31,7 @@ namespace GraduationProject.Tests
                 yield return Until(() => !Flag("IsTransitioning"), "intro before clear");
                 // Arrange the result screen. The dismissal itself uses a real Input System key event.
                 CampaignSaveTests.Call(demo, "ShowExhibitionClear");
+                Assert.That(CampaignSaveTests.Field<Image>(demo, "dimmer").color, Is.EqualTo(Color.black));
                 var old = demo;
                 double started = CampaignSaveTests.Field<double>(demo, "clearStarted");
                 yield return new WaitForSecondsRealtime(3f);
@@ -545,8 +546,9 @@ namespace GraduationProject.Tests
 
         private IEnumerator VerifyExhibitionRideFloors(int start, int end)
         {
-            float secondsPerFloor = CampaignSaveTests.Field<float>(journey, "activeTravelSeconds") / (end - start);
-            Assert.That(secondsPerFloor, Is.EqualTo(2.4f).Within(.03f));
+            float rideSeconds = CampaignSaveTests.Field<float>(journey, "activeTravelSeconds");
+            float expected = (float)GameAccess.Call(Find("ElevatorTuning"), "TravelSeconds", (float)(end - start));
+            Assert.That(rideSeconds, Is.EqualTo(expected).Within(.03f));
             var visited = new List<int>();
             yield return Until(() =>
             {
@@ -555,7 +557,7 @@ namespace GraduationProject.Tests
                 return State != "Travelling";
             }, $"ride from {start} to {end}");
             Assert.That(visited, Is.EqualTo(Enumerable.Range(start, end - start + 1)));
-            TestContext.WriteLine($"{start} → {end}: {secondsPerFloor:F2}s per floor.");
+            TestContext.WriteLine($"{start} → {end}: {rideSeconds:F2}s.");
         }
 
         private string ExhibitionNoticeBody()

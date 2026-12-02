@@ -275,10 +275,9 @@ public class RunManager : MonoBehaviour
         if (campaign != null && campaign.FullStory && nightJourney != null)
         {
             bool firstDeparture = currentBeat != null && currentBeat.Category == AnomalyCategory.Overload;
-            bool continueFloorDisplay = currentBeat != null && currentBeat.Category == AnomalyCategory.Entrapment && campaign.CurrentRide == 1;
             currentBeat = null;
             if (firstDeparture) nightJourney.ResumeFirstRide();
-            else nightJourney.BeginFollowingRide(continueFloorDisplay);
+            else nightJourney.BeginFollowingRide();
             return;
         }
 
@@ -411,6 +410,7 @@ public class RunManager : MonoBehaviour
 
         nightClearText.text = GameTextCollection.Get(this, "run.clear", clearMessage);
         nightClearText.gameObject.SetActive(false);
+        blackFadeImage.color = Color.clear;
         blackFadeImage.gameObject.SetActive(true);
 
         yield return FadeBlackImage(0f, 1f, clearFadeSeconds);

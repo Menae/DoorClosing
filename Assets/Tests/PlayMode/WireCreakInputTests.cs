@@ -125,6 +125,12 @@ namespace GraduationProject.Tests
         public IEnumerator Homecoming_ClosedDoorProvocationResetsDriveOnFollowingRide()
         {
             yield return LoadSavedNight(2);
+            // Keep the following ride on 8. A trip to another landing has its own acceleration.
+            using (var settings = new SerializedObject(Find("HomecomingCampaign")))
+            {
+                settings.FindProperty("nights").GetArrayElementAtIndex(2).FindPropertyRelative("otherHomeChance").floatValue = 0f;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+            }
             yield return BoardFromHall();
             yield return Until(() => EncounterState() == "Diagnosis", "night two enters the first closed-door provocation", 45f);
             var elevator = Find("ElevatorController");
@@ -202,7 +208,10 @@ namespace GraduationProject.Tests
             var clip = motor.clip;
             var speaker = CampaignSaveTests.Field<AudioSource>(wire, "speaker");
             var transient = CampaignSaveTests.Field<AudioSource>(wire, "transientSpeaker");
-            float cruisingVolume = motor.volume;
+            var tuning = Find("ElevatorTuning");
+            float cruisingVolume = CampaignSaveTests.Field<float>(tuning, "走行音");
+            float ramp = CampaignSaveTests.Field<float>(tuning, "rampSeconds");
+            float rideSeconds = CampaignSaveTests.Field<float>(journey, "activeTravelSeconds");
             double firstShaftPosition = CampaignSaveTests.Field<double>(shaft, "carFloor");
             var floors = new List<int> { DisplayedFloor() };
             bool heardCue = false;
@@ -220,7 +229,8 @@ namespace GraduationProject.Tests
                 // The normal motor still follows its standard arrival braking envelope.
                 float progress = (float)CampaignSaveTests.Get(elevator, "TravelSample");
                 float drive = CampaignSaveTests.Field<float>(elevator, "driveEnvelope");
-                float target = Mathf.Lerp(1f, .15f, Mathf.InverseLerp(.88f, 1f, progress));
+                float remaining = (1f - progress) * rideSeconds;
+                float target = Mathf.Lerp(.15f, 1f, Mathf.Clamp01(Mathf.Min(progress * rideSeconds, remaining) / ramp));
                 Assert.That(CampaignSaveTests.Field<float>(elevator, "driveTarget"), Is.EqualTo(target).Within(.001f));
                 Assert.That(motor.volume, Is.EqualTo(cruisingVolume * drive).Within(.001f));
                 Assert.That(motor.pitch, Is.EqualTo(Mathf.Lerp(.65f, 1f, drive)).Within(.001f));

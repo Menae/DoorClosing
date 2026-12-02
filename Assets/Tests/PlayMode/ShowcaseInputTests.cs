@@ -27,6 +27,8 @@ namespace GraduationProject.Tests
         [UnityTest, Category(SlowCategory)] public IEnumerator Blackout_805DuringGrace() => ShowcaseJourney("lure_blackout", true, fatalDoor: true);
         [UnityTest, Category(SlowCategory)] public IEnumerator Daylight_805BeforeGrace() => ShowcaseJourney("lure_daylight", false, fatalDoor: true);
         [UnityTest, Category(SlowCategory)] public IEnumerator Daylight_805DuringGrace() => ShowcaseJourney("lure_daylight", true, fatalDoor: true);
+        [UnityTest, Category(SlowCategory)] public IEnumerator Daylight_805RetryClearsToBlack_UseInputSystem() =>
+            ShowcaseJourney("lure_daylight", false, fatalDoor: true, retryToClear: true);
 
         [UnityTest]
         public IEnumerator ShowcaseDraw_UsesTheScenePoolsAlongsideBothRequiredPairs()
@@ -96,7 +98,8 @@ namespace GraduationProject.Tests
         private static Object[] PoolEntries(SerializedProperty pool) =>
             Enumerable.Range(0, pool.arraySize).Select(i => pool.GetArrayElementAtIndex(i).objectReferenceValue).ToArray();
 
-        private IEnumerator ShowcaseJourney(string variant, bool crossBoundary, bool dies = false, bool chain = false, bool fatalDoor = false)
+        private IEnumerator ShowcaseJourney(string variant, bool crossBoundary, bool dies = false, bool chain = false,
+            bool fatalDoor = false, bool retryToClear = false)
         {
             yield return LoadSavedNight(4);
             var campaign = Find("HomecomingCampaign");
@@ -172,8 +175,27 @@ namespace GraduationProject.Tests
             Assert.That((bool)CampaignSaveTests.Get(beat, "LureCueVisibleOnOpening"), Is.True);
             if (fatalDoor)
             {
-                yield return VerifyFatalHomeDoor(variant == "lure_daylight", crossBoundary, floor);
+                yield return VerifyFatalHomeDoor(variant == "lure_daylight", crossBoundary, floor, retryToClear);
                 AssertRestoredLighting();
+                if (retryToClear)
+                {
+                    yield return null;
+                    Assert.That(Flag("IsPaused"), Is.True, "Focus loss pauses only after the locked death presentation finishes.");
+                    yield return Escape();
+                    using var settings = new SerializedObject(campaign);
+                    settings.FindProperty("nights").GetArrayElementAtIndex(4).FindPropertyRelative("homeRideRange")
+                        .vector2IntValue = Vector2Int.one;
+                    settings.ApplyModifiedPropertiesWithoutUndo();
+                    yield return BoardFromHall();
+                    yield return WaitState("Arrived");
+                    yield return WalkTo(new Vector3(0, .95f, -10.7f));
+                    yield return ClickAt(Control("HomeDoor"));
+                    var fade = CampaignSaveTests.Field<Image>(Find("RunManager"), "blackFadeImage");
+                    Assert.That(fade.gameObject.activeInHierarchy, Is.True);
+                    Assert.That(fade.color, Is.EqualTo(new Color(0, 0, 0, fade.color.a)));
+                    yield return Until(() => Flag("IsComplete"), "same night clears after the white death fade");
+                    Assert.That(fade.color, Is.EqualTo(Color.black));
+                }
                 yield break;
             }
             float grace = (float)CampaignSaveTests.Get(beat, "GraceSeconds");
@@ -261,7 +283,7 @@ namespace GraduationProject.Tests
             AssertRestoredLighting();
         }
 
-        private IEnumerator VerifyFatalHomeDoor(bool daylight, bool grace, Transform corridor)
+        private IEnumerator VerifyFatalHomeDoor(bool daylight, bool grace, Transform corridor, bool loseFocus)
         {
             var replacement = corridor.Find("805 Showcase");
             var hinge = replacement.Find("Hinge");
@@ -285,6 +307,15 @@ namespace GraduationProject.Tests
             Press(mouse.leftButton, queueEventOnly: true);
             Release(mouse.leftButton, queueEventOnly: true);
             yield return Until(() => replacement.gameObject.activeSelf && EncounterState() == "Committed", "805 starts the death presentation");
+            if (loseFocus)
+            {
+                // Simulate the engine's focus event while the fixture keeps control of input.
+                var ignoreFocus = DemoTestField("IgnoreFocusForTests");
+                ignoreFocus.SetValue(null, false);
+                try { CampaignSaveTests.Call(demo, "OnApplicationFocus", false); }
+                finally { ignoreFocus.SetValue(null, true); }
+                Assert.That(Flag("IsPaused"), Is.False);
+            }
             var origin = player.position;
             Press(keyboard.wKey, queueEventOnly: true);
             yield return Until(() => Quaternion.Angle(hinge.localRotation, Quaternion.identity) > 87.9f, "805 opens before the fade");

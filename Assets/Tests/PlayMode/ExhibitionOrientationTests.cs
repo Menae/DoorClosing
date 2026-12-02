@@ -125,6 +125,9 @@ namespace GraduationProject.Tests
                     yield return PlayExhibitionThroughSecondNight();
                     yield return Until(() => Flag("IsComplete"), "exhibition clear in cycle " + cycle);
                     Assert.That(HasExhibitionText("クリア！"), Is.True);
+                    var fade = CampaignSaveTests.Field<Image>(Find("RunManager"), "blackFadeImage");
+                    Assert.That(fade.gameObject.activeInHierarchy && fade.color == Color.black, Is.True);
+                    Assert.That(CampaignSaveTests.Field<Image>(demo, "dimmer").color, Is.EqualTo(Color.black));
                     // Keep the production clear check and real key dismissal, advancing only the elapsed delay.
                     CampaignSaveTests.Set(demo, "clearStarted", Time.unscaledTimeAsDouble - 3.2d);
                     var before = demo;
@@ -156,8 +159,10 @@ namespace GraduationProject.Tests
         private void ShortenExhibitionTravel()
         {
             // In-memory timings only. The random exhibit candidate pool and all actions still run.
-            CampaignSaveTests.Set(journey, "travelSeconds", 3.5f);
-            CampaignSaveTests.Set(journey, "returnTravelSeconds", 1f);
+            var tuning = Find("ElevatorTuning");
+            GameAccess.Set(tuning, "speedMetresPerMinute", 420f);
+            GameAccess.Set(tuning, "rampSeconds", .5f);
+            GameAccess.Set(tuning, "sameFloorReturnSeconds", 1f);
         }
 
         private void RestoreEnduranceLogging()

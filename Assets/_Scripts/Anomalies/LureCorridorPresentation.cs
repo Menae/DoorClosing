@@ -53,12 +53,15 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     public bool IsRevealing => revealing;
     internal void PauseEscalation(bool paused) => escalationPaused = paused;
     internal void HoldForDeathFade() => heldForDeathFade = true;
-    internal bool HasFatalHomeDoor => showcaseHomeFacade != null && showcase != null &&
-        showcase.Showcase is ShowcaseWorld.Daylight or ShowcaseWorld.Blackout;
+    internal bool HasFatalHomeDoor => showcase != null &&
+        showcase.Showcase is ShowcaseWorld.Daylight or ShowcaseWorld.Blackout && HasHomeFacade;
+
+    private bool HasHomeFacade => showcaseHomeFacade != null && showcaseHomeHinge != null && showcaseHomeVoid != null &&
+        closedHomeFacade is { Length: > 0 } && Array.TrueForAll(closedHomeFacade, part => part != null);
 
     internal IEnumerator OpenFatalHomeDoor()
     {
-        ShowHomeFacade();
+        if (!ShowHomeFacade()) yield break;
         float start = homeDoorAngle;
         const float openingSeconds = .9f;
         const float viewSeconds = .6f;
@@ -71,19 +74,28 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         SetHomeDoorAngle(88f);
     }
 
-    private void ShowHomeFacade()
+    private bool ShowHomeFacade()
     {
-        if (showcaseHomeFacade.activeSelf) return;
-        closedFacadeActive ??= new bool[closedHomeFacade.Length];
+        if (showcase == null || !HasHomeFacade) return false;
+        if (showcaseHomeFacade.activeSelf) return true;
+        closedFacadeActive = new bool[closedHomeFacade.Length];
         for (int i = 0; i < closedHomeFacade.Length; i++)
         {
-            closedFacadeActive[i] = closedHomeFacade[i].activeSelf;
-            closedHomeFacade[i].SetActive(false);
+            var part = closedHomeFacade[i];
+            if (part == null) continue;
+            closedFacadeActive[i] = part.activeSelf;
+            part.SetActive(false);
         }
         voidColor ??= new MaterialPropertyBlock();
         voidColor.SetColor(BaseColor, showcase.Showcase == ShowcaseWorld.Daylight ? Color.white * 4f : Color.black);
-        showcaseHomeVoid.SetPropertyBlock(voidColor);
+        if (showcaseHomeVoid != null) showcaseHomeVoid.SetPropertyBlock(voidColor);
+        if (showcaseHomeFacade == null)
+        {
+            RestoreHomeFacade();
+            return false;
+        }
         showcaseHomeFacade.SetActive(true);
+        return true;
     }
 
     private void SetHomeDoorAngle(float angle)
@@ -94,11 +106,13 @@ public sealed class LureCorridorPresentation : MonoBehaviour
 
     private void RestoreHomeFacade()
     {
-        if (showcaseHomeFacade == null || !showcaseHomeFacade.activeSelf) return;
-        showcaseHomeFacade.SetActive(false);
+        if (showcaseHomeFacade != null) showcaseHomeFacade.SetActive(false);
         SetHomeDoorAngle(0f);
-        for (int i = 0; i < closedHomeFacade.Length; i++)
+        if (closedFacadeActive == null || closedHomeFacade == null) return;
+        int count = Mathf.Min(closedFacadeActive.Length, closedHomeFacade.Length);
+        for (int i = 0; i < count; i++)
             if (closedHomeFacade[i] != null) closedHomeFacade[i].SetActive(closedFacadeActive[i]);
+        closedFacadeActive = null;
     }
 
     internal void BeginOverloadEscalation()

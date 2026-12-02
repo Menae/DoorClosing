@@ -1,16 +1,91 @@
 using UnityEngine;
 
-[AddComponentMenu("Graduation Project/音と到着の調整")]
+[DisallowMultipleComponent]
+[AddComponentMenu("Graduation Project/エレベーターの調整")]
 public sealed class ElevatorTuning : MonoBehaviour
 {
-    [Header("音量（Play中に試聴可能。保存はPlay停止後）")]
-    [Range(0,1)] public float 走行音 = .16f;
-    [Range(0,1)] public float 扉の動作音 = .12f;
-    [Range(0,1)] public float 到着チャイム = .30f;
-    [Range(0,1)] public float 怪異の走行音 = .24f;
-    [Range(0,1)] public float 足音 = .45f;
-    [Range(0,1)] public float 換気音 = .20f;
-    [Header("タイミング（秒）")]
-    [Min(0)] public float チャイムから開扉まで = 1.4f;
-    [Min(.05f)] public float 怪異の階数上昇間隔 = 1f;
+    public const string RootName = "★エレベーターの調整";
+    internal const float FloorPitchMetres = 3f;
+    internal const float DefaultSpeedMetresPerMinute = 87f;
+    internal const float DefaultRampSeconds = 1.5f;
+
+    [SerializeField, Min(1f), Tooltip("階をまたぐ走行でかごが達する最高速度。短い走行では加速の途中から減速に移ります。")]
+    private float speedMetresPerMinute = DefaultSpeedMetresPerMinute;
+    [SerializeField, Min(0f), Tooltip("停止状態から最高速度まで、または最高速度から停止までにかかる時間。")]
+    private float rampSeconds = DefaultRampSeconds;
+
+    [Header("扉")]
+    [SerializeField, Min(0f), Tooltip("扉が全開または全閉になるまでの時間。")]
+    private float doorSlideSeconds = 2.4f;
+    [SerializeField, Min(0f), Tooltip("怪異に正しく対処した後、出発まで待つ時間。開いている扉はその間開いたままです。")]
+    private float doorHoldSeconds = .8f;
+
+    [Header("到着")]
+    [Min(0), Tooltip("到着チャイムの後、扉が開き始めるまで待ちます。")]
+    public float チャイムから開扉まで = 1.4f;
+
+    [Header("怪異の走行")]
+    [Min(.05f), Tooltip("暴走が始まった後、表示と小窓が次の階を通過する間隔。")]
+    public float 怪異の階数上昇間隔 = 1f;
+    [SerializeField, Min(0f), Tooltip("階数が変わらない帰宅の走行にかける時間。")]
+    private float sameFloorReturnSeconds = 4f;
+    [SerializeField, Min(0f), Tooltip("同じ階の怪異で扉を閉めた後、到着をやり直すまでの走行時間。")]
+    private float representedTravelSeconds = 1.5f;
+
+    [Header("非常停止")]
+    [SerializeField, Min(.1f), Tooltip("通常走行中に非常停止を押してから再始動するまで。暴走の急制動は固有の演出時間で動きます。")]
+    private float emergencyStopSeconds = 1f;
+
+    [Header("音量")]
+    [Range(0, 1), Tooltip("通常のモーター音の最大音量。")] public float 走行音 = .16f;
+    [Range(0, 1), Tooltip("扉を動かすモーターの音量。")] public float 扉の動作音 = .12f;
+    [Range(0, 1), Tooltip("到着時に鳴るチャイムの音量。")] public float 到着チャイム = .30f;
+    [Range(0, 1), Tooltip("暴走中に鳴るモーターの音量。")] public float 怪異の走行音 = .24f;
+    [Range(0, 1), Tooltip("プレイヤーが歩くときの足音の音量。")] public float 足音 = .45f;
+    [Range(0, 1), Tooltip("かごの換気設備の音量。")] public float 換気音 = .20f;
+
+    internal float DoorSlideSeconds => doorSlideSeconds;
+    internal float DoorHoldSeconds => doorHoldSeconds;
+    internal float SameFloorReturnSeconds => sameFloorReturnSeconds;
+    internal float RepresentedTravelSeconds => representedTravelSeconds;
+    internal float EmergencyStopSeconds => emergencyStopSeconds;
+    internal float CruiseFloorsPerSecond => Mathf.Max(1f, speedMetresPerMinute) / (60f * FloorPitchMetres);
+    internal float RampSeconds => rampSeconds;
+
+    public float TravelSeconds(float floors) => Travel(floors).Seconds;
+
+    internal TravelProfile Travel(float floors) => new TravelProfile(
+        floors, speedMetresPerMinute, rampSeconds);
+
+    internal readonly struct TravelProfile
+    {
+        private readonly float distance, speed, ramp, peak;
+        public float Seconds { get; }
+
+        internal TravelProfile(float floors, float metresPerMinute, float rampSeconds)
+        {
+            distance = Mathf.Abs(floors) * FloorPitchMetres;
+            speed = Mathf.Max(1f, metresPerMinute) / 60f;
+            float cruiseEquivalent = distance / speed;
+            // If the trip is too short to reach cruise speed, turn at the halfway point.
+            ramp = Mathf.Min(rampSeconds, Mathf.Sqrt(cruiseEquivalent * rampSeconds));
+            peak = rampSeconds > 0f ? ramp / rampSeconds : 1f;
+            Seconds = distance > 0f ? cruiseEquivalent / peak + ramp : 0f;
+        }
+
+        internal float Position(float elapsed)
+        {
+            if (elapsed >= Seconds) return 1f;
+            if (elapsed < ramp) return RampDistance(elapsed) / distance;
+            float remaining = Seconds - elapsed;
+            if (remaining < ramp) return 1f - RampDistance(remaining) / distance;
+            return speed * peak * (elapsed - ramp * .5f) / distance;
+        }
+
+        internal float SpeedFraction(float elapsed) => ramp > 0f
+            ? peak * Mathf.Clamp01(Mathf.Min(elapsed, Seconds - elapsed) / ramp)
+            : (elapsed < Seconds ? peak : 0f);
+
+        private float RampDistance(float time) => speed * peak * time * time / (2f * ramp);
+    }
 }

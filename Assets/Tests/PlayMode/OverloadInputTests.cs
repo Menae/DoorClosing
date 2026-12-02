@@ -296,7 +296,11 @@ namespace GraduationProject.Tests
         {
             yield return WalkTo(new Vector3(0, .95f, 1.25f));
             yield return Until(() => EncounterState() == "Travel", "cabin departs without the passenger");
-            yield return Until(() => EncounterState() == "Arrive" && !DoorMoving(), "cabin returns to pick up the passenger");
+            var tuning = Find("ElevatorTuning");
+            float returnSeconds = 2f * (float)GameAccess.Call(tuning, "TravelSeconds", 2.8f);
+            float doorSeconds = CampaignSaveTests.Field<float>(tuning, "doorSlideSeconds");
+            yield return Until(() => EncounterState() == "Arrive" && !DoorMoving(),
+                "cabin returns to pick up the passenger", returnSeconds + doorSeconds + 1f);
             yield return WalkTo(CabinStandingPoint);
             yield return Until(() => EncounterState() == "Diagnosis" && !DoorMoving(), "departure cue repeats after re-boarding");
             AssertOverloadCue(true);

@@ -28,6 +28,7 @@ public sealed partial class DemoSession : MonoBehaviour
     private int previousQualityLevel;
 #endif
     private int blockedFrame;
+    private bool pauseAfterHomeDoorDeath;
     private bool menuOpen = true, introduction = true, transition, completed, reloading, reloadFailed;
     private string page = "Title";
     private RectTransform panel;
@@ -91,6 +92,12 @@ public sealed partial class DemoSession : MonoBehaviour
         TickFps();
         TickPersistence();
         if (run.LocksGameplayForDeath) return;
+        if (pauseAfterHomeDoorDeath)
+        {
+            pauseAfterHomeDoorDeath = false;
+            PauseForFocusLoss();
+            return;
+        }
         if (titleOpening)
         {
             if (AnyKeyPressed(Keyboard.current) || titleShot.AdvanceShot()) FinishTitleOpening();
@@ -114,14 +121,20 @@ public sealed partial class DemoSession : MonoBehaviour
 
     private void OnApplicationFocus(bool focused)
     {
-        if (reloading || run.LocksGameplayForDeath) return;
+        if (reloading || focused) return;
 #if VIS_BENCHMARK || UNITY_EDITOR
         if (VisualBenchmark.Active) return;
 #endif
 #if UNITY_EDITOR
         if (IgnoreFocusForTests) return;
 #endif
-        if (!focused && !menuOpen && (!transition || opening != null) && !completed) { SetMenu(true); ShowPause(); }
+        if (run.LocksGameplayForDeath) { pauseAfterHomeDoorDeath = true; return; }
+        PauseForFocusLoss();
+    }
+
+    private void PauseForFocusLoss()
+    {
+        if (!menuOpen && (!transition || opening != null) && !completed) { SetMenu(true); ShowPause(); }
     }
 
     private void OnDestroy()

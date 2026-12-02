@@ -19,9 +19,6 @@ public class NormalJourneyController : MonoBehaviour
     [SerializeField] private PlayerLook playerLook;
     [SerializeField] private RunManager encounterRun;
     [SerializeField] private bool routeThroughEncounterRun;
-    [SerializeField, Min(0.1f)] private float travelSeconds = 4f;
-    [SerializeField, Min(0.1f)] private float returnTravelSeconds = 4f;
-    [SerializeField, Min(0.1f)] private float emergencyStopSeconds = 1f;
     [SerializeField, Min(0f)] private float fadeSeconds = 0.75f;
     [SerializeField] private bool showCompletionText = true;
     [SerializeField] private CabinPowerPresentation panelFeedback;
@@ -33,7 +30,10 @@ public class NormalJourneyController : MonoBehaviour
     private int changedFrame = -1;
     private float travelRemaining;
     private float activeTravelSeconds;
-    private bool movingFloorDisplay;
+    private ElevatorTuning.TravelProfile travelProfile;
+    private ShaftWindowPresentation shaft;
+    private float travelStartPosition;
+    private bool movingBetweenFloors => travelStartFloor != travelEndFloor;
     private float wireCreakLeadSeconds;
     private bool preparedEncounter;
     private bool preparedEnvironment, preparedShowcase;
@@ -64,6 +64,7 @@ public class NormalJourneyController : MonoBehaviour
 
     private void Awake()
     {
+        shaft = FindFirstObjectByType<ShaftWindowPresentation>();
         if (encounterRun != null) campaign = encounterRun.GetComponent<HomecomingCampaign>();
         if (passenger != null)
         {
@@ -104,11 +105,13 @@ public class NormalJourneyController : MonoBehaviour
         }
         else if (State == JourneyState.Travelling)
         {
+            bool stopsDuringTravel = FullStory && campaign.NextEncounterStopsDuringTravel;
             travelRemaining -= Time.deltaTime;
+            if (stopsDuringTravel) travelRemaining = Mathf.Max(travelRemaining, activeTravelSeconds * .5f);
             UpdateMovingFloorDisplay();
             PrepareApproachingEncounter();
             bool playWire = wireCreakLeadSeconds > 0f && travelRemaining <= wireCreakLeadSeconds;
-            if (playWire || travelRemaining <= 0f || (FullStory && campaign.NextEncounterStopsDuringTravel &&
+            if (playWire || travelRemaining <= 0f || (stopsDuringTravel &&
                 travelRemaining <= activeTravelSeconds * .5f))
             {
                 if (FullStory)
@@ -150,13 +153,13 @@ public class NormalJourneyController : MonoBehaviour
             preparedEncounter = true;
             encounterRun.PrepareCampaignEncounter(next);
         }
-        else if (next.Category == AnomalyCategory.Lure && !preparedEnvironment && travelRemaining <= activeTravelSeconds * .45f)
+        if (next.Category == AnomalyCategory.Lure && !preparedEnvironment && travelRemaining <= activeTravelSeconds * .45f)
         {
             // Swap the floor while the car is still between landings.
             preparedEnvironment = true;
             PrepareEncounterEnvironment();
         }
-        else if (next.Showcase != ShowcaseWorld.None && !preparedShowcase && travelRemaining <= activeTravelSeconds * .3f)
+        if (next.Showcase != ShowcaseWorld.None && !preparedShowcase && travelRemaining <= activeTravelSeconds * .3f)
         {
             preparedShowcase = true;
             encounterRun.PrepareShowcaseArrival(next);
@@ -168,7 +171,7 @@ public class NormalJourneyController : MonoBehaviour
         if (Time.frameCount == changedFrame || State == JourneyState.Complete || elevator == null || encounterRun?.Restarting == true) return;
         if (State == JourneyState.Travelling || State == JourneyState.EmergencyStopped)
         {
-            if (movingFloorDisplay && travelEndFloor is >= 2 and <= 7 &&
+            if (movingBetweenFloors && travelEndFloor is >= 2 and <= 7 &&
                 indicator != null && indicator.CurrentDisplayedFloor != 8) return;
             var response = ResponseEvaluator.Decide(FullStory && routeThroughEncounterRun ?
                 ResponseEvaluator.Situation.Travel : ResponseEvaluator.Situation.ZeroTravel, action);
@@ -217,7 +220,7 @@ public class NormalJourneyController : MonoBehaviour
         if (response == ResponseEvaluator.Response.Stop || response == ResponseEvaluator.Response.StopAndExtend)
         {
             AcceptedEmergencyStops++;
-            stopRemaining = emergencyStopSeconds;
+            stopRemaining = elevator.Tuning?.EmergencyStopSeconds ?? 1f;
             elevator.SetTravelling(false);
             ChangeState(JourneyState.EmergencyStopped);
         }
@@ -238,20 +241,15 @@ public class NormalJourneyController : MonoBehaviour
         else StartCoroutine(CompleteIntroduction());
     }
 
-    internal void BeginFollowingRide(bool continueFloorDisplay = false)
+    internal void BeginFollowingRide()
     {
         enabled = true;
         campaign.BeginRide();
-        float duration = campaign.NextEncounterTravelSeconds;
         travelStartFloor = indicator != null ? indicator.CurrentDisplayedFloor : 8;
         travelEndFloor = campaign.NextEncounterFloor;
-        if (travelStartFloor != travelEndFloor)
-        {
-            // Short trips use 70% of the first 1-to-8 ride's time per floor.
-            duration = ShortTripSeconds(Mathf.Abs(travelEndFloor - travelStartFloor));
-            continueFloorDisplay = true;
-        }
-        StartTravel(duration > 0 ? duration : returnTravelSeconds, false, continueFloorDisplay);
+        float leadInSeconds = campaign.NextEncounterTravelSeconds;
+        StartTravel(leadInSeconds > 0f ? leadInSeconds : elevator.Tuning?.SameFloorReturnSeconds ?? 4f,
+            shaft != null ? shaft.ReleasedFloor : null);
     }
 
     internal void ResumeFirstRide()
@@ -345,13 +343,10 @@ public class NormalJourneyController : MonoBehaviour
     {
         travelStartFloor = 1;
         travelEndFloor = campaign?.Exhibition != null ? campaign.NextEncounterFloor : 8;
-        float duration = travelEndFloor == 8 ? travelSeconds : ShortTripSeconds(travelEndFloor - travelStartFloor);
-        StartTravel(duration, true);
+        StartTravel(0f);
     }
 
-    private float ShortTripSeconds(int floors) => floors * travelSeconds * .7f / 7f;
-
-    private void StartTravel(float duration, bool first, bool continueFloorDisplay = false)
+    private void StartTravel(float sameFloorSeconds, float? resumedPosition = null)
     {
         EncounterInMotion = false;
         preparedEncounter = false;
@@ -359,8 +354,14 @@ public class NormalJourneyController : MonoBehaviour
         preparedShowcase = false;
         var wire = FullStory ? campaign.NextWireCreak : null;
         wireCreakLeadSeconds = wire != null ? wire.Duration : 0f;
-        movingFloorDisplay = first || continueFloorDisplay;
-        travelRemaining = activeTravelSeconds = duration;
+        travelStartPosition = resumedPosition ?? travelStartFloor;
+        float floors = travelEndFloor - travelStartPosition;
+        travelProfile = elevator.Tuning?.Travel(floors) ?? new ElevatorTuning.TravelProfile(
+            floors, ElevatorTuning.DefaultSpeedMetresPerMinute, ElevatorTuning.DefaultRampSeconds);
+        activeTravelSeconds = movingBetweenFloors ? travelProfile.Seconds : sameFloorSeconds;
+        // A very short physical trip can start after the authored wire cue.
+        // Keep the cue's lead-in without slowing the car between landings.
+        travelRemaining = movingBetweenFloors ? Mathf.Max(activeTravelSeconds, wireCreakLeadSeconds) : activeTravelSeconds;
         elevator.BeginTravel();
         UpdateMovingFloorDisplay();
         ChangeState(JourneyState.Travelling);
@@ -368,12 +369,9 @@ public class NormalJourneyController : MonoBehaviour
 
     private void UpdateMovingFloorDisplay()
     {
-        if (!movingFloorDisplay) return;
-        float progress = Mathf.Clamp01(1f - travelRemaining / activeTravelSeconds);
-        elevator.SetTravelProgress(progress, travelEndFloor, travelStartFloor);
-        int difference = travelEndFloor - travelStartFloor;
-        int steps = Mathf.FloorToInt(Mathf.Abs(difference) * progress);
-        indicator?.SetFloor(travelStartFloor + (difference < 0 ? -steps : steps));
+        if (!movingBetweenFloors) return;
+        float elapsed = Mathf.Clamp(activeTravelSeconds - travelRemaining, 0f, activeTravelSeconds);
+        elevator.SampleRide(travelProfile, elapsed, travelStartFloor, travelEndFloor, indicator, travelStartPosition);
     }
 
     private IEnumerator DepartFromHome()

@@ -19,7 +19,7 @@ namespace GraduationProject.EditorTools
             if (roots.Any(r => r.GetComponentInChildren<LureCorridorPresentation>(true) != null))
                 throw new InvalidOperationException("Already installed; edit the existing Inspector without replacing authored settings.");
             var corridor = roots.Single(r => r.name == "HomeCorridor").transform.Find("InteriorVisuals");
-            var owner = new GameObject("演出調整_誘引の廊下");
+            var owner = new GameObject("演出調整_偽8階の廊下");
             var presentation = owner.AddComponent<LureCorridorPresentation>();
             var so = new SerializedObject(presentation); var lamps = so.FindProperty("lamps"); lamps.arraySize = 2;
             for (int i = 0; i < 2; i++)

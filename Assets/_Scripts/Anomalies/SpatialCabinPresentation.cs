@@ -20,10 +20,13 @@ public sealed class SpatialCabinPresentation : MonoBehaviour
     private float[] cabinLightIntensities;
     private Light upperFill;
     private float upperFillIntensity, descentStart;
+    private CabinPowerPresentation cabinPower;
     private Coroutine motion;
     private bool ownsCeiling;
     public float CurrentRise { get; private set; }
     public bool IsActive => ownsCeiling;
+
+    internal void BindCabinPower(CabinPowerPresentation presentation) => cabinPower = presentation;
 
     private void Awake()
     {
@@ -59,6 +62,7 @@ public sealed class SpatialCabinPresentation : MonoBehaviour
         }
         var fixture = building.Find("CeilingLight");
         cabinLights = fixture != null ? fixture.GetComponentsInChildren<Light>(true) : System.Array.Empty<Light>();
+        cabinPower?.FinishPenaltyPulse();
         cabinLightIntensities = System.Array.ConvertAll(cabinLights, light => light.intensity);
         MatchCeilingLighting();
         ownsCeiling = true;
@@ -92,13 +96,14 @@ public sealed class SpatialCabinPresentation : MonoBehaviour
     private void SetRise(float height)
     {
         CurrentRise = height;
-        movingCeiling.localPosition = Vector3.up * height;
-        upperWalls.localScale = new Vector3(1, Mathf.Max(.001f, height), 1);
+        if (movingCeiling != null) movingCeiling.localPosition = Vector3.up * height;
+        if (upperWalls != null) upperWalls.localScale = new Vector3(1, Mathf.Max(.001f, height), 1);
         if (!ownsCeiling) return;
         bool raised = height > 0f;
-        if (visualRoot.activeSelf != raised)
+        if (visualRoot != null && visualRoot.activeSelf != raised)
         {
-            for (int i = 0; i < originals.Length; i++) originals[i].enabled = !raised && originalEnabled[i];
+            for (int i = 0; i < originals.Length; i++)
+                if (originals[i] != null) originals[i].enabled = !raised && originalEnabled[i];
             visualRoot.SetActive(raised);
         }
         float attenuation = 1f / (1f + .34f * height * height);

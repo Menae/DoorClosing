@@ -250,6 +250,9 @@ public partial class BeatStateMachine
         bool sailed = false;
         bool firstFloor = !atLure;
         int origin = firstFloor ? 1 : 8;
+        const float departureRise = 2.8f;
+        var returnLeg = firstFloor ? elevatorController.Tuning?.Travel(departureRise) : null;
+        float returnSeconds = returnLeg.HasValue ? returnLeg.Value.Seconds * 2f : definition.OverloadReturnSeconds;
         float elapsed = 0f;
         while (true)
         {
@@ -279,14 +282,20 @@ public partial class BeatStateMachine
                 }
             }
 
-            if (sailed && elapsed < definition.OverloadReturnSeconds)
+            if (sailed && elapsed < returnSeconds)
             {
                 elapsed += Time.deltaTime;
-                float progress = Mathf.Clamp01(elapsed / definition.OverloadReturnSeconds);
-                float rise = Mathf.Sin(progress * Mathf.PI);
-                overloadPresentation?.SetReturnTravel(rise * (firstFloor ? 2.8f : .8f));
+                float rise;
+                if (returnLeg is { } leg)
+                {
+                    float legTime = Mathf.Clamp(Mathf.Min(elapsed, returnSeconds - elapsed), 0f, leg.Seconds);
+                    rise = leg.Position(legTime);
+                    elevatorController.SetEntrapmentBrake(leg.SpeedFraction(legTime));
+                }
+                else rise = Mathf.Sin(Mathf.Clamp01(elapsed / returnSeconds) * Mathf.PI);
+                overloadPresentation?.SetReturnTravel(rise * (firstFloor ? departureRise : .8f));
                 if (firstFloor) floorIndicator?.SetFloor(origin + Mathf.FloorToInt(rise * 3f + .25f));
-                if (elapsed >= definition.OverloadReturnSeconds)
+                if (elapsed >= returnSeconds)
                 {
                     elevatorController.SetTravelling(false);
                     overloadPresentation?.EndReturnTravel();
@@ -295,7 +304,7 @@ public partial class BeatStateMachine
                     SetState(BeatState.Arrive);
                 }
             }
-            if (sailed && elapsed >= definition.OverloadReturnSeconds && IsPassengerInsideCabin) break;
+            if (sailed && elapsed >= returnSeconds && IsPassengerInsideCabin) break;
             yield return null;
         }
         overloadAction = PlayerAction.None;

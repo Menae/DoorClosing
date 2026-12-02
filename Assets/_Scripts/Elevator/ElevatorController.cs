@@ -8,7 +8,6 @@ public class ElevatorController : MonoBehaviour
     [SerializeField] private Transform rightDoor;
     [SerializeField] private Vector3 leftDoorOpenLocalOffset = new Vector3(-0.75f, 0f, 0f);
     [SerializeField] private Vector3 rightDoorOpenLocalOffset = new Vector3(0.75f, 0f, 0f);
-    [SerializeField, Min(0f)] private float doorSlideSeconds = 1f;
     [SerializeField] private AnimationCurve doorCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
     [SerializeField] private BoxCollider doorSafetyZone;
     [SerializeField] private CharacterController passengerBody;
@@ -27,6 +26,7 @@ public class ElevatorController : MonoBehaviour
     [SerializeField] private AudioSource arrivalAudioSource;
     private float driveVolume;
     private ElevatorTuning tuning;
+    internal ElevatorTuning Tuning => tuning;
     public bool DestinationSelected { get; private set; }
     public void SelectDestination(bool selected) => DestinationSelected = selected;
     public float ArrivalDoorDelay => tuning != null ? tuning.チャイムから開扉まで : 0f;
@@ -36,6 +36,8 @@ public class ElevatorController : MonoBehaviour
     // Sample supplied to the motor sound and the view through the car doors.
     internal int TravelSampleFrame { get; private set; } = -1;
     internal float TravelSample { get; private set; }
+    internal float TravelPosition { get; private set; }
+    internal float TravelStartPosition { get; private set; }
     internal int TravelOrigin { get; private set; } = 1;
     internal int TravelDestination { get; private set; } = 8;
 
@@ -57,7 +59,8 @@ public class ElevatorController : MonoBehaviour
 
     private void Awake()
     {
-        tuning = FindFirstObjectByType<ElevatorTuning>();
+        tuning = GetComponent<ElevatorTuning>();
+        if (tuning == null) tuning = FindFirstObjectByType<ElevatorTuning>();
         if (doorAudioSource != null)
         {
             brakeImpact = GeneratedTone.CreateEntrapmentImpact("Emergency brake", .24f, .014f, 51f, .064f);
@@ -107,7 +110,13 @@ public class ElevatorController : MonoBehaviour
     private void Update()
     {
         UpdateTravelShake();
-        driveEnvelope = Mathf.MoveTowards(driveEnvelope, isTravelling ? driveTarget : 0f, Time.deltaTime / 1.5f);
+    }
+
+    private void LateUpdate()
+    {
+        driveEnvelope = isTravelling && TravelSampleFrame == Time.frameCount
+            ? driveTarget
+            : Mathf.MoveTowards(driveEnvelope, isTravelling ? driveTarget : 0f, Time.deltaTime / 1.5f);
         if (travelLoopAudioSource != null)
         {
             travelLoopAudioSource.volume = (tuning != null ? tuning.走行音 : driveVolume) * driveEnvelope;
@@ -243,7 +252,7 @@ public class ElevatorController : MonoBehaviour
     private IEnumerator MoveDoors(float targetOpenAmount, System.Func<bool> canDepart = null,
         bool observeSafety = true, float? slideSeconds = null)
     {
-        float duration = slideSeconds ?? doorSlideSeconds;
+        float duration = slideSeconds ?? tuning?.DoorSlideSeconds ?? 1f;
         bool closing = targetOpenAmount < 1f;
         Vector3 leftStart = leftDoor != null ? leftDoor.localPosition : Vector3.zero;
         Vector3 rightStart = rightDoor != null ? rightDoor.localPosition : Vector3.zero;
@@ -313,16 +322,32 @@ public class ElevatorController : MonoBehaviour
             && doorSafetyZone.bounds.Intersects(passengerBody.bounds);
     }
 
-    // Normal travel supplies its final braking envelope; encounters retain their own timing.
-    public void SetTravelProgress(float progress) => SetTravelProgress(progress, 8, 1);
+    public void SetTravelProgress(float progress)
+    {
+        var journey = tuning?.Travel(7) ?? new ElevatorTuning.TravelProfile(
+            7, ElevatorTuning.DefaultSpeedMetresPerMinute, ElevatorTuning.DefaultRampSeconds);
+        SampleRide(journey, journey.Seconds * Mathf.Clamp01(progress), 1, 8, null);
+    }
 
-    internal void SetTravelProgress(float progress, int destination, int origin)
+    internal void SampleRide(ElevatorTuning.TravelProfile travel, float elapsed, int origin, int destination,
+        FloorIndicator indicator, float? startPosition = null)
     {
         TravelOrigin = origin;
         TravelDestination = destination;
+        TravelStartPosition = startPosition ?? origin;
         TravelSampleFrame = Time.frameCount;
-        TravelSample = Mathf.Clamp01(progress);
-        driveTarget = Mathf.Lerp(1f, .15f, Mathf.InverseLerp(.88f, 1f, progress));
+        TravelSample = Mathf.Clamp01(elapsed / travel.Seconds);
+        TravelPosition = Mathf.Clamp01(travel.Position(elapsed));
+        driveTarget = Mathf.Lerp(.15f, 1f, travel.SpeedFraction(elapsed));
+
+        int direction = destination < origin ? -1 : 1;
+        int span = Mathf.Abs(destination - origin);
+        // Change intermediate numerals as their sills pass the window, and
+        // change the destination numeral when the car stops at landing height.
+        float carFloor = Mathf.Lerp(TravelStartPosition, destination, TravelPosition);
+        int steps = TravelSample >= 1f ? span : Mathf.Clamp(Mathf.FloorToInt(
+            direction * (carFloor - origin + ShaftWindowPresentation.SillOffsetFloors)), 0, span - 1);
+        indicator?.SetFloor(origin + direction * steps);
     }
 
     public void PlayArrival()

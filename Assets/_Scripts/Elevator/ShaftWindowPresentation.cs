@@ -5,8 +5,9 @@ using UnityEngine;
 // after the normal ride or the indicator's coroutine has published this frame's sample.
 public sealed class ShaftWindowPresentation : MonoBehaviour
 {
-    private const float Pitch = 3f;
+    private const float Pitch = ElevatorTuning.FloorPitchMetres;
     private const float WindowHeight = 1.46f;
+    internal const float SillOffsetFloors = WindowHeight / Pitch;
     private const float BetweenFloors = (2.55f - WindowHeight) / Pitch;
 
     [SerializeField] private ElevatorController elevator;
@@ -35,6 +36,7 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
     private float brakeDistance, brakeTime;
     private GameObject insert;
     private float? overloadReturnRise;
+    internal float? ReleasedFloor => (float?)releasedCarFloor;
 
     private void Awake()
     {
@@ -155,12 +157,10 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
         {
             coasting = false;
             int start = elevator.TravelOrigin, end = elevator.TravelDestination;
-            int span = Mathf.Abs(end - start);
-            float distance = span * elevator.TravelSample;
             // A resumed ride starts with the car physically between the displayed storey and the next.
-            double origin = releasedCarFloor ?? start;
-            carFloor = span == 0 ? end : origin + (end - origin) * TravelDistance(distance, span) / span;
-            landingFloor = distance < span * .5f ? start : end;
+            double origin = elevator.TravelStartPosition;
+            carFloor = origin + (end - origin) * elevator.TravelPosition;
+            landingFloor = elevator.TravelPosition < .5f ? start : end;
             if (elevator.TravelSample >= 1f) releasedCarFloor = null;
         }
         else
@@ -176,20 +176,13 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
                 coastSeconds = 0;
             }
             coastSeconds += Time.deltaTime;
-            carFloor += .42 * Mathf.Clamp01(coastSeconds) * elevator.EntrapmentBrakeScale * Time.deltaTime;
+            var tuning = elevator.Tuning;
+            float ramp = tuning?.RampSeconds ?? 1f;
+            float speed = (tuning?.CruiseFloorsPerSecond ?? .42f) * (ramp > 0f ? Mathf.Clamp01(coastSeconds / ramp) : 1f);
+            carFloor += speed * elevator.EntrapmentBrakeScale * Time.deltaTime;
         }
         wasDrifting = direction != 0;
         Pose(true, landingFloor);
-    }
-
-    private static double TravelDistance(float distance, int span)
-    {
-        float sill = WindowHeight / Pitch;
-        if (span <= 1) return Mathf.SmoothStep(0, span, distance);
-        if (distance < 1f) return (1f - sill) * distance * distance;
-        if (distance < span - 1) return distance - sill;
-        float t = Mathf.Clamp01(distance - (span - 1));
-        return span - 1 - sill + t * (1 - t) * (1 - t) + (1 + sill) * t * t * (3 - 2 * t);
     }
 
     private void Pose(bool showShaft, int clearLanding, bool hideLanding = false)

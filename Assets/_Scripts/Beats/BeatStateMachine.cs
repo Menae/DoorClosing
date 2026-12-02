@@ -21,14 +21,6 @@ public partial class BeatStateMachine : MonoBehaviour
     [Header("Startup")]
     [SerializeField] private bool beginInitialBeatOnStart;
 
-    [Header("Door Timing")]
-    [SerializeField, Min(0f)] private float doorOpenSeconds = 1f;
-    [SerializeField, Min(0f)] private float doorCloseSeconds = 1f;
-
-    [Header("State Timing")]
-    [SerializeField, Min(0f)] private float resolveSeconds = 0.5f;
-    [SerializeField, Min(0f)] private float representedTravelSeconds = 3f;
-
     private Coroutine beatRoutine;
     private BeatDefinition currentBeat;
     private BeatState currentState;
@@ -185,6 +177,8 @@ public partial class BeatStateMachine : MonoBehaviour
             elevatorController?.CloseDoors();
             while (elevatorController != null && elevatorController.IsDoorMoving) yield return null;
             elevatorController?.SetTravelling(true);
+            // The comparison sequence has no route between landings. Its lead-in
+            // belongs to the encounter definition, as do same-floor campaign beats.
             yield return WaitForSecondsFromDefinition(def.TravelSeconds);
         }
 
@@ -305,12 +299,9 @@ public partial class BeatStateMachine : MonoBehaviour
         if(elevatorController!=null) yield return WaitForSecondsFromDefinition(elevatorController.ArrivalDoorDelay);
         if (def.Showcase != ShowcaseWorld.None) lurePresentation?.BeginDoorOpening();
         elevatorController?.OpenDoors();
-        float openingElapsed=0f;
-        while(openingElapsed<doorOpenSeconds || (elevatorController!=null && elevatorController.IsDoorMoving))
-        {
-            openingElapsed+=Time.deltaTime;
-            yield return null;
-        }
+        // Main's standalone prototype has a one-second minimum even without a door rig.
+        if (elevatorController?.Tuning == null) yield return WaitForSecondsFromDefinition(1f);
+        while (elevatorController != null && elevatorController.IsDoorMoving) yield return null;
     }
 
     private IEnumerator RepresentSameBeat()
@@ -321,12 +312,12 @@ public partial class BeatStateMachine : MonoBehaviour
 
         SetState(BeatState.Depart);
         elevatorController?.CloseDoors();
-        yield return WaitForSecondsFromDefinition(doorCloseSeconds);
+        if (elevatorController?.Tuning == null) yield return WaitForSecondsFromDefinition(1f);
         while (elevatorController != null && elevatorController.IsDoorMoving) yield return null;
 
         SetState(BeatState.Travel);
         elevatorController?.SetTravelling(true);
-        yield return WaitForSecondsFromDefinition(representedTravelSeconds);
+        yield return WaitForSecondsFromDefinition(elevatorController?.Tuning?.RepresentedTravelSeconds ?? 3f);
     }
 
     private IEnumerator ResolveAndDepart(BeatDefinition def, bool doorsAlreadyClosed = false)
@@ -342,14 +333,14 @@ public partial class BeatStateMachine : MonoBehaviour
             CleanupCurrentAnomaly();
             doorsAlreadyClosed = elevatorController == null || (!elevatorController.IsDoorOpen && !elevatorController.IsDoorMoving);
         }
-        else yield return WaitForSecondsFromDefinition(resolveSeconds);
+        else yield return WaitForSecondsFromDefinition(elevatorController?.Tuning?.DoorHoldSeconds ?? .5f);
         while (encounterJourney != null && !encounterJourney.EncounterMotionComplete) yield return null;
 
         SetState(BeatState.Depart);
         if (!doorsAlreadyClosed)
         {
             elevatorController?.CloseDoors();
-            yield return WaitForSecondsFromDefinition(doorCloseSeconds);
+            if (elevatorController?.Tuning == null) yield return WaitForSecondsFromDefinition(1f);
             while (elevatorController != null && elevatorController.IsDoorMoving) yield return null;
         }
 

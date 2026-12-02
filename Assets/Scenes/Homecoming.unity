@@ -53465,7 +53465,7 @@ GameObject:
   - component: {fileID: 725285342}
   - component: {fileID: 725285341}
   m_Layer: 0
-  m_Name: "\u6F14\u51FA\u8ABF\u6574_\u8A98\u5F15\u306E\u5ECA\u4E0B"
+  m_Name: "\u6F14\u51FA\u8ABF\u6574_\u507D8\u968E\u306E\u5ECA\u4E0B"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -106355,9 +106355,6 @@ MonoBehaviour:
   playerLook: {fileID: 1526740526}
   encounterRun: {fileID: 1396851126}
   routeThroughEncounterRun: 1
-  travelSeconds: 24
-  returnTravelSeconds: 4
-  emergencyStopSeconds: 1
   fadeSeconds: 0.75
   showCompletionText: 0
   panelFeedback: {fileID: 1396851130}
@@ -106397,7 +106394,6 @@ MonoBehaviour:
   rightDoor: {fileID: 1650179609}
   leftDoorOpenLocalOffset: {x: -0.46, y: 0, z: 0}
   rightDoorOpenLocalOffset: {x: 0.46, y: 0, z: 0}
-  doorSlideSeconds: 2.4
   doorCurve:
     serializedVersion: 2
     m_Curve:
@@ -106507,10 +106503,6 @@ MonoBehaviour:
   cabin: {fileID: 1654480075}
   lureSafetyBoundary: {fileID: 914736588}
   beginInitialBeatOnStart: 0
-  doorOpenSeconds: 0.75
-  doorCloseSeconds: 0.75
-  resolveSeconds: 0.8
-  representedTravelSeconds: 1.5
 --- !u!114 &1396851128
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -135812,7 +135804,7 @@ GameObject:
   - component: {fileID: 1737953086}
   - component: {fileID: 1737953085}
   m_Layer: 0
-  m_Name: "\u97F3\u30FB\u52D5\u4F5C\u8ABF\u6574"
+  m_Name: "\u2605\u30A8\u30EC\u30D9\u30FC\u30BF\u30FC\u306E\u8ABF\u6574"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -135830,14 +135822,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7076afb63ca112343b03698112ecb413, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ElevatorTuning
+  speedMetresPerMinute: 87
+  rampSeconds: 1.5
+  doorSlideSeconds: 2.4
+  doorHoldSeconds: 0.8
+  "\u30C1\u30E3\u30A4\u30E0\u304B\u3089\u958B\u6249\u307E\u3067": 2
+  "\u602A\u7570\u306E\u968E\u6570\u4E0A\u6607\u9593\u9694": 0.8
+  sameFloorReturnSeconds: 4
+  representedTravelSeconds: 1.5
+  emergencyStopSeconds: 1
   "\u8D70\u884C\u97F3": 0.16
   "\u6249\u306E\u52D5\u4F5C\u97F3": 1
   "\u5230\u7740\u30C1\u30E3\u30A4\u30E0": 0.3
   "\u602A\u7570\u306E\u8D70\u884C\u97F3": 0.476
   "\u8DB3\u97F3": 0.12
   "\u63DB\u6C17\u97F3": 0.2
-  "\u30C1\u30E3\u30A4\u30E0\u304B\u3089\u958B\u6249\u307E\u3067": 2
-  "\u602A\u7570\u306E\u968E\u6570\u4E0A\u6607\u9593\u9694": 0.8
 --- !u!4 &1737953086
 Transform:
   m_ObjectHideFlags: 0
@@ -169448,6 +169447,7 @@ PrefabInstance:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
+  - {fileID: 1737953086}
   - {fileID: 190825984}
   - {fileID: 1272322857}
   - {fileID: 1581441852}
@@ -169456,7 +169456,6 @@ SceneRoots:
   - {fileID: 1396851125}
   - {fileID: 597670523}
   - {fileID: 829198338}
-  - {fileID: 1737953086}
   - {fileID: 725285342}
   - {fileID: 2006116368}
   - {fileID: 83724587}

@@ -82,11 +82,16 @@ public sealed class CabinPowerPresentation : MonoBehaviour
         penaltyAudio.PlayOneShot(penaltyTone, Mathf.Clamp01(volume));
     }
 
-    internal void ClearFeedback()
+    internal void FinishPenaltyPulse()
     {
         if (pulsing && owner == null && cabinLight != null) cabinLight.intensity = restingIntensity;
         pulsing = false;
         pendingPenalties.Clear();
+    }
+
+    internal void ClearFeedback()
+    {
+        FinishPenaltyPulse();
         if (callAudio != null) callAudio.Stop();
         if (penaltyAudio != null) penaltyAudio.Stop();
     }

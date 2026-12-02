@@ -2725,7 +2725,6 @@ MonoBehaviour:
   emissionIntensity: 1.5
   preserveDiagnosisSurface: 0
   motor: {fileID: 0}
-  driftIntervalSeconds: 1
   rampSeconds: 20
   pitchStart: 1
   pitchEnd: 1.6

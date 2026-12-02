@@ -14,6 +14,35 @@ namespace GraduationProject.Tests.Editor
             .Single(a => a.GetName().Name == "Assembly-CSharp");
 
         [Test]
+        public void Homecoming_StoresElevatorTuningOnTheFirstRoot()
+        {
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenPreviewScene("Assets/Scenes/Homecoming.unity");
+            try
+            {
+                var roots = scene.GetRootGameObjects();
+                var tuningType = GameAssembly.GetType("ElevatorTuning", true);
+                var tuning = roots.SelectMany(root => root.GetComponentsInChildren(tuningType, true)).Single();
+                Assert.That(tuning.gameObject, Is.SameAs(roots[0]));
+                Assert.That(tuning.name, Is.EqualTo("★エレベーターの調整"));
+                Assert.That(roots.Select(root => root.name), Does.Contain("演出調整_偽8階の廊下"));
+                Assert.That(roots.Select(root => root.name), Does.Not.Contain("音・動作調整"));
+                void AssertFieldsRemoved(string type, params string[] fields)
+                {
+                    var component = roots.SelectMany(root => root.GetComponentsInChildren(GameAssembly.GetType(type, true), true)).Single();
+                    using var serialized = new SerializedObject(component);
+                    foreach (var field in fields) Assert.That(serialized.FindProperty(field), Is.Null, $"{type}.{field}");
+                }
+                AssertFieldsRemoved("NormalJourneyController", "travelSeconds", "returnTravelSeconds", "emergencyStopSeconds");
+                AssertFieldsRemoved("ElevatorController", "doorSlideSeconds");
+                AssertFieldsRemoved("BeatStateMachine", "doorOpenSeconds", "doorCloseSeconds", "resolveSeconds", "representedTravelSeconds");
+            }
+            finally
+            {
+                UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(scene);
+            }
+        }
+
+        [Test]
         public void ExhibitionDraw_UsesSupportedUniqueVariantsWithAtMostOneSubtleEncounter()
         {
             var config = AssetDatabase.LoadMainAssetAtPath("Assets/Data/HomecomingExhibition.asset");

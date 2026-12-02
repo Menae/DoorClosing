@@ -82,16 +82,15 @@ namespace GraduationProject.EditorTools
             for(int i=1;i<displays.Count;i++)additional.GetArrayElementAtIndex(i-1).objectReferenceValue=displays[i];
             indicator.ApplyModifiedPropertiesWithoutUndo();
             var elevator=system.GetComponent<ElevatorController>();
-            if(!roots.Any(r=>r.GetComponent<ElevatorTuning>()!=null)) new GameObject("音・動作調整",typeof(ElevatorTuning));
+            if(!roots.Any(r=>r.GetComponent<ElevatorTuning>()!=null))
+                new GameObject(ElevatorTuning.RootName,typeof(ElevatorTuning)).transform.SetAsFirstSibling();
             foreach(var button in b.GetComponentsInChildren<Interactable>(true).Where(i=>i.ActionType==PlayerAction.PressFloor && i.FloorNumber==8))
             {
                 var lamp=button.GetComponent<DestinationButtonLamp>();
                 if(lamp==null) lamp=button.gameObject.AddComponent<DestinationButtonLamp>();
                 lamp.rim=button.transform.parent.Find(button.name+"Rim").GetComponent<Renderer>(); lamp.elevator=elevator;
             }
-            SetFloat(elevator,"doorSlideSeconds",2.4f);
             SetFloat(elevator,"cameraShakeAmplitude",.003f);
-            SetFloat(system.GetComponent<NormalJourneyController>(),"travelSeconds",24f);
             var sounds=new SerializedObject(elevator);
             sounds.FindProperty("travelLoopAudioSource").objectReferenceValue=Audio(v,"Drive","ElevatorDrive",.55f,true);
             sounds.FindProperty("doorAudioSource").objectReferenceValue=Audio(v,"DoorDrive","ElevatorDoor",.40f,true);

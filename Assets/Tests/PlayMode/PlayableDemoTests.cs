@@ -519,6 +519,7 @@ namespace GraduationProject.Tests
    yield return VerifyHoverColor("Call", changes:true);
    yield return ClickAt(new Vector3(1.25f,1.5f,1.82f));
    yield return WaitState("Boarding"); yield return WaitForDoors(); yield return WalkTo(CabinStandingPoint);
+   yield return VerifyHoverColor("Intercom", changes:false);
    if(closeWithoutFloor)
    {
     var lift=Find("ElevatorController");
@@ -572,7 +573,12 @@ namespace GraduationProject.Tests
     yield break;
    }
    }
-   else GameAccess.Set(journey,"travelSeconds",2f);
+   else
+   {
+    var tuning = Find("ElevatorTuning");
+    GameAccess.Set(tuning, "speedMetresPerMinute", 840f);
+    GameAccess.Set(tuning, "rampSeconds", .5f);
+   }
    yield return WalkTo(new Vector3(0,.95f,.5f)); yield return ClickAt(new Vector3(1.25f,1.5f,1.82f));
    yield return WaitState("Boarding"); yield return WaitForDoors(); yield return WalkTo(CabinStandingPoint);
    yield return ClickAt(Control("Floor8")); yield return Until(()=>Find("LureAnomaly")!=null,"first anomaly",40);
@@ -905,9 +911,40 @@ namespace GraduationProject.Tests
   [UnityTest, Category(SlowCategory)] public IEnumerator Hijack_EmergencyBrake_UseInputSystem() => VerifyMechanicalBrake("hijack");
   [UnityTest, Category(SlowCategory)] public IEnumerator Hijack2_EmergencyBrake_UseInputSystem() => VerifyMechanicalBrake("hijack2");
 
+  [UnityTest, Category(SlowCategory)]
+  public IEnumerator SpatialHijack_RestoresCabinLightWhenIntercomPenaltyOverlapsArrival_UseInputSystem()
+  {
+   yield return LoadSavedNight(1);
+   ConfigureFirstHijack("hijack_space");
+   var power = Find("CabinPowerPresentation");
+   var lamp = CampaignSaveTests.Field<Light>(power, "cabinLight");
+   float baseline = lamp.intensity;
+   yield return BoardFromHall();
+   yield return Aim(Control("Intercom"));
+   float trip = CampaignSaveTests.Field<float>(journey, "activeTravelSeconds");
+   yield return Until(() => CampaignSaveTests.Field<float>(journey, "travelRemaining") <= .24f,
+    "approach the spatial hijack", trip);
+   yield return PressAimedButton();
+   yield return Until(() => lamp.intensity < baseline * .97f, "the intercom penalty dims the cabin before the encounter");
+   Assert.That(State, Is.EqualTo("Travelling"));
+   yield return Until(() => EncounterState() == "Diagnosis", "the rising ceiling takes over the cabin lights");
+   Assert.That(CampaignSaveTests.Field<bool>(power, "pulsing"), Is.False);
+   yield return FinishEncounter();
+   Assert.That(lamp.intensity, Is.EqualTo(baseline).Within(.001f));
+  }
+
   private IEnumerator VerifyMechanicalBrake(string variant)
   {
    yield return LoadSavedNight(1);
+   ConfigureFirstHijack(variant);
+   yield return BoardFromHall();
+   yield return Until(() => EncounterState() == "Diagnosis" && DisplayedFloor() > 8, "the runaway is identifiable", 45);
+   yield return FinishEncounter();
+   Assert.That(State, Is.EqualTo("Travelling"));
+  }
+
+  private void ConfigureFirstHijack(string variant)
+  {
    using (var settings = new UnityEditor.SerializedObject(Find("HomecomingCampaign")))
    {
     var night = settings.FindProperty("nights").GetArrayElementAtIndex(1);
@@ -916,15 +953,12 @@ namespace GraduationProject.Tests
     order.arraySize = 1;
     order.GetArrayElementAtIndex(0).intValue = Convert.ToInt32(GameAccess.Enum("AnomalyCategory", "Hijack"));
     var bank = settings.FindProperty("firstNight");
-    bank.arraySize = 1;
+    bank.arraySize = 2;
     bank.GetArrayElementAtIndex(0).objectReferenceValue = UnityEditor.AssetDatabase.LoadMainAssetAtPath($"Assets/Data/{variant}.asset");
+    bank.GetArrayElementAtIndex(1).objectReferenceValue = UnityEditor.AssetDatabase.LoadMainAssetAtPath("Assets/Data/lure.asset");
     settings.FindProperty("secondNight").arraySize = 0;
     settings.ApplyModifiedPropertiesWithoutUndo();
    }
-   yield return BoardFromHall();
-   yield return Until(() => EncounterState() == "Diagnosis" && DisplayedFloor() > 8, "the runaway is identifiable", 45);
-   yield return FinishEncounter();
-   Assert.That(State, Is.EqualTo("Travelling"));
   }
 
   private IEnumerator StopHijackAndMeasure(Component spatial, Light lamp)
@@ -979,7 +1013,7 @@ namespace GraduationProject.Tests
    Assert.That(Flag("IsPaused"),Is.True);
    float remaining=CampaignSaveTests.Field<float>(journey,"stopRemaining");
    Assert.That(remaining,Is.GreaterThan(0));
-   yield return WaitUnscaled(CampaignSaveTests.Field<float>(journey,"emergencyStopSeconds")+.1f);
+   yield return WaitUnscaled(CampaignSaveTests.Field<float>(Find("ElevatorTuning"),"emergencyStopSeconds")+.1f);
    Assert.That(State,Is.EqualTo("EmergencyStopped"));
    Assert.That(CampaignSaveTests.Field<float>(journey,"stopRemaining"),Is.EqualTo(remaining).Within(.0001f));
    yield return Ui("再開");
