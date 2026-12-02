@@ -75,7 +75,7 @@
 - **Build Homecoming Mac Playtest**: MAC-001の名残。手順はarchiveのDEVELOPMENT。
 - **見た目の作業の補助（VIS-002〜004）**:
   - **一度きりのスクリプト**: `HomecomingCabinFit`・`HomecomingExteriorFit`・`ExteriorHallArt`・`ExteriorNightViewArt` は、その時の移設の記録。流し直さない（板が二重にでき、材質を上書きする）。
-  - **重なりの直しを戻すスクリプト**: `EntranceSurfaceArt`・`CabinFittings`・`ExteriorHallArt`・`OtherHomeEntranceArt`・`ShaftLandingFinish`・`HomecomingCabinFit` は、PLAY-001で面の重なりを直す前の形で部品を作る。流し直すと、`PLAY001 Render Seams.asset` の直しが黙って戻る。どうしても流すときは、後で Tools > Unity Agent > Scan Homecoming Coplanar Faces と `HomecomingCoplanarTests` を通す。
+  - **重なりの直しを戻すスクリプト**: `EntranceSurfaceArt`・`CabinFittings`・`ExteriorHallArt`・`OtherHomeEntranceArt`・`ShaftLandingFinish`・`HomecomingCabinFit` は、PLAY-001で面の重なりを直す前の形で部品を作る。流し直すと、`PLAY001 Render Seams.asset` の直しが黙って戻る。`CabinFittings` は検査済証を奥の壁の旧い位置に作り（今は扉の上の幕板、操作盤の側）、`ExteriorHallArt` は8階の廊下の入口のタイルを壁から3mmの旧い位置に戻す。どうしても流すときは、後で Tools > Unity Agent > Scan Homecoming Coplanar Faces と `HomecomingCoplanarTests` を通す。
   - **常設のインポーター**: `Assets/Editor/ExteriorCorridorArt.cs` は、`VIS004Exterior.vis004` を読む常設のインポーター（外廊下の扉・金物・手すり・配管のメッシュを作る）。消さない。編集すると再インポートされてUV2が変わるので、変えたら8階を焼き直す。
   - **素材**: 生成スクリプトは `tools/art/`、作り方と出典は `docs/licenses/VIS-00*-*`。
   - **性能の測定**: `tools/art/Run-HomecomingBenchmark.ps1`（測定用ビルドに同梱。測定用のデータとレジストリを片付ける）。
