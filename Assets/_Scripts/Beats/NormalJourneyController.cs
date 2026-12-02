@@ -98,7 +98,7 @@ public class NormalJourneyController : MonoBehaviour
             stopRemaining -= Time.deltaTime;
             if (stopRemaining <= 0f)
             {
-                elevator.SetTravelling(true);
+                elevator.ResumeTravelAfterStop();
                 UpdateMovingFloorDisplay();
                 ChangeState(JourneyState.Travelling);
             }
@@ -343,7 +343,7 @@ public class NormalJourneyController : MonoBehaviour
     {
         travelStartFloor = 1;
         travelEndFloor = campaign?.Exhibition != null ? campaign.NextEncounterFloor : 8;
-        StartTravel(0f);
+        StartTravel(0f, shaft != null ? shaft.ReleasedFloor : null);
     }
 
     private void StartTravel(float sameFloorSeconds, float? resumedPosition = null)

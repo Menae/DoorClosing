@@ -250,8 +250,11 @@ public partial class BeatStateMachine
         bool sailed = false;
         bool firstFloor = !atLure;
         int origin = firstFloor ? 1 : 8;
-        const float departureRise = 2.8f;
-        var returnLeg = firstFloor ? elevatorController.Tuning?.Travel(departureRise) : null;
+        const float departureRise = 1f;
+        ElevatorTuning.TravelProfile? returnLeg = firstFloor
+            ? elevatorController.Tuning?.Travel(departureRise) ?? new ElevatorTuning.TravelProfile(
+                departureRise, ElevatorTuning.DefaultSpeedMetresPerMinute, ElevatorTuning.DefaultRampSeconds)
+            : null;
         float returnSeconds = returnLeg.HasValue ? returnLeg.Value.Seconds * 2f : definition.OverloadReturnSeconds;
         float elapsed = 0f;
         while (true)
@@ -294,7 +297,7 @@ public partial class BeatStateMachine
                 }
                 else rise = Mathf.Sin(Mathf.Clamp01(elapsed / returnSeconds) * Mathf.PI);
                 overloadPresentation?.SetReturnTravel(rise * (firstFloor ? departureRise : .8f));
-                if (firstFloor) floorIndicator?.SetFloor(origin + Mathf.FloorToInt(rise * 3f + .25f));
+                if (firstFloor) floorIndicator?.SetFloor(origin + Mathf.FloorToInt(rise + .25f));
                 if (elapsed >= returnSeconds)
                 {
                     elevatorController.SetTravelling(false);

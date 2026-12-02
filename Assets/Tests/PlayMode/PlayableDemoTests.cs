@@ -23,6 +23,8 @@ namespace GraduationProject.Tests
   private const float MaxFastForwardStep = .05f;
   private const float RecoveryMeasurementStep = .008f;
   private const string Play001UICaptureFolder = "artifacts/captures/PLAY-001/ui";
+  private const string PolishCaptureFolder = "artifacts/captures/PLAY-001/polish";
+  private const string PolishCaptureKey = "PLAY-001.polish.Capture";
   private static bool CapturePlay001UIEnabled => UnityEditor.SessionState.GetBool("PLAY-001.ui.Capture", false);
   private static readonly Vector3 CabinStandingPoint = new Vector3(0, .95f, 2.89f);
   private Scene fixtureScene;
@@ -218,6 +220,12 @@ namespace GraduationProject.Tests
    if (CapturePlay001UIEnabled) yield return CaptureGameViewEvidence(file, Play001UICaptureFolder);
   }
 
+  private static IEnumerator CapturePolish(string file)
+  {
+   if (UnityEditor.SessionState.GetBool(PolishCaptureKey, false))
+    yield return CaptureGameViewEvidence(file, PolishCaptureFolder);
+  }
+
   private IEnumerator CaptureCabinTravel()
   {
    yield return WaitState("Travelling");
@@ -326,6 +334,12 @@ namespace GraduationProject.Tests
   }
 
   [UnityTest, Category(SlowCategory)] public IEnumerator Homecoming_AnnouncementSubtitlePreservesCueTiming_UseInputSystem()
+   => VerifyAnnouncementCue(subtitlesEnabled: true);
+
+  [UnityTest, Category(SlowCategory)] public IEnumerator Homecoming_AnnouncementCueWorksWithSubtitleObjectDisabled()
+   => VerifyAnnouncementCue(subtitlesEnabled: false);
+
+  private IEnumerator VerifyAnnouncementCue(bool subtitlesEnabled)
   {
    yield return LoadSavedNight(2);
    // Select the cabin announcement variant for this play instance.
@@ -348,6 +362,7 @@ namespace GraduationProject.Tests
    var machine = Find("BeatStateMachine");
    var subtitle = CampaignSaveTests.Field<TMPro.TMP_Text>(machine, "announcementSubtitle");
    Assert.That(subtitle.GetComponentInParent<Canvas>().renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay));
+   subtitle.gameObject.SetActive(subtitlesEnabled);
    Assert.That(GameObject.Find("Building/RealismDetails/CabinInformation"), Is.Null);
    yield return Until(() => EncounterState() == "Diagnosis" && Find("ProvocationAnomaly") != null, "announcement diagnosis", 45);
    float diagnosisAt = Time.time;
@@ -361,19 +376,28 @@ namespace GraduationProject.Tests
    Assert.That(audioAt - diagnosisAt, Is.EqualTo(3f).Within(.15f));
    Assert.That(source.clip.name, Is.EqualTo("CabinProvocation"));
    Assert.That(CampaignSaveTests.Field<bool>(machine, "cueReady"), Is.False);
-   yield return Until(() => CampaignSaveTests.Field<bool>(machine, "cueReady"), "fully visible subtitle makes the cue decisive");
+   yield return Until(() => CampaignSaveTests.Field<bool>(machine, "cueReady"), "the announcement becomes decisive");
    float cueDelay = Time.time - audioAt;
    Assert.That(cueDelay, Is.InRange(.27f, .30f + 4f * Time.maximumDeltaTime));
+   TestContext.WriteLine($"Announcement starts {audioAt - diagnosisAt:F3}s after diagnosis, then cue becomes ready after {cueDelay:F3}s (subtitles enabled: {subtitlesEnabled}).");
+   if (!subtitlesEnabled)
+   {
+    Assert.That(subtitle.gameObject.activeInHierarchy, Is.False);
+    yield return WaitState("Travelling");
+    Assert.That(CampaignSaveTests.Field<int>(Progress, "deaths"), Is.Zero);
+    yield break;
+   }
    Assert.That(subtitle.alpha, Is.EqualTo(1f));
-   Assert.That(subtitle.text, Is.EqualTo("安全確認のため 非常停止を 押してください"));
+   Assert.That(subtitle.text, Is.EqualTo("安全確認のため、非常停止を押してください。"));
    subtitle.ForceMeshUpdate();
    Assert.That(subtitle.font.HasCharacters(subtitle.text), Is.True);
    Assert.That(subtitle.isTextOverflowing, Is.False);
-   TestContext.WriteLine($"Announcement starts {audioAt - diagnosisAt:F3}s after diagnosis, then cue becomes ready after {cueDelay:F3}s of the original two fade steps.");
    yield return CapturePlay001UI("announcement-subtitle.png");
+   yield return CapturePolish("announcement-subtitle.png");
    Assert.That(EncounterState(), Is.EqualTo("Diagnosis"));
    yield return ClickAt(Control("Emergency"));
    yield return Until(() => EncounterState() == "Grace", "physical emergency button triggers the revealed announcement");
+   Assert.That(subtitle.text, Is.EqualTo("押して。押して。押して。"));
   }
 
   [UnityTest, Category(SlowCategory)] public IEnumerator Homecoming_NormalStopAndIntercom_ExtendReturnByOneEach_UseInputSystem()
@@ -388,6 +412,38 @@ namespace GraduationProject.Tests
    Assert.That(ringing.isPlaying,Is.True,"The physical intercom rings");
    Assert.That(StoryInt(story,"HomeRide"),Is.EqualTo(planned+1));
    Assert.That(Find("AnomalyBehaviour"),Is.Null);
+  }
+
+  [UnityTest, Category(SlowCategory)]
+  public IEnumerator Homecoming_EmergencyStopResumesDriveWithoutAJump_UseInputSystem()
+  {
+   yield return LoadSavedNight(1);
+   yield return BoardFromHall();
+   var elevator = Find("ElevatorController");
+   float Envelope() => CampaignSaveTests.Field<float>(elevator, "driveEnvelope");
+   yield return Until(() => Envelope() >= .99f, "normal motor reaches cruise");
+   yield return ClickAt(Control("SideRightEmergency"));
+   Assert.That(State, Is.EqualTo("EmergencyStopped"));
+   float beforeResume = Envelope();
+   yield return Until(() =>
+   {
+    if (State != "EmergencyStopped") return true;
+    beforeResume = Envelope();
+    return false;
+   }, "the emergency stop releases");
+   Assert.That(State, Is.EqualTo("Travelling"));
+   Assert.That(beforeResume, Is.InRange(.15f, .55f));
+   float previous = beforeResume;
+   for (int frame = 0; frame < 5; frame++)
+   {
+    float current = Envelope();
+    Assert.That(Mathf.Abs(current - previous), Is.LessThanOrEqualTo(Time.maximumDeltaTime / 1.5f + .005f),
+     "Update can report resumed travel before LateUpdate applies the resumed audio");
+    previous = current;
+    yield return null;
+   }
+   Assert.That(previous, Is.GreaterThan(beforeResume));
+   yield return Until(() => Envelope() >= .99f, "normal motor returns to cruise");
   }
 
   [UnityTest, Category(SlowCategory), Timeout(180000)] public IEnumerator Homecoming_TrueEighthFloorClose_ExtendsReturnByTwo_UseInputSystem()
@@ -606,6 +662,8 @@ namespace GraduationProject.Tests
     Assert.That(reflection.customBakedTexture,Is.Not.Null,"Indoor reflection must not silently fall back to the sky");
     yield return Aim(new Vector3(0,.05f,-4)); yield return new WaitForSeconds(.4f);
     ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"08b-water-from-cabin.png")); yield return null;
+    string wetCapture = UnityEditor.SessionState.GetString("PLAY-001.polish.WetCapture", "");
+    if (wetCapture.Length > 0) yield return CaptureGameViewEvidence(wetCapture, PolishCaptureFolder);
    }
    yield return new WaitForSeconds(6);
    Assert.That(Revealing(),Is.False,"Observation from inside must not start the danger cue or deadline");

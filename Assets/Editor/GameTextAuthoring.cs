@@ -119,10 +119,8 @@ namespace GraduationProject.EditorTools
             var floor = One<FloorIndicator>();
             dynamic.Add("floor.format", "現在階の表示書式", Read(floor, "displayFormat", "{0}"));
             dynamic.Add("run.clear", "帰宅時の表示", Read(run, "clearMessage", "帰宅しました"), View(run, "nightClearText"));
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefab/Anomalies/Standin_Provocation.prefab");
-            var provocation = prefab != null ? prefab.GetComponent<ProvocationAnomaly>() : null;
-            dynamic.Add("provocation.normal", "停止を誘う放送：通常", Read(provocation, "normalAnnouncement", "安全確認のため\n非常停止を\n押してください"));
-            dynamic.Add("provocation.revealed", "停止を誘う放送：正体判明後", Read(provocation, "revealedAnnouncement", "押して。押して。\n押して。"));
+            dynamic.Add("provocation.normal", "停止を誘う放送：通常", "安全確認のため、非常停止を押してください。");
+            dynamic.Add("provocation.revealed", "停止を誘う放送：正体判明後", "押して。押して。押して。");
             dynamic.Add("lure.plate", "偽廊下の表札（表札を使用する構成のみ）", "708");
             dynamic.Add("lure.broken", "偽廊下の表札：正体判明後", "7#8");
             dynamic.Add("normal.plate", "通常到着の表札（表札を使用する構成のみ）", "703");

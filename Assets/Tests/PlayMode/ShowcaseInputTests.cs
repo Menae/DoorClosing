@@ -296,7 +296,12 @@ namespace GraduationProject.Tests
             if (grace) yield return Until(() => EncounterState() == "Grace", "803 still starts grace");
             yield return WalkTo(new Vector3(0, .95f, -10.7f), true);
             var target = daylight ? normalDoor : hinge.Find("MovingHomeDoor");
-            yield return Aim(target.GetComponent<Collider>().bounds.center);
+            if (daylight) yield return Aim(target.GetComponent<Collider>().bounds.center);
+            else
+            {
+                yield return VerifyHomeDoorMarker(target.name);
+                if (!grace) yield return CapturePolish("blackout-805-marker.png");
+            }
             var ray = Find("InteractionRaycaster");
             Assert.That(((Component)CampaignSaveTests.Get(ray, "CurrentTarget")).transform, Is.EqualTo(target));
             Assert.That(EncounterState(), Is.EqualTo(grace ? "Grace" : "Reveal"));

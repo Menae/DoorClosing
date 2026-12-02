@@ -9,7 +9,7 @@ public class ProvocationAnomaly : AnomalyBehaviour
     private const float AnnouncementFadeSeconds = .15f;
 
     [Header("Provocation")]
-    [SerializeField] private string normalAnnouncement = "安全確認のため 非常停止を押してください";
+    [SerializeField] private string normalAnnouncement = "安全確認のため、非常停止を押してください。";
     [SerializeField] private string revealedAnnouncement = "押して。押して。押して。";
     [SerializeField] private AudioSource speaker;
     [SerializeField] private AudioClip announceClip;
@@ -20,13 +20,12 @@ public class ProvocationAnomaly : AnomalyBehaviour
     [SerializeField, Min(0f)] private float repeatInterval = 15f;
 
     private Coroutine announcementRoutine;
-    private Coroutine subtitleRoutine;
+    private Coroutine presentationRoutine;
     private Coroutine revealLampRoutine;
     private float originalSpeakerPitch;
-    private bool subtitleReady;
+    private bool announcementCueReady;
 
-    public bool IsAnnouncementVisible => subtitleReady && subtitle != null &&
-        subtitle.isActiveAndEnabled && !string.IsNullOrWhiteSpace(subtitle.text);
+    internal bool IsAnnouncementCueReady => announcementCueReady;
     public bool IsAnnouncementPlaying => speaker != null && speaker.isPlaying;
 
     internal void BindSubtitle(TMP_Text destination, Transform origin)
@@ -87,8 +86,9 @@ public class ProvocationAnomaly : AnomalyBehaviour
     private void ResetPresentation()
     {
         StopRoutine(ref announcementRoutine);
-        StopRoutine(ref subtitleRoutine);
+        StopRoutine(ref presentationRoutine);
         StopRoutine(ref revealLampRoutine);
+        announcementCueReady = false;
         ClearSubtitle();
         if (speaker != null)
         {
@@ -100,7 +100,6 @@ public class ProvocationAnomaly : AnomalyBehaviour
 
     private void ClearSubtitle()
     {
-        subtitleReady = false;
         if (subtitle == null) return;
         subtitle.text = "";
         subtitle.alpha = 0f;
@@ -122,10 +121,10 @@ public class ProvocationAnomaly : AnomalyBehaviour
 
     private void PresentAnnouncement(string message, AudioClip clip, float pitch)
     {
-        StopRoutine(ref subtitleRoutine);
-        subtitleReady = false;
-        if (subtitle != null) subtitleRoutine = StartCoroutine(ChangeSubtitle(message));
-        else WarnMissingReferenceOnce(nameof(subtitle));
+        StopRoutine(ref presentationRoutine);
+        announcementCueReady = false;
+        if (subtitle == null) WarnMissingReferenceOnce(nameof(subtitle));
+        presentationRoutine = StartCoroutine(PresentCue(message));
 
         if (clip == null) clip = speaker.clip;
         if (clip == null)
@@ -138,24 +137,24 @@ public class ProvocationAnomaly : AnomalyBehaviour
         speaker.Play();
     }
 
-    private IEnumerator ChangeSubtitle(string message)
+    private IEnumerator PresentCue(string message)
     {
         // Preserve the old display's two 150 ms steps before allowing a decisive cue.
-        float previousAlpha = subtitle.alpha;
+        float previousAlpha = subtitle != null ? subtitle.alpha : 0f;
         for (float elapsed = 0; elapsed < AnnouncementFadeSeconds; elapsed += Time.deltaTime)
         {
-            subtitle.alpha = Mathf.Lerp(previousAlpha, 0f, elapsed / AnnouncementFadeSeconds);
+            if (subtitle != null) subtitle.alpha = Mathf.Lerp(previousAlpha, 0f, elapsed / AnnouncementFadeSeconds);
             yield return null;
         }
-        subtitle.text = message.Replace('\n', ' ');
+        if (subtitle != null) subtitle.text = message.Replace("\r\n", " ").Replace('\n', ' ').Replace('\r', ' ');
         for (float elapsed = 0; elapsed < AnnouncementFadeSeconds; elapsed += Time.deltaTime)
         {
-            subtitle.alpha = Mathf.Clamp01(elapsed / AnnouncementFadeSeconds);
+            if (subtitle != null) subtitle.alpha = Mathf.Clamp01(elapsed / AnnouncementFadeSeconds);
             yield return null;
         }
-        subtitle.alpha = 1f;
-        subtitleReady = true;
-        subtitleRoutine = null;
+        if (subtitle != null) subtitle.alpha = 1f;
+        announcementCueReady = true;
+        presentationRoutine = null;
     }
 
     private IEnumerator BlinkRevealLamp()

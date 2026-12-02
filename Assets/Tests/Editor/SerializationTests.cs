@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -16,7 +18,10 @@ namespace GraduationProject.Tests.Editor
         [Test]
         public void Homecoming_StoresElevatorTuningOnTheFirstRoot()
         {
-            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenPreviewScene("Assets/Scenes/Homecoming.unity");
+            const string scenePath = "Assets/Scenes/Homecoming.unity";
+            var yamlComponents = Regex.Split(File.ReadAllText(scenePath), @"(?m)^--- ")
+                .Where(block => block.StartsWith("!u!114 ")).ToArray();
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenPreviewScene(scenePath);
             try
             {
                 var roots = scene.GetRootGameObjects();
@@ -26,11 +31,30 @@ namespace GraduationProject.Tests.Editor
                 Assert.That(tuning.name, Is.EqualTo("★エレベーターの調整"));
                 Assert.That(roots.Select(root => root.name), Does.Contain("演出調整_偽8階の廊下"));
                 Assert.That(roots.Select(root => root.name), Does.Not.Contain("音・動作調整"));
+                using (var serialized = new SerializedObject(tuning))
+                {
+                    var fields = tuningType.GetNestedType("SerializedFields");
+                    foreach (var field in fields.GetFields(BindingFlags.Public | BindingFlags.Static))
+                        Assert.That(serialized.FindProperty((string)field.GetRawConstantValue()), Is.Not.Null, field.Name);
+                }
+
                 void AssertFieldsRemoved(string type, params string[] fields)
                 {
-                    var component = roots.SelectMany(root => root.GetComponentsInChildren(GameAssembly.GetType(type, true), true)).Single();
+                    var componentType = GameAssembly.GetType(type, true);
+                    var component = roots.SelectMany(root => root.GetComponentsInChildren(componentType, true)).Single();
+                    var script = MonoScript.FromMonoBehaviour((MonoBehaviour)component);
+                    string guid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(script));
+                    var yaml = yamlComponents.Single(block =>
+                        block.Contains($"  m_Script: {{fileID: 11500000, guid: {guid}, type: 3}}"));
                     using var serialized = new SerializedObject(component);
-                    foreach (var field in fields) Assert.That(serialized.FindProperty(field), Is.Null, $"{type}.{field}");
+                    foreach (var field in fields)
+                    {
+                        string name = $"{type}.{field}";
+                        Assert.That(componentType.GetField(field, BindingFlags.Instance | BindingFlags.Public |
+                            BindingFlags.NonPublic), Is.Null, name);
+                        Assert.That(serialized.FindProperty(field), Is.Null, name);
+                        Assert.That(yaml, Does.Not.Match($@"(?m)^  {Regex.Escape(field)}:"), name);
+                    }
                 }
                 AssertFieldsRemoved("NormalJourneyController", "travelSeconds", "returnTravelSeconds", "emergencyStopSeconds");
                 AssertFieldsRemoved("ElevatorController", "doorSlideSeconds");

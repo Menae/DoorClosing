@@ -81,7 +81,8 @@ namespace GraduationProject.Tests
             Assert.That(renderer.forceRenderingOff, Is.True);
             var copy = CampaignSaveTests.Field<Transform>(TitleShot, "leftVisual");
             Assert.That(copy.GetComponentsInChildren<Collider>(true), Is.Empty);
-            yield return ClickUi(TitleSkipControl);
+            yield return Until(() => TitleCard.alpha is > .25f and < 1f, "title card is partly visible", 3);
+            yield return ClickUi("はじめる");
             Assert.That(HasExhibitionText(TitleCopy), Is.True);
             Assert.That(Flag("IsPaused"), Is.True, "The skip click does not start the run.");
             Assert.That(original.localPosition, Is.EqualTo(pose));
@@ -94,6 +95,30 @@ namespace GraduationProject.Tests
             Assert.That(renderer.forceRenderingOff, Is.False);
             Assert.That(copy.gameObject.activeInHierarchy, Is.False);
             if (CaptureTitleEvidence) yield return CaptureGameViewEvidence("05-zero-entry.png", TitleCaptureFolder);
+        }
+
+        [UnityTest]
+        public IEnumerator Homecoming_TitleFullyVisibleStartsWithOneClick_UseInputSystem()
+        {
+            yield return LoadPersistentScene();
+            yield return Until(() => TitleCard.alpha is > .4f and < 1f, "title card is fading", 3);
+            var button = UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Single(b => b.name == "はじめる");
+            var disabledTint = button.targetGraphic.canvasRenderer.GetColor();
+            Assert.That(button.IsInteractable(), Is.False);
+            Assert.That(button.colors.disabledColor, Is.EqualTo(button.colors.normalColor));
+            yield return CapturePolish("title-fading.png");
+            yield return Until(() => TitleCard.alpha == 1f, "title card is fully visible", 3);
+            Assert.That(TitleOpening, Is.True, "Door animation continues after the card is visible.");
+            Assert.That(button.IsInteractable(), Is.True);
+            Assert.That(button.targetGraphic.canvasRenderer.GetColor(), Is.EqualTo(disabledTint));
+            yield return CapturePolish("title-full.png");
+            var copy = CampaignSaveTests.Field<Transform>(TitleShot, "leftVisual");
+            var original = CampaignSaveTests.Field<Transform>(TitleShot, "leftDoor");
+            Assert.That(copy.localPosition, Is.Not.EqualTo(original.localPosition));
+            yield return ClickUi("はじめる");
+            Assert.That(TitleOpening, Is.False);
+            Assert.That(Flag("IsTransitioning"), Is.True, "The first click on the finished card begins the opening.");
+            Assert.That(copy.localPosition, Is.EqualTo(original.localPosition));
         }
 
         [UnityTest]

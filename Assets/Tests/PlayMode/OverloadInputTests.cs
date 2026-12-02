@@ -81,7 +81,13 @@ namespace GraduationProject.Tests
                 yield return Aim(new Vector3(.07f, 1.48f, 2f));
                 yield return CaptureOverload("04-stopped-in-shaft.png");
             }
+            yield return null;
+            var shaft = Find("ShaftWindowPresentation");
+            double heldAt = CampaignSaveTests.Field<double>(shaft, "carFloor");
+            Assert.That(heldAt, Is.GreaterThan(1.2));
             yield return CompleteOverloadHold("Open", inGrace: true);
+            Assert.That(CampaignSaveTests.Field<double>(shaft, "carFloor"), Is.EqualTo(heldAt).Within(.04),
+                "The first resumed frame keeps the window at the stopped physical position");
         }
 
         [UnityTest, Category(SlowCategory)]
@@ -173,6 +179,7 @@ namespace GraduationProject.Tests
         public IEnumerator Homecoming_OverloadExitDuringWrongDepartureCanRestart()
         {
             yield return StartThirdNightOverload();
+            GameAccess.Set(Find("ElevatorTuning"), "speedMetresPerMinute", 72f);
             yield return ClickAt(Control("SideRightClose"));
             Assert.That(DoorMoving(), Is.True);
             yield return ExitAndReboardOverload();
@@ -296,11 +303,24 @@ namespace GraduationProject.Tests
         {
             yield return WalkTo(new Vector3(0, .95f, 1.25f));
             yield return Until(() => EncounterState() == "Travel", "cabin departs without the passenger");
+            float started = Time.time;
             var tuning = Find("ElevatorTuning");
-            float returnSeconds = 2f * (float)GameAccess.Call(tuning, "TravelSeconds", 2.8f);
+            float returnSeconds = 2f * (float)GameAccess.Call(tuning, "TravelSeconds", 1f);
+            int shown = DisplayedFloor();
+            Assert.That(shown, Is.EqualTo(1));
+            var floors = new System.Collections.Generic.List<int> { shown };
+            yield return Until(() =>
+            {
+                int floor = DisplayedFloor();
+                if (floor != floors[floors.Count - 1]) floors.Add(floor);
+                return EncounterState() == "Arrive";
+            }, "the empty landing receives the cabin again", returnSeconds + 1f);
+            Assert.That(floors, Is.EqualTo(new[] { 1, 2, 1 }));
+            Assert.That(Time.time - started, Is.EqualTo(returnSeconds).Within(2f * Time.maximumDeltaTime));
+            TestContext.WriteLine($"First-floor cabin return: {Time.time - started:F3}s (tuned for {returnSeconds:F3}s), 1→2→1.");
             float doorSeconds = CampaignSaveTests.Field<float>(tuning, "doorSlideSeconds");
             yield return Until(() => EncounterState() == "Arrive" && !DoorMoving(),
-                "cabin returns to pick up the passenger", returnSeconds + doorSeconds + 1f);
+                "cabin opens to pick up the passenger", doorSeconds + 1f);
             yield return WalkTo(CabinStandingPoint);
             yield return Until(() => EncounterState() == "Diagnosis" && !DoorMoving(), "departure cue repeats after re-boarding");
             AssertOverloadCue(true);

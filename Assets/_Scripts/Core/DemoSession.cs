@@ -100,8 +100,7 @@ public sealed partial class DemoSession : MonoBehaviour
         }
         if (titleOpening)
         {
-            if (AnyKeyPressed(Keyboard.current) || titleShot.AdvanceShot()) FinishTitleOpening();
-            else SetTitleFade(Mathf.Clamp01(titleShot.SecondsSinceClosingStarted / 1.5f));
+            TickTitleOpening();
             return;
         }
         if (exhibition != null && TickExhibition()) return;
@@ -399,7 +398,11 @@ public sealed partial class DemoSession : MonoBehaviour
         var go = new GameObject(label, typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
         go.transform.SetParent(panel, false);
         go.GetComponent<Image>().color = new Color(.14f, .18f, .16f);
-        var button = go.GetComponent<Button>(); button.onClick.AddListener(action);
+        var button = go.GetComponent<Button>();
+        if (UsesTitleLayout)
+            button.onClick.AddListener(() => { FinishTitleOpening(); action(); });
+        else
+            button.onClick.AddListener(action);
         var text = Text(go.transform, label, 27); text.alignment = TextAlignmentOptions.Center;
         go.GetComponent<LayoutElement>().preferredHeight = Mathf.Max(56, text.GetPreferredValues(label, 800, Mathf.Infinity).y + 16);
         text.rectTransform.anchorMin = Vector2.zero; text.rectTransform.anchorMax = Vector2.one; text.rectTransform.sizeDelta = Vector2.zero;

@@ -9,6 +9,26 @@ public sealed class ElevatorTuning : MonoBehaviour
     internal const float DefaultSpeedMetresPerMinute = 87f;
     internal const float DefaultRampSeconds = 1.5f;
 
+    // 日本語の public 項目を含め、シリアライズ対象を改名するときは FormerlySerializedAs を付ける。
+    public static class SerializedFields
+    {
+        public const string Speed = nameof(speedMetresPerMinute);
+        public const string Ramp = nameof(rampSeconds);
+        public const string DoorSlide = nameof(doorSlideSeconds);
+        public const string DoorHold = nameof(doorHoldSeconds);
+        public const string ArrivalDoorDelay = nameof(チャイムから開扉まで);
+        public const string RunawayFloorInterval = nameof(怪異の階数上昇間隔);
+        public const string SameFloorReturn = nameof(sameFloorReturnSeconds);
+        public const string RepresentedTravel = nameof(representedTravelSeconds);
+        public const string EmergencyStop = nameof(emergencyStopSeconds);
+        public const string DriveVolume = nameof(走行音);
+        public const string DoorVolume = nameof(扉の動作音);
+        public const string ChimeVolume = nameof(到着チャイム);
+        public const string AnomalyDriveVolume = nameof(怪異の走行音);
+        public const string FootstepVolume = nameof(足音);
+        public const string VentVolume = nameof(換気音);
+    }
+
     [SerializeField, Min(1f), Tooltip("階をまたぐ走行でかごが達する最高速度。短い走行では加速の途中から減速に移ります。")]
     private float speedMetresPerMinute = DefaultSpeedMetresPerMinute;
     [SerializeField, Min(0f), Tooltip("停止状態から最高速度まで、または最高速度から停止までにかかる時間。")]

@@ -430,7 +430,7 @@ public partial class BeatStateMachine : MonoBehaviour
             return floorIndicator != null && floorIndicator.IsShowingFloor && floorIndicator.CurrentDisplayedFloor > 8;
         if (def.Category == AnomalyCategory.Lure && floorIndicator != null)
             return floorIndicator.IsShowingFloor && floorIndicator.CurrentDisplayedFloor == def.DisplayFloor;
-        if (currentAnomaly is ProvocationAnomaly announcement) return announcement.IsAnnouncementVisible;
+        if (currentAnomaly is ProvocationAnomaly announcement) return announcement.IsAnnouncementCueReady;
         if (currentAnomaly is VoiceProvocationAnomaly voice) return voice.HasStartedPlea;
         if (currentAnomaly is WireCreakAnomaly wire) return wire.HasStartedStrongCreak;
         return true;

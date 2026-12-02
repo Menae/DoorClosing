@@ -32,6 +32,7 @@ public class ElevatorController : MonoBehaviour
     public float ArrivalDoorDelay => tuning != null ? tuning.チャイムから開扉まで : 0f;
     private float driveEnvelope;
     private float driveTarget = 1f;
+    private bool resumingDrive;
     private float travelShakeScale = 1f;
     // Sample supplied to the motor sound and the view through the car doors.
     internal int TravelSampleFrame { get; private set; } = -1;
@@ -114,9 +115,11 @@ public class ElevatorController : MonoBehaviour
 
     private void LateUpdate()
     {
-        driveEnvelope = isTravelling && TravelSampleFrame == Time.frameCount
+        // Keep the physical speed curve, easing into it after an emergency stop.
+        driveEnvelope = isTravelling && TravelSampleFrame == Time.frameCount && (!resumingDrive || driveTarget <= driveEnvelope)
             ? driveTarget
             : Mathf.MoveTowards(driveEnvelope, isTravelling ? driveTarget : 0f, Time.deltaTime / 1.5f);
+        if (driveEnvelope == driveTarget) resumingDrive = false;
         if (travelLoopAudioSource != null)
         {
             travelLoopAudioSource.volume = (tuning != null ? tuning.走行音 : driveVolume) * driveEnvelope;
@@ -175,6 +178,7 @@ public class ElevatorController : MonoBehaviour
         }
 
         isTravelling = travelling;
+        resumingDrive = false;
         driveTarget = 1f;
         travelShakeScale = 1f;
 
@@ -191,6 +195,12 @@ public class ElevatorController : MonoBehaviour
         {
             ResetCameraShake();
         }
+    }
+
+    internal void ResumeTravelAfterStop()
+    {
+        SetTravelling(true);
+        resumingDrive = true;
     }
 
     internal void SetEntrapmentBrake(float speed)

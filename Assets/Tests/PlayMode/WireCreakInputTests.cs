@@ -123,12 +123,21 @@ namespace GraduationProject.Tests
 
         [UnityTest, Category(SlowCategory)]
         public IEnumerator Homecoming_ClosedDoorProvocationResetsDriveOnFollowingRide()
+            => VerifyDriveAfterProvocation(otherHome: false);
+
+        [UnityTest, Category(SlowCategory)]
+        public IEnumerator Homecoming_ClosedDoorProvocationAcceleratesOnTheWayToAnotherFloor()
+            => VerifyDriveAfterProvocation(otherHome: true);
+
+        private IEnumerator VerifyDriveAfterProvocation(bool otherHome)
         {
             yield return LoadSavedNight(2);
-            // Keep the following ride on 8. A trip to another landing has its own acceleration.
             using (var settings = new SerializedObject(Find("HomecomingCampaign")))
             {
-                settings.FindProperty("nights").GetArrayElementAtIndex(2).FindPropertyRelative("otherHomeChance").floatValue = 0f;
+                // The long route has a replaceable Lure immediately after the provocation.
+                var night = settings.FindProperty("nights").GetArrayElementAtIndex(2);
+                night.FindPropertyRelative("homeRideRange").vector2IntValue = new Vector2Int(5, 5);
+                night.FindPropertyRelative("otherHomeChance").floatValue = otherHome ? 1f : 0f;
                 settings.ApplyModifiedPropertiesWithoutUndo();
             }
             yield return BoardFromHall();
@@ -139,7 +148,19 @@ namespace GraduationProject.Tests
             Assert.That(DoorOpen() || DoorMoving(), Is.False);
             yield return FinishEncounter();
             Assert.That(State, Is.EqualTo("Travelling"));
-            Assert.That(CampaignSaveTests.Field<float>(elevator, "driveTarget"), Is.EqualTo(1f));
+            float target = CampaignSaveTests.Field<float>(elevator, "driveTarget");
+            if (otherHome)
+            {
+                int destination = (int)CampaignSaveTests.Get(elevator, "TravelDestination");
+                Assert.That(destination, Is.EqualTo(3).Or.EqualTo(5));
+                var tuning = Find("ElevatorTuning");
+                float seconds = (float)GameAccess.Call(tuning, "TravelSeconds", (float)(8 - destination));
+                float elapsed = (float)CampaignSaveTests.Get(elevator, "TravelSample") * seconds;
+                float ramp = CampaignSaveTests.Field<float>(tuning, "rampSeconds");
+                Assert.That(elapsed, Is.LessThan(ramp));
+                Assert.That(target, Is.EqualTo(Mathf.Lerp(.15f, 1f, elapsed / ramp)).Within(.001f));
+            }
+            else Assert.That(target, Is.EqualTo(1f));
             yield return Until(() => motor.pitch >= .99f, "the normal motor rises to cruising pitch");
         }
 

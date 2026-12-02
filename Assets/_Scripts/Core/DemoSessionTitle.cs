@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 public sealed partial class DemoSession
@@ -16,6 +17,7 @@ public sealed partial class DemoSession
     internal const string TitleEnglish = "The Doors Are Closing";
     internal const string TitleSkipHint = "クリック・キーでスキップ";
     private const int TitleWidth = 636, PlatePadding = 34, TitleTextWidth = TitleWidth - PlatePadding * 2;
+    private const float TitleFadeSeconds = 1.5f;
     private bool UsesTitleLayout => titleShot != null && page == "Title";
 
     private void StartTitle()
@@ -84,14 +86,32 @@ public sealed partial class DemoSession
         rect.anchoredPosition = new Vector2(-50, 34);
     }
 
+    private void TickTitleOpening()
+    {
+        if ((!titleCard.interactable && AnyKeyPressed(Keyboard.current)) || titleShot.AdvanceShot())
+        {
+            FinishTitleOpening();
+            return;
+        }
+
+        float alpha = Mathf.Clamp01(titleShot.SecondsSinceClosingStarted / TitleFadeSeconds);
+        SetTitleFade(alpha);
+        if (alpha >= 1f && !titleCard.interactable) EnableTitleButtons();
+    }
+
     private void FinishTitleOpening()
     {
         if (!titleOpening) return;
         titleShot.FinishShot();
         titleOpening = false;
         titleActivity = Time.unscaledTimeAsDouble;
-        titleSkip.SetActive(false);
         SetTitleFade(1f);
+        EnableTitleButtons();
+    }
+
+    private void EnableTitleButtons()
+    {
+        titleSkip.SetActive(false);
         titleCard.interactable = true;
         titleCard.blocksRaycasts = true;
     }
@@ -204,6 +224,7 @@ public sealed partial class DemoSession
         var colors = button.colors;
         colors.highlightedColor = new Color(.93f, 1f, .89f);
         colors.selectedColor = colors.highlightedColor;
+        colors.disabledColor = colors.normalColor;
         colors.colorMultiplier = 1.22f;
         button.colors = colors;
         text.alignment = TextAlignmentOptions.MidlineLeft;
