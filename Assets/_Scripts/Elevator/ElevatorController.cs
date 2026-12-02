@@ -45,6 +45,9 @@ public class ElevatorController : MonoBehaviour
     private Coroutine doorRoutine;
     private bool isTravelling;
     private float overloadDrop;
+    private float brakeShakeStarted;
+    private bool brakeShakeActive;
+    private AudioClip brakeImpact, ceilingDescent, ceilingImpact;
 
     internal void SetOverloadDrop(float offset)
     {
@@ -55,6 +58,12 @@ public class ElevatorController : MonoBehaviour
     private void Awake()
     {
         tuning = FindFirstObjectByType<ElevatorTuning>();
+        if (doorAudioSource != null)
+        {
+            brakeImpact = GeneratedTone.CreateEntrapmentImpact("Emergency brake", .24f, .014f, 51f, .064f);
+            ceilingDescent = GeneratedTone.CreateCeilingDescent();
+            ceilingImpact = GeneratedTone.CreateEntrapmentImpact("Ceiling seat", .25f, .018f, 43f);
+        }
         driveVolume = travelLoopAudioSource != null ? travelLoopAudioSource.volume : 0f;
         if (leftDoor != null)
         {
@@ -70,6 +79,29 @@ public class ElevatorController : MonoBehaviour
         {
             cameraShakeBaseLocalPosition = cameraShakeTarget.localPosition;
         }
+    }
+
+    internal void PlayHijackBrake(bool descendingCeiling)
+    {
+        brakeShakeStarted = Time.time;
+        brakeShakeActive = true;
+        if (doorAudioSource == null) return;
+        doorAudioSource.PlayOneShot(brakeImpact, .58f);
+        if (descendingCeiling) doorAudioSource.PlayOneShot(ceilingDescent, .5f);
+    }
+
+    internal void PlayCeilingImpact()
+    {
+        brakeShakeStarted = Time.time;
+        brakeShakeActive = true;
+        if (doorAudioSource != null) doorAudioSource.PlayOneShot(ceilingImpact, .52f);
+    }
+
+    private void OnDestroy()
+    {
+        if (brakeImpact != null) Destroy(brakeImpact);
+        if (ceilingDescent != null) Destroy(ceilingDescent);
+        if (ceilingImpact != null) Destroy(ceilingImpact);
     }
 
     private void Update()
@@ -314,15 +346,26 @@ public class ElevatorController : MonoBehaviour
 
     private void UpdateTravelShake()
     {
-        if (!isTravelling || cameraShakeTarget == null || cameraShakeAmplitude <= 0f || cameraShakeFrequency <= 0f)
+        if (cameraShakeTarget == null) return;
+        const float joltSeconds = .20f;
+        float brakeAge = Time.time - brakeShakeStarted;
+        if (brakeShakeActive && brakeAge >= joltSeconds)
         {
-            return;
+            brakeShakeActive = false;
+            if (!isTravelling) ResetCameraShake();
         }
-
-        float verticalOffset = Mathf.Sin(Time.time * cameraShakeFrequency) * cameraShakeAmplitude;
-        float horizontalOffset = Mathf.Cos(Time.time * cameraShakeFrequency * 0.73f) * cameraShakeAmplitude * 0.5f;
+        bool sway = isTravelling && cameraShakeAmplitude > 0f && cameraShakeFrequency > 0f;
+        if (!sway && !brakeShakeActive) return;
+        float jolt = 0f;
+        if (brakeShakeActive)
+        {
+            float t = brakeAge / joltSeconds;
+            jolt = -.032f * Mathf.Sin(t * 9f) * (1 - t) * (1 - t);
+        }
+        float verticalOffset = sway ? Mathf.Sin(Time.time * cameraShakeFrequency) * cameraShakeAmplitude : 0f;
+        float horizontalOffset = sway ? Mathf.Cos(Time.time * cameraShakeFrequency * 0.73f) * cameraShakeAmplitude * 0.5f : 0f;
         cameraShakeTarget.localPosition = cameraShakeBaseLocalPosition +
-            new Vector3(horizontalOffset * travelShakeScale, verticalOffset * travelShakeScale + overloadDrop, 0f);
+            new Vector3(horizontalOffset * travelShakeScale, verticalOffset * travelShakeScale + overloadDrop + jolt, 0f);
     }
 
     private void ResetCameraShake()

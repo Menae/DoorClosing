@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using UnityEngine;
 
 // Scene-owned presentation only. BeatStateMachine remains the authority for input, deadlines and outcomes.
@@ -26,6 +27,14 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     [Header("偽8階の見せ場")]
     [SerializeField] private Transform corridor;
     [SerializeField] private Light streetlight;
+    [Header("昼・夜景がないときの805")]
+    [SerializeField] private GameObject[] closedHomeFacade = Array.Empty<GameObject>();
+    [SerializeField] private GameObject showcaseHomeFacade;
+    [SerializeField] private Transform showcaseHomeHinge;
+    [SerializeField] private Renderer showcaseHomeVoid;
+    private MaterialPropertyBlock voidColor;
+    private bool[] closedFacadeActive;
+    private float homeDoorAngle;
     private BeatDefinition showcase;
     private ShowcaseCorridorLighting lightingRig;
     private ShowcaseScenery scenery;
@@ -37,11 +46,60 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     private float elapsed;
     private float soundElapsed;
     private float previousVolume;
+    private float exteriorFillBlend;
+    private bool exteriorFillOpening;
     private ReflectionProbe wetReflection;
     private float originalReflection;
     public bool IsRevealing => revealing;
     internal void PauseEscalation(bool paused) => escalationPaused = paused;
     internal void HoldForDeathFade() => heldForDeathFade = true;
+    internal bool HasFatalHomeDoor => showcaseHomeFacade != null && showcase != null &&
+        showcase.Showcase is ShowcaseWorld.Daylight or ShowcaseWorld.Blackout;
+
+    internal IEnumerator OpenFatalHomeDoor()
+    {
+        ShowHomeFacade();
+        float start = homeDoorAngle;
+        const float openingSeconds = .9f;
+        const float viewSeconds = .6f;
+        float startedAt = Time.time;
+        for (float elapsed = 0; elapsed < openingSeconds + viewSeconds; elapsed = Time.time - startedAt)
+        {
+            SetHomeDoorAngle(Mathf.SmoothStep(start, 88f, elapsed / openingSeconds));
+            yield return null;
+        }
+        SetHomeDoorAngle(88f);
+    }
+
+    private void ShowHomeFacade()
+    {
+        if (showcaseHomeFacade.activeSelf) return;
+        closedFacadeActive ??= new bool[closedHomeFacade.Length];
+        for (int i = 0; i < closedHomeFacade.Length; i++)
+        {
+            closedFacadeActive[i] = closedHomeFacade[i].activeSelf;
+            closedHomeFacade[i].SetActive(false);
+        }
+        voidColor ??= new MaterialPropertyBlock();
+        voidColor.SetColor(BaseColor, showcase.Showcase == ShowcaseWorld.Daylight ? Color.white * 4f : Color.black);
+        showcaseHomeVoid.SetPropertyBlock(voidColor);
+        showcaseHomeFacade.SetActive(true);
+    }
+
+    private void SetHomeDoorAngle(float angle)
+    {
+        homeDoorAngle = angle;
+        if (showcaseHomeHinge != null) showcaseHomeHinge.localRotation = Quaternion.Euler(0, -angle, 0);
+    }
+
+    private void RestoreHomeFacade()
+    {
+        if (showcaseHomeFacade == null || !showcaseHomeFacade.activeSelf) return;
+        showcaseHomeFacade.SetActive(false);
+        SetHomeDoorAngle(0f);
+        for (int i = 0; i < closedHomeFacade.Length; i++)
+            if (closedHomeFacade[i] != null) closedHomeFacade[i].SetActive(closedFacadeActive[i]);
+    }
 
     internal void BeginOverloadEscalation()
     {
@@ -53,6 +111,7 @@ public sealed class LureCorridorPresentation : MonoBehaviour
 
     internal void Begin(LureAnomaly source, BeatDefinition world = null)
     {
+        if (hasSnapshot && owner == source && world != null && showcase != null && showcase.Showcase == world.Showcase) return;
         RestoreState();
         owner = source; hasSnapshot = true; revealing = false;
         wetReflection = source != null ? source.GetComponentInChildren<ReflectionProbe>(true) : null;
@@ -72,17 +131,37 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         showcase = world;
         if (showcase != null)
         {
-            lightingRig ??= new ShowcaseCorridorLighting(corridor, streetlight);
-            scenery ??= new ShowcaseScenery(corridor);
+            PrepareWorld(showcase.Showcase);
+            exteriorFillBlend = source == null ? 1f : 0f;
             lightingRig.Begin(showcase.Showcase);
             ApplyWorld(0);
+            if (HasFatalHomeDoor && showcase.Showcase == ShowcaseWorld.Blackout)
+            {
+                ShowHomeFacade();
+                SetHomeDoorAngle(11f);
+            }
         }
+    }
+
+    internal void PrepareWorld(ShowcaseWorld world)
+    {
+        lightingRig ??= new ShowcaseCorridorLighting(corridor, streetlight);
+        scenery ??= new ShowcaseScenery(corridor);
+        lightingRig.Prepare();
+        scenery.Prepare(world);
     }
 
     private void ApplyWorld(float progress)
     {
-        lightingRig.Apply(showcase.Showcase, progress, showcase.ExteriorIntensity);
+        lightingRig.Apply(showcase.Showcase, progress, showcase.ExteriorIntensity, exteriorFillBlend);
         scenery.Apply(showcase.Showcase, progress, showcase.ExteriorIntensity, showcase.ExteriorIntensity);
+    }
+
+    internal void BeginDoorOpening()
+    {
+        // The corridor is already ready behind the windows. Let its direct spill
+        // reach the cabin gradually as the car doors uncover the landing.
+        exteriorFillOpening = showcase != null && exteriorFillBlend < 1f;
     }
 
 #if VIS_BENCHMARK || UNITY_EDITOR
@@ -111,6 +190,12 @@ public sealed class LureCorridorPresentation : MonoBehaviour
 
     private void Update()
     {
+        if (exteriorFillOpening)
+        {
+            exteriorFillBlend = Mathf.MoveTowards(exteriorFillBlend, 1f, Time.deltaTime / .8f);
+            exteriorFillOpening = exteriorFillBlend < 1f;
+            lightingRig.Apply(showcase.Showcase, 0f, showcase.ExteriorIntensity, exteriorFillBlend);
+        }
         if ((!revealing && !overloadEscalation) || escalationPaused || heldForDeathFade) return;
         elapsed += Time.deltaTime;
         UpdateLighting();
@@ -171,9 +256,11 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         overloadEscalation = false;
         escalationPaused = false;
         heldForDeathFade = false;
+        exteriorFillOpening = false;
         if (!hasSnapshot) return;
         lightingRig?.Restore();
         scenery?.Restore();
+        RestoreHomeFacade();
         showcase = null;
         foreach (var lamp in lamps)
         {

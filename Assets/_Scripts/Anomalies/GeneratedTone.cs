@@ -95,6 +95,26 @@ public static class GeneratedTone
         return CreateClip(name, samples);
     }
 
+    internal static AudioClip CreateCeilingDescent()
+    {
+        const float seconds = .5f;
+        var samples = new float[Mathf.RoundToInt(seconds * SampleRate)];
+        var noise = new System.Random(805);
+        float filtered = 0f;
+        for (int i = 0; i < samples.Length; i++)
+        {
+            float time = i / (float)SampleRate;
+            float phase = 2 * Mathf.PI * (33 * time + 46 * time * time);
+            float grit = (float)(2 * noise.NextDouble() - 1);
+            filtered = Mathf.Lerp(filtered, grit, .055f);
+            float envelope = Mathf.SmoothStep(0, 1, time / .10f) * Mathf.Clamp01((seconds - time) / .045f);
+            float scrape = .65f + .35f * Mathf.Sin(phase * .31f);
+            samples[i] = envelope * (.11f * Mathf.Sin(phase) + .03f * Mathf.Sin(phase * 2.04f) +
+                scrape * (.25f * filtered + .035f * grit));
+        }
+        return CreateClip("Ceiling moving", samples);
+    }
+
     private static AudioClip CreateClip(string name, float[] samples)
     {
         AudioClip clip = AudioClip.Create(name, samples.Length, 1, SampleRate, false);

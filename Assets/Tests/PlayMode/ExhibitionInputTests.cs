@@ -144,7 +144,7 @@ namespace GraduationProject.Tests
             try
             {
                 yield return LoadPersistentScene();
-                yield return PlayExhibitionZero(story => SetExhibitionFirstNightEncounter(story, floor));
+                yield return PlayExhibitionZero(story => SetExhibitionFirstNightEncounter(story, floor, retryAfterDeath));
                 var story = Find("HomecomingCampaign");
                 var start = player.position;
                 Assert.That(ExhibitionNoticeBody(), Does.Contain("廊下がいつもどおり"));
@@ -160,20 +160,28 @@ namespace GraduationProject.Tests
                         !CampaignSaveTests.Field<bool>(Find("RunManager"), "deathRestartInProgress"), "death returns to the lobby");
                     Assert.That(StoryInt(story, "CurrentNight"), Is.EqualTo(1));
                     Assert.That(Vector3.Distance(player.position, start), Is.LessThan(.15f));
-                    Assert.That(ExhibitionNoticeBody(), Does.Not.Contain("非常停止"));
-                    yield return ReachExhibitionOtherHome(floor);
                     Assert.That(StoryInt(story, "Attempt"), Is.EqualTo(2));
+                    Assert.That(ExhibitionPlanNames(story), Is.EqualTo(new[] { "hijack" }));
+                    Assert.That(ExhibitionNoticeBody(), Does.Contain("走行中に表示が8を越えたら「非常停止」"));
+                    yield return BoardFromHall();
+                    Assert.That(StoryInt(story, "Attempt"), Is.EqualTo(2), "Boarding uses the draw announced in the hall");
+                    yield return Until(() => DisplayedFloor() > 8 && EncounterState() == "Diagnosis", "the redrawn encounter is a hijack", 45);
                 }
 
                 yield return FinishEncounter();
                 yield return WaitState("Travelling");
                 Assert.That(StoryInt(story, "CurrentRide"), Is.EqualTo(2));
-                yield return VerifyExhibitionRideFloors(floor, 8);
+                if (!retryAfterDeath) yield return VerifyExhibitionRideFloors(floor, 8);
                 yield return WaitState("Arrived");
                 Assert.That(Find("AnomalyBehaviour"), Is.Null);
                 yield return EnterExhibitionHome();
                 yield return Until(() => StoryInt(story, "CurrentNight") == 2 && !Flag("IsTransitioning"), "night two starts");
-                Assert.That(ExhibitionNoticeBody(), Does.Contain("走行中に表示が8を越えたら「非常停止」"));
+                var next = ExhibitionPlanNames(story);
+                Assert.That(next, Has.Length.EqualTo(2));
+                Assert.That(next[0].Split('_')[0], Is.Not.EqualTo(next[1].Split('_')[0]));
+                Assert.That(next.Count(name => name is "lure" or "lure_wet"), Is.LessThanOrEqualTo(1));
+                Assert.That(ExhibitionNoticeBody().Contains("走行中に表示が8を越えたら「非常停止」"),
+                    Is.EqualTo(next.Any(name => name.StartsWith("hijack", StringComparison.Ordinal))));
             }
             finally { ResetExhibitionFixture(); }
         }
@@ -501,12 +509,29 @@ namespace GraduationProject.Tests
             yield return ClickAt(Control("HomeDoor"));
         }
 
-        private static void SetExhibitionFirstNightEncounter(Component story, int floor)
+        private static string[] ExhibitionPlanNames(Component story) =>
+            ((System.Collections.IEnumerable)CampaignSaveTests.Get(story, "ExhibitionEncounters"))
+                .Cast<UnityEngine.Object>().Select(encounter => encounter.name).ToArray();
+
+        private static void SetExhibitionFirstNightEncounter(Component story, int floor, bool retryAfterDeath)
         {
-            var plan = CampaignSaveTests.Field<UnityEngine.Object[][]>(story, "exhibitionPlan");
-            plan[1][0] = AssetDatabase.LoadMainAssetAtPath($"Assets/Data/other_home_{floor}.asset");
-            plan[2][0] = AssetDatabase.LoadMainAssetAtPath("Assets/Data/lure_snow.asset");
-            plan[2][1] = AssetDatabase.LoadMainAssetAtPath("Assets/Data/hijack.asset");
+            var settings = CampaignSaveTests.Get(story, "Exhibition");
+            var sample = (UnityEngine.Object[][])CampaignSaveTests.Call(settings, "Draw", new System.Random(0));
+            for (int seed = 0; seed < 1024; seed++)
+            {
+                var random = new System.Random(seed);
+                var first = (UnityEngine.Object[])CampaignSaveTests.Call(settings, "DrawNight", random, 1, sample);
+                if (first[0].name != $"other_home_{floor}") continue;
+                if (retryAfterDeath)
+                {
+                    sample[1] = first;
+                    var retry = (UnityEngine.Object[])CampaignSaveTests.Call(settings, "DrawNight", random, 1, sample);
+                    if (retry[0].name != "hijack") continue;
+                }
+                CampaignSaveTests.Set(story, "random", new System.Random(seed));
+                return;
+            }
+            Assert.Fail("The exhibition configuration cannot draw the seeded first ride and retry.");
         }
 
         private IEnumerator ReachExhibitionOtherHome(int floor)

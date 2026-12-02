@@ -158,21 +158,41 @@ Shader "GraduationProject/Showcase Exterior"
                 return lerp(daylight,haze,distanceFog);
             }
 
+            half3 MoonlitSilhouette(Varyings v)
+            {
+                float3 p = v.p;
+                float height = saturate(p.y / 650);
+                if (v.type > 1.5)
+                    return lerp(half3(.208,.254,.312), half3(.123,.164,.224), height);
+                if (v.type > .5) return half3(.164,.201,.252);
+
+                float3 n = normalize(cross(ddx(p), ddy(p)));
+                n *= dot(n, TransformWorldToObject(_WorldSpaceCameraPos) - p) < 0 ? -1 : 1;
+                float facing = saturate(dot(n, normalize(float3(.47,.84,-.26))));
+                bool road = p.y < -18.30 &&
+                    (abs(p.x+22)<2.02 || abs(p.x+49)<2.02 || abs(p.x+91)<4.55);
+                half3 surface = road ? half3(.088,.103,.131) : half3(.098,.122,.156);
+                surface += facing * half3(.024,.029,.035);
+                float fog = 1-exp(-length(p.xz + float2(0,7)) * .0031);
+                return lerp(surface, half3(.175,.213,.265), fog);
+            }
+
             half4 Frag(Varyings v) : SV_Target
             {
-                if (_World < 1.5) return half4(0,0,0,1);
                 clip(v.type + .5);
                 half3 color;
+                bool blackout = _World < 1.5;
                 bool snow = _World > 2.5;
-                if (_World > 3.5) color = PackedSnow(v.p, normalize(v.normal));
+                if (blackout) color = MoonlitSilhouette(v);
+                else if (_World > 3.5) color = PackedSnow(v.p, normalize(v.normal));
                 else if (v.type > 1.5) color = Sky(v.p,snow);
                 else if (v.type > .5) color = snow ? half3(.77,.80,.82) : half3(.61,.70,.71);
                 else color = Neighbourhood(v,snow);
                 #if !defined(UNITY_COLORSPACE_GAMMA)
                     color = SRGBToLinear(saturate(color));
                 #endif
-                float drop = snow ? 1 : lerp(1,.016,smoothstep(.12,.62,_Escalation));
-                return half4(color * _Strength * drop,1);
+                float drop = snow || blackout ? 1 : lerp(1,.016,smoothstep(.12,.62,_Escalation));
+                return half4(color * (blackout ? 1 : _Strength) * drop,1);
             }
             ENDHLSL
         }

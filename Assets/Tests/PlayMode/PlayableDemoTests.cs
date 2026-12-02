@@ -655,7 +655,7 @@ namespace GraduationProject.Tests
      Assert.That(pair.Key.transform.position,Is.EqualTo(pair.Value.Item1),"Control/collider position remains fixed");
      Assert.That(pair.Key.transform.localScale,Is.EqualTo(pair.Value.Item2));
     }
-    Assert.That(light.intensity,Is.EqualTo(intensity),"Readable cabin illumination remains available");
+    Assert.That(light.intensity,Is.LessThan(intensity),"The rising ceiling reduces the light reaching the cabin");
     if(scenario==0)
     {
      Press(keyboard.escapeKey,queueEventOnly:true); yield return null; Release(keyboard.escapeKey,queueEventOnly:true); yield return null;
@@ -663,17 +663,25 @@ namespace GraduationProject.Tests
      yield return WaitUnscaled(.2f); Assert.That(Height(),Is.EqualTo(pausedHeight).Within(.001f));
      yield return Ui("再開");
      yield return Until(()=>Height()>3.12f,"diagnosis reaches full height");
+     Assert.That(light.intensity,Is.LessThan(intensity*.25f));
      yield return Aim(new Vector3(0,5.6f,3.32f)); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"12-spatial-diagnosis.png"));
      yield return null;
-     yield return ClickAt(Control("SideRightEmergency"));
+     yield return Aim(Control("SideRightEmergency"));
+     yield return StopHijackAndMeasure(spatial, light);
     }
     else
     {
      if(scenario>=2) yield return ClickAt(Control("Intercom"));
      yield return Until(()=>BeatState()=="Grace","timeout or wrong call enters recovery");
      Assert.That(Height(),Is.GreaterThan(3.28f),"Reveal deepens the spatial distortion");
+     Assert.That(light.intensity,Is.LessThan(intensity*.22f));
      yield return Aim(new Vector3(0,7.2f,3.32f)); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"13-spatial-grace-"+scenario+".png"));
-     yield return ClickAt(Control(scenario==3?"Intercom":"SideRightEmergency"));
+     if (scenario == 3) yield return ClickAt(Control("Intercom"));
+     else
+     {
+      yield return Aim(Control("SideRightEmergency"));
+      yield return StopHijackAndMeasure(spatial, light);
+     }
     }
     yield return Until(()=>spatial==null,"spatial encounter ends",8);
     Assert.That(ceiling.enabled,Is.True,"Original ceiling restored immediately on stop/death");
@@ -740,11 +748,13 @@ namespace GraduationProject.Tests
     var floor=Find("FloorIndicator");
     var power=Find("CabinPowerPresentation");
     var lamp=CampaignSaveTests.Field<Light>(power,"cabinLight");
-    bool mechanical=Find("SpatialCabinPresentation")==null;
+    var spatial=Find("SpatialCabinPresentation");
+    bool mechanical=spatial==null;
     if(mechanical) Assert.That(anomaly.GetComponentsInChildren<Renderer>(true).All(r=>!r.enabled),Is.True,"Debug cube is hidden");
     Assert.That(lamp.isActiveAndEnabled,Is.True);
     Assert.That(lamp.intensity,Is.GreaterThan(0));
-    float baseline=mechanical ? CampaignSaveTests.Field<float>(power,"originalIntensity") : lamp.intensity;
+    float baseline=mechanical ? CampaignSaveTests.Field<float>(power,"originalIntensity") :
+     CampaignSaveTests.Field<float[]>(spatial,"cabinLightIntensities")[0];
     Assert.That(StoryInt(floor,"CurrentDisplayedFloor"),Is.GreaterThan(8));
     yield return Aim(Control("Emergency"));
     if(recoverHijack) yield return Until(()=>EncounterState()=="Grace","late-night hijack grace after timeout",14);
@@ -757,10 +767,7 @@ namespace GraduationProject.Tests
       Time.fixedDeltaTime = Mathf.Min(previousFixedStep, RecoveryMeasurementStep);
       Time.maximumDeltaTime = Mathf.Min(previousStepLimit, RecoveryMeasurementStep);
      }
-     float clickedAt=Time.time;
-     Press(mouse.leftButton,queueEventOnly:true); Release(mouse.leftButton,queueEventOnly:true);
-     yield return Until(()=>State=="Travelling" && anomaly==null,"hijack resumes normal travel");
-     Assert.That(Time.time-clickedAt,Is.LessThanOrEqualTo(1f));
+     yield return StopHijackAndMeasure(spatial, lamp);
     }
     finally
     {
@@ -772,6 +779,57 @@ namespace GraduationProject.Tests
     Assert.That(lamp.intensity,Is.EqualTo(baseline).Within(.001f));
    }
    yield return Until(()=>anomaly==null,"encounter resolves",15);
+  }
+
+  [UnityTest, Category(SlowCategory)] public IEnumerator Hijack_EmergencyBrake_UseInputSystem() => VerifyMechanicalBrake("hijack");
+  [UnityTest, Category(SlowCategory)] public IEnumerator Hijack2_EmergencyBrake_UseInputSystem() => VerifyMechanicalBrake("hijack2");
+
+  private IEnumerator VerifyMechanicalBrake(string variant)
+  {
+   yield return LoadSavedNight(1);
+   using (var settings = new UnityEditor.SerializedObject(Find("HomecomingCampaign")))
+   {
+    var night = settings.FindProperty("nights").GetArrayElementAtIndex(1);
+    night.FindPropertyRelative("homeRideRange").vector2IntValue = new Vector2Int(2, 2);
+    var order = night.FindPropertyRelative("longOrder");
+    order.arraySize = 1;
+    order.GetArrayElementAtIndex(0).intValue = Convert.ToInt32(GameAccess.Enum("AnomalyCategory", "Hijack"));
+    var bank = settings.FindProperty("firstNight");
+    bank.arraySize = 1;
+    bank.GetArrayElementAtIndex(0).objectReferenceValue = UnityEditor.AssetDatabase.LoadMainAssetAtPath($"Assets/Data/{variant}.asset");
+    settings.FindProperty("secondNight").arraySize = 0;
+    settings.ApplyModifiedPropertiesWithoutUndo();
+   }
+   yield return BoardFromHall();
+   yield return Until(() => EncounterState() == "Diagnosis" && DisplayedFloor() > 8, "the runaway is identifiable", 45);
+   yield return FinishEncounter();
+   Assert.That(State, Is.EqualTo("Travelling"));
+  }
+
+  private IEnumerator StopHijackAndMeasure(Component spatial, Light lamp)
+  {
+   var anomaly = Find("HijackAnomaly");
+   var reflected = lamp.transform.Find("Reflected fluorescent light")?.GetComponent<Light>();
+   float clicked = Time.time;
+   Press(mouse.leftButton, queueEventOnly:true);
+   Release(mouse.leftButton, queueEventOnly:true);
+   yield return Until(() => !lamp.enabled, "emergency stop cuts the cabin lights");
+   Assert.That(reflected == null || !reflected.enabled, Is.True);
+   Assert.That((bool)CampaignSaveTests.Get(anomaly, "IsMotorPlaying"), Is.False);
+   float offAt = Time.time;
+   float initialRise = spatial == null ? 0 : (float)CampaignSaveTests.Get(spatial, "CurrentRise");
+   yield return Until(() => lamp.enabled, "cabin lighting returns");
+   Assert.That(Time.time - offAt, Is.InRange(.29f,.51f));
+   Assert.That(reflected == null || reflected.enabled, Is.True);
+   if (spatial != null)
+   {
+    Assert.That((float)CampaignSaveTests.Get(spatial, "CurrentRise"), Is.InRange(.01f, initialRise - .01f));
+    yield return Until(() => spatial == null || (float)CampaignSaveTests.Get(spatial, "CurrentRise") == 0,
+     "ceiling reaches its original height");
+   }
+   yield return Until(() => (bool)CampaignSaveTests.Get(Find("ElevatorController"), "IsTravelling") && anomaly == null,
+    "hijack resumes travel");
+   Assert.That(Time.time - clicked, Is.LessThanOrEqualTo(1f));
   }
 
   private IEnumerator ClickEmergencyInTravel(Component story, bool zeroNight)

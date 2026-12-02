@@ -257,11 +257,17 @@ namespace GraduationProject.Tests
 
         private static void SetExhibitionReadabilityPlan(Component story)
         {
-            var plan = CampaignSaveTests.Field<Object[][]>(story, "exhibitionPlan");
             // Capture the longest approved version of the board in each night.
-            plan[1][0] = AssetDatabase.LoadMainAssetAtPath("Assets/Data/hijack.asset");
-            plan[2][0] = AssetDatabase.LoadMainAssetAtPath("Assets/Data/hijack_space.asset");
-            plan[2][1] = AssetDatabase.LoadMainAssetAtPath("Assets/Data/lure_snow.asset");
+            var settings = CampaignSaveTests.Get(story, "Exhibition");
+            for (int seed = 0; seed < 1024; seed++)
+            {
+                var plan = (Object[][])CampaignSaveTests.Call(settings, "Draw", new System.Random(seed));
+                if (plan[1][0].name != "hijack" || plan[2][0].name != "lure_snow" || plan[2][1].name != "hijack_space")
+                    continue;
+                CampaignSaveTests.Set(story, "random", new System.Random(seed));
+                return;
+            }
+            Assert.Fail("The exhibition configuration cannot draw the orientation scenarios.");
         }
 
         private TMP_Text FindSceneText(string name, string parent = null) => fixtureScene.GetRootGameObjects()

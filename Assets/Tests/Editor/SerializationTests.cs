@@ -40,6 +40,34 @@ namespace GraduationProject.Tests.Editor
         }
 
         [Test]
+        public void ExhibitionRetry_UsesFreshDrawsAndKeepsTheLimitFromCompletedNights()
+        {
+            var config = AssetDatabase.LoadMainAssetAtPath("Assets/Data/HomecomingExhibition.asset");
+            var draw = config.GetType().GetMethod("Draw");
+            var drawNight = config.GetType().GetMethod("DrawNight", BindingFlags.Instance | BindingFlags.NonPublic);
+            var random = new System.Random(105);
+            bool IsSubtle(UnityEngine.Object beat) => beat.name is "lure" or "lure_wet";
+            var plan = Enumerable.Range(0, 128)
+                .Select(_ => (UnityEngine.Object[][])draw.Invoke(config, new object[] { random }))
+                .First(candidate => IsSubtle(candidate[1][0]));
+            var completed = plan[1];
+            var observed = new HashSet<string>();
+            bool repeated = false;
+            for (int attempt = 0; attempt < 128; attempt++)
+            {
+                plan[2] = (UnityEngine.Object[])drawNight.Invoke(config, new object[] { random, 2, plan });
+                Assert.That(plan[1], Is.SameAs(completed));
+                Assert.That(plan[2], Has.Length.EqualTo(2));
+                Assert.That(plan[2].Any(IsSubtle), Is.False);
+                var families = plan[2].Select(beat => beat.name.Split('_')[0]).ToArray();
+                Assert.That(families[0], Is.Not.EqualTo(families[1]));
+                repeated |= !observed.Add(string.Join(",", plan[2].Select(beat => beat.name)));
+            }
+            Assert.That(observed.Count, Is.GreaterThan(1));
+            Assert.That(repeated, Is.True);
+        }
+
+        [Test]
         public void ProjectBehaviours_HaveNoDuplicateSerializedFieldNames()
         {
             var collisions = new List<string>();

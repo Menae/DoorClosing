@@ -56,9 +56,16 @@ public sealed class HomecomingExhibition : ScriptableObject
 
     public BeatDefinition[][] Draw(System.Random random)
     {
-        if (NightCount < 1 || NightCount > HomecomingCampaign.LastNight + 1 || encountersPerNight[0] != 0 ||
-            Array.Exists(encountersPerNight, count => count < 0))
-            throw new InvalidOperationException("Exhibition requires a normal night zero and supported night numbers.");
+        ValidateNightCounts();
+        var plan = new BeatDefinition[NightCount][];
+        for (int night = 0; night < plan.Length; night++)
+            plan[night] = DrawNight(random, night, plan);
+        return plan;
+    }
+
+    internal BeatDefinition[] DrawNight(System.Random random, int night, BeatDefinition[][] plan)
+    {
+        ValidateNightCounts();
 
         var available = new List<Candidate>();
         var unique = new HashSet<BeatDefinition>();
@@ -71,22 +78,43 @@ public sealed class HomecomingExhibition : ScriptableObject
             available.Add(entry);
         }
 
-        var plan = new BeatDefinition[NightCount][];
         int previousFamily = -1;
-        for (int night = 0; night < plan.Length; night++)
+        // Completed nights still count toward the session's variety and subtle limit.
+        // The previous draw for this night is deliberately eligible again.
+        for (int previous = 0; previous < night; previous++)
         {
-            plan[night] = new BeatDefinition[encountersPerNight[night]];
-            for (int ride = 0; ride < plan[night].Length; ride++)
+            if (plan[previous] == null) continue;
+            foreach (var encounter in plan[previous])
             {
-                bool separate = available.Exists(entry => Family(entry.encounter) != previousFamily);
-                var selected = Pick(random, available, separate ? previousFamily : -1);
-                plan[night][ride] = selected.encounter;
-                previousFamily = Family(selected.encounter);
-                available.Remove(selected);
-                if (selected.subtle) available.RemoveAll(entry => entry.subtle);
+                var used = Array.Find(candidates, entry => entry.encounter == encounter);
+                previousFamily = Family(encounter);
+                if (used != null) ExcludeDrawn(available, used);
             }
         }
-        return plan;
+
+        var encounters = new BeatDefinition[encountersPerNight[night]];
+        for (int ride = 0; ride < encounters.Length; ride++)
+        {
+            bool separate = available.Exists(entry => Family(entry.encounter) != previousFamily);
+            var selected = Pick(random, available, separate ? previousFamily : -1);
+            encounters[ride] = selected.encounter;
+            previousFamily = Family(selected.encounter);
+            ExcludeDrawn(available, selected);
+        }
+        return encounters;
+    }
+
+    private void ValidateNightCounts()
+    {
+        if (NightCount < 1 || NightCount > HomecomingCampaign.LastNight + 1 || encountersPerNight[0] != 0 ||
+            Array.Exists(encountersPerNight, count => count < 0))
+            throw new InvalidOperationException("Exhibition requires a normal night zero and supported night numbers.");
+    }
+
+    private static void ExcludeDrawn(List<Candidate> available, Candidate selected)
+    {
+        available.Remove(selected);
+        if (selected.subtle) available.RemoveAll(entry => entry.subtle);
     }
 
     private static int Family(BeatDefinition encounter) =>

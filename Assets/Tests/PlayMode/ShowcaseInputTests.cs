@@ -23,6 +23,10 @@ namespace GraduationProject.Tests
         [UnityTest, Category(SlowCategory)] public IEnumerator Daylight_DeathFadeAndRetry() => ShowcaseJourney("lure_daylight", true, dies: true);
         [UnityTest, Category(SlowCategory)] public IEnumerator Snow_DeathFadeAndRetry() => ShowcaseJourney("lure_snow", true, dies: true);
         [UnityTest, Category(SlowCategory)] public IEnumerator Snow_OverloadChainRestoresLighting() => ShowcaseJourney("lure_snow", false, chain: true);
+        [UnityTest, Category(SlowCategory)] public IEnumerator Blackout_805BeforeGrace() => ShowcaseJourney("lure_blackout", false, fatalDoor: true);
+        [UnityTest, Category(SlowCategory)] public IEnumerator Blackout_805DuringGrace() => ShowcaseJourney("lure_blackout", true, fatalDoor: true);
+        [UnityTest, Category(SlowCategory)] public IEnumerator Daylight_805BeforeGrace() => ShowcaseJourney("lure_daylight", false, fatalDoor: true);
+        [UnityTest, Category(SlowCategory)] public IEnumerator Daylight_805DuringGrace() => ShowcaseJourney("lure_daylight", true, fatalDoor: true);
 
         [UnityTest]
         public IEnumerator ShowcaseDraw_UsesTheScenePoolsAlongsideBothRequiredPairs()
@@ -92,7 +96,7 @@ namespace GraduationProject.Tests
         private static Object[] PoolEntries(SerializedProperty pool) =>
             Enumerable.Range(0, pool.arraySize).Select(i => pool.GetArrayElementAtIndex(i).objectReferenceValue).ToArray();
 
-        private IEnumerator ShowcaseJourney(string variant, bool crossBoundary, bool dies = false, bool chain = false)
+        private IEnumerator ShowcaseJourney(string variant, bool crossBoundary, bool dies = false, bool chain = false, bool fatalDoor = false)
         {
             yield return LoadSavedNight(4);
             var campaign = Find("HomecomingCampaign");
@@ -166,6 +170,12 @@ namespace GraduationProject.Tests
             Assert.That((bool)CampaignSaveTests.Get(presentation, "IsRevealing"), Is.False);
             var beat = CampaignSaveTests.Field<object>(Find("BeatStateMachine"), "currentBeat");
             Assert.That((bool)CampaignSaveTests.Get(beat, "LureCueVisibleOnOpening"), Is.True);
+            if (fatalDoor)
+            {
+                yield return VerifyFatalHomeDoor(variant == "lure_daylight", crossBoundary, floor);
+                AssertRestoredLighting();
+                yield break;
+            }
             float grace = (float)CampaignSaveTests.Get(beat, "GraceSeconds");
             float crossed = 0;
             float stepLimit = Time.maximumDeltaTime;
@@ -249,6 +259,48 @@ namespace GraduationProject.Tests
             yield return WaitState("Arrived");
             Assert.That(DisplayedFloor(), Is.EqualTo(8));
             AssertRestoredLighting();
+        }
+
+        private IEnumerator VerifyFatalHomeDoor(bool daylight, bool grace, Transform corridor)
+        {
+            var replacement = corridor.Find("805 Showcase");
+            var hinge = replacement.Find("Hinge");
+            var normalDoor = corridor.Find("HomeDoor");
+            Assert.That(replacement.gameObject.activeSelf, Is.EqualTo(!daylight));
+            if (!daylight) Assert.That(Quaternion.Angle(hinge.localRotation, Quaternion.identity), Is.EqualTo(11).Within(.05f));
+
+            yield return WalkTo(new Vector3(0, .95f, -8.4f), true);
+            Assert.That(EncounterState(), Is.EqualTo("Reveal"), "Crossing 803 still starts the reveal");
+            if (grace) yield return Until(() => EncounterState() == "Grace", "803 still starts grace");
+            yield return WalkTo(new Vector3(0, .95f, -10.7f), true);
+            var target = daylight ? normalDoor : hinge.Find("MovingHomeDoor");
+            yield return Aim(target.GetComponent<Collider>().bounds.center);
+            var ray = Find("InteractionRaycaster");
+            Assert.That(((Component)CampaignSaveTests.Get(ray, "CurrentTarget")).transform, Is.EqualTo(target));
+            Assert.That(EncounterState(), Is.EqualTo(grace ? "Grace" : "Reveal"));
+
+            var run = Find("RunManager");
+            var fade = CampaignSaveTests.Field<Image>(run, "blackFadeImage");
+            float clicked = Time.time;
+            Press(mouse.leftButton, queueEventOnly: true);
+            Release(mouse.leftButton, queueEventOnly: true);
+            yield return Until(() => replacement.gameObject.activeSelf && EncounterState() == "Committed", "805 starts the death presentation");
+            var origin = player.position;
+            Press(keyboard.wKey, queueEventOnly: true);
+            yield return Until(() => Quaternion.Angle(hinge.localRotation, Quaternion.identity) > 87.9f, "805 opens before the fade");
+            Assert.That(Time.time - clicked, Is.InRange(.78f, 1.08f));
+            Assert.That(fade.gameObject.activeSelf, Is.False);
+            Assert.That(player.position, Is.EqualTo(origin));
+            Release(keyboard.wKey, queueEventOnly: true);
+            yield return Until(() => fade.gameObject.activeSelf, "805 fades after the opening");
+            Assert.That(Time.time - clicked, Is.InRange(1.41f, 1.72f));
+            Assert.That(fade.color.r, Is.EqualTo(daylight ? 1 : 0));
+            Assert.That(fade.color.g, Is.EqualTo(fade.color.r));
+            Assert.That(fade.color.b, Is.EqualTo(fade.color.r));
+            yield return Until(() => State == "WaitingForCall" && !fade.gameObject.activeSelf, "805 death restarts the same night in the hall");
+            Assert.That(StoryInt(Find("HomecomingCampaign"), "CurrentNight"), Is.EqualTo(4));
+            Assert.That(replacement.gameObject.activeSelf, Is.False);
+            Assert.That(normalDoor.gameObject.activeSelf, Is.True);
         }
     }
 }

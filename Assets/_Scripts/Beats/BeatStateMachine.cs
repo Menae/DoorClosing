@@ -3,7 +3,6 @@ using UnityEngine;
 
 public partial class BeatStateMachine : MonoBehaviour
 {
-    private const float MaxHijackStopSeconds = .8f;
     [SerializeField] private CabinInformationDisplay informationDisplay;
     [SerializeField] private LureCorridorPresentation lurePresentation;
     [SerializeField] private OtherHomePresentation otherHome;
@@ -34,6 +33,7 @@ public partial class BeatStateMachine : MonoBehaviour
     private BeatState currentState;
     private GameObject currentAnomalyInstance;
     private AnomalyBehaviour currentAnomaly;
+    private GameObject preparedPrefab, preparedInstance;
     private SubmittedAction pendingAction;
     private bool hasPendingAction;
     private bool acceptsPlayerAction;
@@ -42,6 +42,8 @@ public partial class BeatStateMachine : MonoBehaviour
     private HomecomingCampaign campaign;
     private NormalJourneyController encounterJourney;
     private WireCreakHatch wireCreakHatch;
+    internal bool HomeDoorDeathActive { get; private set; }
+    internal Color DeathFadeColor { get; private set; } = Color.black;
 
     public bool IsPassengerInsideCabin => CabinOccupancy.FullyContains(cabin, passenger);
 
@@ -102,6 +104,7 @@ public partial class BeatStateMachine : MonoBehaviour
         }
 
         CleanupCurrentAnomaly();
+        FinishHomeDoorDeath();
         ResetOverload();
         ResetEntrapment();
         campaign = story;
@@ -120,6 +123,20 @@ public partial class BeatStateMachine : MonoBehaviour
 
     public void SubmitAction(PlayerAction action, int floorNumber = -1)
     {
+        if (HomeDoorDeathActive) return;
+        if (action == PlayerAction.TouchHomeDoor && beatRoutine != null && currentAnomaly is LureAnomaly &&
+            lurePresentation != null && lurePresentation.HasFatalHomeDoor &&
+            currentState is BeatState.Arrive or BeatState.Diagnosis or BeatState.Committed or BeatState.Reveal or BeatState.Grace)
+        {
+            StopCoroutine(beatRoutine);
+            ResetOverload();
+            acceptsPlayerAction = false;
+            ClearPendingAction();
+            HomeDoorDeathActive = true;
+            DeathFadeColor = currentBeat.Showcase == ShowcaseWorld.Daylight ? Color.white : Color.black;
+            beatRoutine = StartCoroutine(PlayFatalHomeDoor());
+            return;
+        }
         if (overloadActive)
         {
             SubmitOverloadAction(action);
@@ -141,6 +158,22 @@ public partial class BeatStateMachine : MonoBehaviour
         hasPendingAction = true;
         if (action == PlayerAction.PressCall && currentBeat.Category != AnomalyCategory.Entrapment)
             panelFeedback?.PlayCall();
+    }
+
+    private IEnumerator PlayFatalHomeDoor()
+    {
+        SetState(BeatState.Committed);
+        GameEvents.RaisePlayerCommitted(PlayerAction.TouchHomeDoor);
+        yield return lurePresentation.OpenFatalHomeDoor();
+        CleanupForDeathFade();
+        beatRoutine = null;
+        GameEvents.RaiseBeatResolved(BeatOutcome.Death);
+    }
+
+    internal void FinishHomeDoorDeath()
+    {
+        HomeDoorDeathActive = false;
+        DeathFadeColor = Color.black;
     }
 
     private IEnumerator RunBeat(BeatDefinition def, bool travelAlreadyCompleted)
@@ -269,6 +302,7 @@ public partial class BeatStateMachine : MonoBehaviour
         elevatorController?.SetTravelling(false);
         elevatorController?.PlayArrival();
         if(elevatorController!=null) yield return WaitForSecondsFromDefinition(elevatorController.ArrivalDoorDelay);
+        if (def.Showcase != ShowcaseWorld.None) lurePresentation?.BeginDoorOpening();
         elevatorController?.OpenDoors();
         float openingElapsed=0f;
         while(openingElapsed<doorOpenSeconds || (elevatorController!=null && elevatorController.IsDoorMoving))
@@ -303,14 +337,11 @@ public partial class BeatStateMachine : MonoBehaviour
         }
         if (def.Category == AnomalyCategory.Hijack)
         {
-            // The anomaly owns a separate motor loop/drift: stop it when the rescue
-            // is accepted, rather than leaving it running during the stopped interval.
-            if (currentAnomaly is HijackAnomaly hijack) hijack.RestoreNormalDisplay();
+            yield return PresentHijackStop(currentAnomaly as HijackAnomaly);
             CleanupCurrentAnomaly();
             doorsAlreadyClosed = elevatorController == null || (!elevatorController.IsDoorOpen && !elevatorController.IsDoorMoving);
         }
-        yield return WaitForSecondsFromDefinition(def.Category == AnomalyCategory.Hijack
-            ? Mathf.Min(resolveSeconds, MaxHijackStopSeconds) : resolveSeconds);
+        else yield return WaitForSecondsFromDefinition(resolveSeconds);
         while (encounterJourney != null && !encounterJourney.EncounterMotionComplete) yield return null;
 
         SetState(BeatState.Depart);
@@ -328,6 +359,34 @@ public partial class BeatStateMachine : MonoBehaviour
 
         CleanupCurrentAnomaly();
         beatRoutine = null;
+    }
+
+    private IEnumerator PresentHijackStop(HijackAnomaly hijack)
+    {
+        const float blackoutSeconds = .38f;
+        const float descentSeconds = .5f;
+        var spatial = hijack?.SpatialPresentation;
+        hijack?.Brake();
+        spatial?.BeginBrakeDescent();
+        spatial?.SetBrakeBlackout(true);
+        panelFeedback?.SetBrakeBlackout(true);
+        elevatorController?.PlayHijackBrake(spatial != null);
+
+        float duration = spatial != null ? descentSeconds : blackoutSeconds;
+        float elapsed = 0;
+        while (elapsed < duration)
+        {
+            yield return null;
+            elapsed += Time.deltaTime;
+            spatial?.ApplyBrakeDescent(Mathf.Clamp01(elapsed / duration));
+            if (elapsed >= blackoutSeconds)
+            {
+                panelFeedback?.SetBrakeBlackout(false);
+                spatial?.SetBrakeBlackout(false);
+            }
+        }
+        if (spatial != null) elevatorController?.PlayCeilingImpact();
+        hijack?.RestoreNormalDisplay();
     }
 
     private IEnumerator WaitForDiagnosisCommit(BeatDefinition def, System.Action<bool> onPassiveCompletion)
@@ -483,18 +542,60 @@ public partial class BeatStateMachine : MonoBehaviour
         return responseEvaluator.Evaluate(currentBeat, submittedAction.Action, submittedAction.FloorNumber);
     }
 
+    internal void PrepareAnomaly(BeatDefinition definition)
+    {
+        DiscardPreparedAnomaly();
+        if (definition == null || definition.AnomalyPrefab == null ||
+            definition.Category is not (AnomalyCategory.Lure or AnomalyCategory.Hijack)) return;
+        preparedPrefab = definition.AnomalyPrefab;
+        preparedInstance = Instantiate(preparedPrefab, anomalyParent);
+        preparedInstance.SetActive(false);
+        if (definition.Showcase != ShowcaseWorld.None) lurePresentation?.PrepareWorld(definition.Showcase);
+    }
+
+    internal void DiscardPreparedAnomaly()
+    {
+        if (preparedInstance != null)
+        {
+            if (preparedInstance.GetComponentInChildren<LureAnomaly>(true) is { } lure) lurePresentation?.Restore(lure);
+            Destroy(preparedInstance);
+        }
+        preparedInstance = null;
+        preparedPrefab = null;
+    }
+
+    internal void PrepareShowcaseArrival(BeatDefinition definition)
+    {
+        if (preparedInstance == null || preparedPrefab != definition.AnomalyPrefab ||
+            preparedInstance.GetComponentInChildren<LureAnomaly>(true) is not { } lure) return;
+        lure.BindPresentation(lurePresentation, definition);
+        lure.PrepareArrival();
+    }
+
     private void SpawnAnomaly(BeatDefinition def)
     {
         CleanupCurrentAnomaly();
 
         if (def.AnomalyPrefab == null)
         {
+            DiscardPreparedAnomaly();
             return;
         }
 
-        currentAnomalyInstance = Instantiate(def.AnomalyPrefab, anomalyParent);
+        if (preparedInstance != null && preparedPrefab == def.AnomalyPrefab)
+        {
+            currentAnomalyInstance = preparedInstance;
+            preparedInstance = null;
+            preparedPrefab = null;
+        }
+        else
+        {
+            DiscardPreparedAnomaly();
+            currentAnomalyInstance = Instantiate(def.AnomalyPrefab, anomalyParent);
+        }
         currentAnomalyInstance.transform.SetLocalPositionAndRotation(def.PresentationLocalPosition, Quaternion.identity);
         currentAnomalyInstance.transform.localScale = def.PresentationLocalScale;
+        currentAnomalyInstance.SetActive(true);
         currentAnomaly = currentAnomalyInstance.GetComponentInChildren<AnomalyBehaviour>();
         if (currentAnomaly is WireCreakAnomaly wire) wire.BindHatch(wireCreakHatch);
         if (currentAnomaly is ProvocationAnomaly provocation) provocation.BindMountedDisplay(informationDisplay);
@@ -509,6 +610,7 @@ public partial class BeatStateMachine : MonoBehaviour
 
     private void CleanupCurrentAnomaly()
     {
+        panelFeedback?.SetBrakeBlackout(false);
         if (otherHome != null) otherHome.Restore();
         if (currentAnomaly != null)
         {

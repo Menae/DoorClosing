@@ -43,7 +43,7 @@ public sealed partial class DemoSession
 #endif
             if (saveInterval >= 10) { saveInterval = 0; PersistSession(); }
         }
-        if (save.Error != null && !saveErrorShown && runStarted)
+        if (save.Error != null && !saveErrorShown && runStarted && !run.LocksGameplayForDeath)
         {
             saveErrorShown = true; SetMenu(true); ShowPause();
         }

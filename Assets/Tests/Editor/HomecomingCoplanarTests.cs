@@ -10,6 +10,7 @@ namespace GraduationProject.Tests.Editor
         [TestCase("First")]
         [TestCase("Eighth")]
         [TestCase("OtherHome")]
+        [TestCase("ShowcaseHome")]
         public void RenderersHaveNoCoplanarOverlapOverFiftySquareCentimetres(string floor)
         {
             // The editor tests use a separate assembly from the project's editor menu code.

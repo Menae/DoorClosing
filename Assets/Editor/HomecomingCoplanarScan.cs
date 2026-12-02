@@ -19,7 +19,7 @@ namespace GraduationProject.EditorTools
         private const float ScanGap = .003f;
         private const float MinimumTriangleOverlap = .00000001f;
 
-        public enum Floor { First, Eighth, OtherHome }
+        public enum Floor { First, Eighth, OtherHome, ShowcaseHome }
 
         public sealed class Overlap
         {
@@ -154,6 +154,15 @@ namespace GraduationProject.EditorTools
                 {
                     // Prepare replaces the normal 805 facade with the other-home entrance.
                     var facade = serialized.FindProperty("closedFacade");
+                    for (int i = 0; i < facade.arraySize; i++)
+                        activity.Add((GameObject)facade.GetArrayElementAtIndex(i).objectReferenceValue, false);
+                }
+                if (floor == Floor.ShowcaseHome)
+                {
+                    var lure = roots.SelectMany(root => root.GetComponentsInChildren<LureCorridorPresentation>(true)).Single();
+                    using var showcase = new SerializedObject(lure);
+                    activity.Add((GameObject)showcase.FindProperty("showcaseHomeFacade").objectReferenceValue, true);
+                    var facade = showcase.FindProperty("closedHomeFacade");
                     for (int i = 0; i < facade.arraySize; i++)
                         activity.Add((GameObject)facade.GetArrayElementAtIndex(i).objectReferenceValue, false);
                 }

@@ -25,6 +25,22 @@ public sealed class CabinPowerPresentation : MonoBehaviour
     private float cachedCallSeconds;
     private float pulseTime, pulseDepth, restingIntensity;
     private bool pulsing;
+    private Light[] brakeLights;
+    private bool[] brakeLightEnabled;
+    private bool brakeBlackout;
+
+    internal void SetBrakeBlackout(bool dark)
+    {
+        if (dark == brakeBlackout || cabinLight == null) return;
+        brakeBlackout = dark;
+        brakeLights ??= cabinLight.GetComponentsInChildren<Light>(true);
+        brakeLightEnabled ??= new bool[brakeLights.Length];
+        for (int i = 0; i < brakeLights.Length; i++)
+        {
+            if (dark) brakeLightEnabled[i] = brakeLights[i].enabled;
+            brakeLights[i].enabled = !dark && brakeLightEnabled[i];
+        }
+    }
 
     internal void PlayCall() => PlayCall(callSeconds);
 
@@ -106,6 +122,7 @@ public sealed class CabinPowerPresentation : MonoBehaviour
     }
     private void OnDisable()
     {
+        SetBrakeBlackout(false);
         ClearFeedback();
         Restore(owner);
     }

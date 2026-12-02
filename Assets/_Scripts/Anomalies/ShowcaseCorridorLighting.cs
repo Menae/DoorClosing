@@ -26,14 +26,30 @@ internal sealed class ShowcaseCorridorLighting
         this.streetlight = streetlight;
     }
 
+    internal void Prepare()
+    {
+        if (corridor == null || skyIrradiance != null) return;
+        skyIrradiance = new Texture2D(1, 1, TextureFormat.RGBAHalf, false, true) { name = "Exterior sky irradiance" };
+        for (int i = 0; i < fill.Length; i++)
+        {
+            var sky = new GameObject("Exterior light " + i);
+            sky.transform.SetParent(corridor, false);
+            sky.transform.localPosition = new Vector3(i == 0 ? -2f : -3.1f, 1.8f, .23f - 5f * i);
+            fill[i] = sky.AddComponent<Light>();
+            fill[i].type = LightType.Point;
+            fill[i].range = i == 0 ? 5.5f : 7.2f;
+            fill[i].shadows = LightShadows.None;
+            fill[i].enabled = false;
+        }
+    }
+
     internal void Begin(ShowcaseWorld world)
     {
         if (corridor == null) return;
 
         nightMaps = LightmapSettings.lightmaps;
         int atlasCount = nightMaps.Length;
-        if (skyIrradiance == null)
-            skyIrradiance = new Texture2D(1, 1, TextureFormat.RGBAHalf, false, true) { name = "Exterior sky irradiance" };
+        Prepare();
         var variants = new LightmapData[atlasCount + 1];
         Array.Copy(nightMaps, variants, atlasCount);
         variants[atlasCount] = new LightmapData { lightmapColor = skyIrradiance };
@@ -53,20 +69,7 @@ internal sealed class ShowcaseCorridorLighting
             streetlightEnabled = streetlight.enabled;
             streetlight.enabled = false;
         }
-        for (int i = 0; i < fill.Length; i++)
-        {
-            if (fill[i] == null)
-            {
-                var sky = new GameObject("Exterior light " + i);
-                sky.transform.SetParent(corridor, false);
-                sky.transform.localPosition = new Vector3(i == 0 ? -2f : -3.1f, 1.8f, .23f - 5f * i);
-                fill[i] = sky.AddComponent<Light>();
-                fill[i].type = LightType.Point;
-                fill[i].range = i == 0 ? 5.5f : 7.2f;
-                fill[i].shadows = LightShadows.None;
-            }
-            fill[i].enabled = true;
-        }
+        foreach (var light in fill) light.enabled = true;
         if (world == ShowcaseWorld.Daylight) SwitchOffTubes();
     }
 
@@ -93,7 +96,7 @@ internal sealed class ShowcaseCorridorLighting
         }
     }
 
-    internal void Apply(ShowcaseWorld world, float progression, float intensity)
+    internal void Apply(ShowcaseWorld world, float progression, float intensity, float fillBlend)
     {
         if (receivers == null) return;
 
@@ -116,7 +119,7 @@ internal sealed class ShowcaseCorridorLighting
             if (day) strength *= Mathf.Lerp(1, .016f, dusk);
             if (dark && i > 0) strength *= 1 - Mathf.SmoothStep(0, 1, progression * 2 - (2 - i) * .55f);
             fill[i].color = tint;
-            fill[i].intensity = strength;
+            fill[i].intensity = strength * Mathf.SmoothStep(0f, 1f, fillBlend);
         }
     }
 

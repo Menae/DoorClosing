@@ -16,12 +16,21 @@ public sealed class SpatialCabinPresentation : MonoBehaviour
 
     private Renderer[] originals;
     private bool[] originalEnabled;
+    private Light[] cabinLights;
+    private float[] cabinLightIntensities;
+    private Light upperFill;
+    private float upperFillIntensity, descentStart;
     private Coroutine motion;
     private bool ownsCeiling;
     public float CurrentRise { get; private set; }
     public bool IsActive => ownsCeiling;
 
-    private void Awake() => visualRoot.SetActive(false);
+    private void Awake()
+    {
+        upperFill = visualRoot.GetComponentInChildren<Light>(true);
+        if (upperFill != null) upperFillIntensity = upperFill.intensity;
+        visualRoot.SetActive(false);
+    }
 
     public void Begin()
     {
@@ -48,10 +57,12 @@ public sealed class SpatialCabinPresentation : MonoBehaviour
             }
             originalEnabled[i] = originals[i].enabled;
         }
+        var fixture = building.Find("CeilingLight");
+        cabinLights = fixture != null ? fixture.GetComponentsInChildren<Light>(true) : System.Array.Empty<Light>();
+        cabinLightIntensities = System.Array.ConvertAll(cabinLights, light => light.intensity);
+        MatchCeilingLighting();
         ownsCeiling = true;
-        foreach (var renderer in originals) renderer.enabled = false;
         SetRise(0);
-        visualRoot.SetActive(true);
         AnimateTo(diagnosisRise, riseSeconds);
     }
 
@@ -83,6 +94,54 @@ public sealed class SpatialCabinPresentation : MonoBehaviour
         CurrentRise = height;
         movingCeiling.localPosition = Vector3.up * height;
         upperWalls.localScale = new Vector3(1, Mathf.Max(.001f, height), 1);
+        if (!ownsCeiling) return;
+        bool raised = height > 0f;
+        if (visualRoot.activeSelf != raised)
+        {
+            for (int i = 0; i < originals.Length; i++) originals[i].enabled = !raised && originalEnabled[i];
+            visualRoot.SetActive(raised);
+        }
+        float attenuation = 1f / (1f + .34f * height * height);
+        for (int i = 0; i < cabinLights.Length; i++)
+            if (cabinLights[i] != null) cabinLights[i].intensity = cabinLightIntensities[i] * attenuation;
+        if (upperFill != null) upperFill.intensity = upperFillIntensity * Mathf.SmoothStep(0, 1, height / .8f);
+    }
+
+    private void MatchCeilingLighting()
+    {
+        var block = new MaterialPropertyBlock();
+        foreach (var replacement in movingCeiling.GetComponentsInChildren<Renderer>(true))
+        {
+            foreach (var source in originals)
+            {
+                if (source.name != replacement.name ||
+                    (source.bounds.center - replacement.bounds.center).sqrMagnitude > .0001f) continue;
+                replacement.lightmapIndex = source.lightmapIndex;
+                replacement.lightmapScaleOffset = source.lightmapScaleOffset;
+                replacement.lightProbeUsage = source.lightProbeUsage;
+                replacement.reflectionProbeUsage = source.reflectionProbeUsage;
+                replacement.probeAnchor = source.probeAnchor;
+                replacement.shadowCastingMode = source.shadowCastingMode;
+                replacement.receiveShadows = source.receiveShadows;
+                source.GetPropertyBlock(block);
+                replacement.SetPropertyBlock(block);
+                break;
+            }
+        }
+    }
+
+    internal void BeginBrakeDescent()
+    {
+        if (motion != null) StopCoroutine(motion);
+        motion = null;
+        descentStart = CurrentRise;
+    }
+
+    internal void ApplyBrakeDescent(float progress) => SetRise(descentStart * (1f - progress * progress));
+
+    internal void SetBrakeBlackout(bool dark)
+    {
+        if (upperFill != null) upperFill.enabled = !dark;
     }
 
     public void Restore()
@@ -90,8 +149,11 @@ public sealed class SpatialCabinPresentation : MonoBehaviour
         if (motion != null) StopCoroutine(motion);
         motion = null;
         if (ownsCeiling)
+        {
+            SetRise(0);
             for (int i = 0; i < originals.Length; i++)
                 if (originals[i] != null) originals[i].enabled = originalEnabled[i];
+        }
         ownsCeiling = false;
         if (visualRoot != null) visualRoot.SetActive(false);
         if (movingCeiling != null && upperWalls != null) SetRise(0);

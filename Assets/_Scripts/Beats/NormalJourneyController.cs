@@ -35,6 +35,8 @@ public class NormalJourneyController : MonoBehaviour
     private float activeTravelSeconds;
     private bool movingFloorDisplay;
     private float wireCreakLeadSeconds;
+    private bool preparedEncounter;
+    private bool preparedEnvironment, preparedShowcase;
     internal bool EncounterInMotion { get; private set; }
     internal bool EncounterMotionComplete => travelRemaining <= 0f;
     private int travelStartFloor, travelEndFloor;
@@ -104,6 +106,7 @@ public class NormalJourneyController : MonoBehaviour
         {
             travelRemaining -= Time.deltaTime;
             UpdateMovingFloorDisplay();
+            PrepareApproachingEncounter();
             bool playWire = wireCreakLeadSeconds > 0f && travelRemaining <= wireCreakLeadSeconds;
             if (playWire || travelRemaining <= 0f || (FullStory && campaign.NextEncounterStopsDuringTravel &&
                 travelRemaining <= activeTravelSeconds * .5f))
@@ -136,6 +139,27 @@ public class NormalJourneyController : MonoBehaviour
                     StartCoroutine(ArriveHome());
                 }
             }
+        }
+    }
+
+    private void PrepareApproachingEncounter()
+    {
+        if (!FullStory || encounterRun == null || campaign.NextEncounter is not { } next) return;
+        if (!preparedEncounter && travelRemaining <= activeTravelSeconds * .75f)
+        {
+            preparedEncounter = true;
+            encounterRun.PrepareCampaignEncounter(next);
+        }
+        else if (next.Category == AnomalyCategory.Lure && !preparedEnvironment && travelRemaining <= activeTravelSeconds * .45f)
+        {
+            // Swap the floor while the car is still between landings.
+            preparedEnvironment = true;
+            PrepareEncounterEnvironment();
+        }
+        else if (next.Showcase != ShowcaseWorld.None && !preparedShowcase && travelRemaining <= activeTravelSeconds * .3f)
+        {
+            preparedShowcase = true;
+            encounterRun.PrepareShowcaseArrival(next);
         }
     }
 
@@ -259,6 +283,7 @@ public class NormalJourneyController : MonoBehaviour
     public void RestartNightAtEntrance()
     {
         StopAllCoroutines();
+        encounterRun?.DiscardPreparedCampaignEncounter();
         enabled = true;
         homePresented = false;
         EncounterInMotion = false;
@@ -283,6 +308,8 @@ public class NormalJourneyController : MonoBehaviour
         }
 
         playerLook?.ResetView(nightStartRotation);
+        if (routeThroughEncounterRun && FullStory && campaign.Exhibition != null)
+            campaign.StartAttempt();
         ChangeState(JourneyState.WaitingForCall);
     }
 
@@ -302,7 +329,7 @@ public class NormalJourneyController : MonoBehaviour
         }
         if (FullStory)
         {
-            campaign.StartAttempt();
+            if (campaign.Exhibition == null || campaign.Attempt == 0) campaign.StartAttempt();
             campaign.BeginRide();
             if (departureEncounter)
             {
@@ -327,6 +354,9 @@ public class NormalJourneyController : MonoBehaviour
     private void StartTravel(float duration, bool first, bool continueFloorDisplay = false)
     {
         EncounterInMotion = false;
+        preparedEncounter = false;
+        preparedEnvironment = false;
+        preparedShowcase = false;
         var wire = FullStory ? campaign.NextWireCreak : null;
         wireCreakLeadSeconds = wire != null ? wire.Duration : 0f;
         movingFloorDisplay = first || continueFloorDisplay;

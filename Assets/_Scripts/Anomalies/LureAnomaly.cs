@@ -50,7 +50,8 @@ public class LureAnomaly : AnomalyBehaviour
             return;
         }
         SetActiveIfPresent(hallwayRoot, nameof(hallwayRoot), true);
-        SetTextOrLog(plateText, nameof(plateText), GameTextCollection.Get(this, "lure.plate", fakePlateString));
+        if (plateText != null || presentation == null)
+            SetTextOrLog(plateText, nameof(plateText), GameTextCollection.Get(this, "lure.plate", fakePlateString));
     }
 
     public override void OnDiagnosisStart()

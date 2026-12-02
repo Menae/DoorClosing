@@ -46,6 +46,7 @@ public class RunManager : MonoBehaviour
     private HomecomingCampaign campaign;
     private IList<BeatDefinition> ActiveDefinitions => beatDefinitions;
     internal bool Restarting => deathRestartInProgress;
+    internal bool LocksGameplayForDeath => beatStateMachine != null && beatStateMachine.HomeDoorDeathActive;
     internal event System.Action HomeRunCompleted;
     internal event System.Action PlayerDied;
 
@@ -132,11 +133,18 @@ public class RunManager : MonoBehaviour
         StartRunFromBeginning();
     }
 
+    internal void PrepareCampaignEncounter(BeatDefinition definition) => beatStateMachine.PrepareAnomaly(definition);
+
+    internal void DiscardPreparedCampaignEncounter() => beatStateMachine?.DiscardPreparedAnomaly();
+
+    internal void PrepareShowcaseArrival(BeatDefinition definition) => beatStateMachine.PrepareShowcaseArrival(definition);
+
     internal void BeginCampaignEncounter(BeatDefinition definition)
     {
         awaitingHomeReturn = false;
         bool inMotion = nightJourney.EncounterInMotion;
-        if (definition.Category != AnomalyCategory.Entrapment && !inMotion)
+        bool rideWithDoorsClosed = definition.Category == AnomalyCategory.Hijack && definition.DoorsStayClosed;
+        if (definition.Category != AnomalyCategory.Entrapment && !rideWithDoorsClosed && !inMotion)
             nightJourney.PrepareEncounterEnvironment();
         currentBeat = definition;
         Debug.Log($"[Run] Night {campaign.CurrentNight}, ride {campaign.CurrentRide}: {definition.DebugLabel}", this);
@@ -348,6 +356,7 @@ public class RunManager : MonoBehaviour
             beatStateMachine?.ResetEntrapment();
             beatStateMachine?.ResetOtherHome();
             beatStateMachine?.ResetLure();
+            beatStateMachine?.FinishHomeDoorDeath();
             StartRunFromBeginning();
             deathRoutine = null;
             yield break;
@@ -358,6 +367,8 @@ public class RunManager : MonoBehaviour
             nightClearText.gameObject.SetActive(false);
         }
 
+        Color deathColor = beatStateMachine != null ? beatStateMachine.DeathFadeColor : Color.black;
+        blackFadeImage.color = deathColor;
         blackFadeImage.gameObject.SetActive(true);
         yield return FadeBlackImage(0f, 1f, deathFadeOutSeconds);
         yield return WaitForSecondsFromDefinition(deathBlackHoldSeconds);
@@ -380,11 +391,13 @@ public class RunManager : MonoBehaviour
         }
         deathRestartInProgress = true;
 
+        blackFadeImage.color = deathColor;
         blackFadeImage.gameObject.SetActive(true);
         yield return FadeBlackImage(1f, 0f, deathFadeInSeconds);
         blackFadeImage.gameObject.SetActive(false);
 
         deathRestartInProgress = false;
+        beatStateMachine?.FinishHomeDoorDeath();
         deathRoutine = null;
     }
 
@@ -455,9 +468,7 @@ public class RunManager : MonoBehaviour
     {
         if (blackFadeImage != null)
         {
-            Color fadeColor = blackFadeImage.color;
-            fadeColor.a = 0f;
-            blackFadeImage.color = fadeColor;
+            blackFadeImage.color = Color.clear;
             blackFadeImage.gameObject.SetActive(false);
         }
 

@@ -41,7 +41,7 @@ public sealed partial class DemoSession : MonoBehaviour
     private float fov;
 
     public static bool BlocksGameplay => instance != null &&
-        (instance.menuOpen || instance.transition || Time.frameCount <= instance.blockedFrame);
+        (instance.menuOpen || instance.transition || Time.frameCount <= instance.blockedFrame || instance.run.LocksGameplayForDeath);
     public bool IsIntroduction => introduction;
     public bool IsPaused => menuOpen;
     public bool IsComplete => completed;
@@ -59,6 +59,7 @@ public sealed partial class DemoSession : MonoBehaviour
         campaign = run.GetComponent<HomecomingCampaign>();
         campaign?.ResetStory();
         exhibition = campaign?.Exhibition;
+        if (exhibition != null) campaign.ExhibitionAttemptStarted += ShowExhibitionNotice;
         journey.IntroductionCompleted += AfterIntroduction;
         run.HomeRunCompleted += AfterHome;
         volumeProfile = ScriptableObject.CreateInstance<VolumeProfile>();
@@ -89,6 +90,7 @@ public sealed partial class DemoSession : MonoBehaviour
         if (reloading) return;
         TickFps();
         TickPersistence();
+        if (run.LocksGameplayForDeath) return;
         if (titleOpening)
         {
             if (AnyKeyPressed(Keyboard.current)) FinishTitleOpening(false);
@@ -112,7 +114,7 @@ public sealed partial class DemoSession : MonoBehaviour
 
     private void OnApplicationFocus(bool focused)
     {
-        if (reloading) return;
+        if (reloading || run.LocksGameplayForDeath) return;
 #if VIS_BENCHMARK || UNITY_EDITOR
         if (VisualBenchmark.Active) return;
 #endif
@@ -124,6 +126,7 @@ public sealed partial class DemoSession : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (exhibition != null && campaign != null) campaign.ExhibitionAttemptStarted -= ShowExhibitionNotice;
         ClosePersistence();
         exhibitionStore?.Dispose();
         if (journey != null) journey.IntroductionCompleted -= AfterIntroduction;
@@ -167,11 +170,7 @@ public sealed partial class DemoSession : MonoBehaviour
     {
         if (save != null && !campaign.FullStory) ClosePersistence();
         if (save != null) { RequestNewGame(); return; }
-        if (exhibition != null)
-        {
-            campaign.PlanExhibition();
-            lastActivity = Time.unscaledTimeAsDouble;
-        }
+        if (exhibition != null) lastActivity = Time.unscaledTimeAsDouble;
         BeginOpening();
     }
     private void BeginOpening()
@@ -202,7 +201,6 @@ public sealed partial class DemoSession : MonoBehaviour
             opening.Cover();
             introduction = false;
             if (campaign != null && campaign.FullStory) campaign.AdvanceNight();
-            if (exhibition != null) ShowExhibitionNotice();
             PersistSession();
             run.PrepareFollowingNight();
             opening.PrepareFollowingNight(journey);

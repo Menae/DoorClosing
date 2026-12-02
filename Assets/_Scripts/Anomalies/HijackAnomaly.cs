@@ -28,6 +28,7 @@ public class HijackAnomaly : AnomalyBehaviour
     private AudioClip generatedMotorClip;
 
     public bool IsMotorPlaying => motor != null && motor.isPlaying;
+    internal SpatialCabinPresentation SpatialPresentation => spatialPresentation;
 
     internal void BindCabinPower(CabinPowerPresentation presentation)
     {
@@ -140,6 +141,14 @@ public class HijackAnomaly : AnomalyBehaviour
     {
         var floorIndicator = FloorIndicator.Instance;
         if (floorIndicator != null && hasNormalDisplayFloor) floorIndicator.RestoreFloor(normalDisplayFloor);
+    }
+
+    internal void Brake()
+    {
+        StopRampRoutine();
+        StopJitterRoutine();
+        StopMotor();
+        FloorIndicator.Instance?.StopDrift();
     }
 
     public override void OnCleanup()
@@ -263,6 +272,7 @@ public class HijackAnomaly : AnomalyBehaviour
     protected override void OnDestroy()
     {
         if (mountedPower != null) mountedPower.Restore(this);
+        if (generatedMotorClip != null) Destroy(generatedMotorClip);
         base.OnDestroy();
     }
 

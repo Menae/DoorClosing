@@ -31,7 +31,7 @@ public sealed class ShowcaseScenery
             Restore();
             return;
         }
-        if (!exterior) exterior = NewMaterial("SYS006Exterior", "Showcase exterior");
+        Prepare(world);
         if (!replaced)
         {
             originalVista = vista.sharedMaterial;
@@ -46,13 +46,19 @@ public sealed class ShowcaseScenery
 
         if (world == ShowcaseWorld.Snow)
         {
-            if (!snow) CreateSnow();
             deposits.SetFloat(StrengthId, exposure);
             spindrift.SetFloat(StrengthId, exposure);
             spindrift.SetFloat(EscalationId, t);
         }
         if (snow && snow.activeSelf != (world == ShowcaseWorld.Snow))
             snow.SetActive(world == ShowcaseWorld.Snow);
+    }
+
+    internal void Prepare(ShowcaseWorld world)
+    {
+        if (!vista) return;
+        if (!exterior) exterior = NewMaterial("SYS006Exterior", "Showcase exterior");
+        if (world == ShowcaseWorld.Snow && !snow) CreateSnow();
     }
 
     public void Restore()

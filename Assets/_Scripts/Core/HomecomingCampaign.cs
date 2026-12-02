@@ -82,13 +82,15 @@ public sealed class HomecomingCampaign : MonoBehaviour
 
     public bool FullStory => enabled && playFullStory;
     internal HomecomingExhibition Exhibition => HomecomingExhibition.Enabled ? exhibition : null;
-    internal IReadOnlyList<BeatDefinition> ExhibitionEncounters => exhibitionPlan[CurrentNight];
+    internal IReadOnlyList<BeatDefinition> ExhibitionEncounters => exhibitionPlan?[CurrentNight] ?? Array.Empty<BeatDefinition>();
+    internal event Action ExhibitionAttemptStarted;
     public int CurrentNight { get; private set; }
     public bool HasFollowingNight => CurrentNight < (Exhibition != null ? Exhibition.NightCount - 1 : LastNight);
     public int Attempt { get; private set; }
     public int CurrentRide { get; private set; }
     public int HomeRide { get; private set; }
     public int RemainingRides => Mathf.Max(0, HomeRide - CurrentRide);
+    internal BeatDefinition NextEncounter => upcoming.Count == 0 ? null : upcoming.Peek();
     internal float NextEncounterTravelSeconds => upcoming.Count == 0 ? 0f : upcoming.Peek().TravelSeconds;
     // Entrapment interrupts the journey between floors. Its displayFloor is not a landing.
     internal int NextEncounterFloor => upcoming.Count == 0 || NextEncounterStopsDuringTravel ? 8 : upcoming.Peek().DisplayFloor;
@@ -102,8 +104,11 @@ public sealed class HomecomingCampaign : MonoBehaviour
         Array.Find(showcases, b => IsShowcaseCandidate(b) && b.Showcase == world);
 #endif
 
-    internal void ResetStory() => RestoreNight(0);
-    internal void PlanExhibition() => exhibitionPlan = Exhibition.Draw(random);
+    internal void ResetStory()
+    {
+        exhibitionPlan = null;
+        RestoreNight(0);
+    }
 
     internal void RestoreNight(int night)
     {
@@ -125,11 +130,14 @@ public sealed class HomecomingCampaign : MonoBehaviour
     {
         ResetAttempt();
         Attempt++;
-        if (Exhibition != null)
+        var exhibitionSettings = Exhibition;
+        if (exhibitionSettings != null)
         {
-            if (exhibitionPlan == null) PlanExhibition();
+            exhibitionPlan ??= new BeatDefinition[exhibitionSettings.NightCount][];
+            exhibitionPlan[CurrentNight] = exhibitionSettings.DrawNight(random, CurrentNight, exhibitionPlan);
             foreach (var entry in ExhibitionEncounters) upcoming.Enqueue(entry);
             HomeRide = upcoming.Count + 1;
+            ExhibitionAttemptStarted?.Invoke();
             return;
         }
         var night = nights[CurrentNight];
