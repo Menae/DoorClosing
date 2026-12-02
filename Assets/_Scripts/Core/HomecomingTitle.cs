@@ -10,8 +10,6 @@ public sealed class HomecomingTitle : MonoBehaviour
     [SerializeField] private Canvas gameplayHud;
     [SerializeField] private Transform leftDoor;
     [SerializeField] private Transform rightDoor;
-    [SerializeField] private AudioClip announcement;
-    [SerializeField, Range(0, 1)] private float announcementVolume = .48f;
     [SerializeField, Min(0)] private float openSeconds = 1f;
     [SerializeField, Min(.1f)] private float closingSeconds = 3.4f;
     [SerializeField] private float doorTravel = .46f;
@@ -21,11 +19,12 @@ public sealed class HomecomingTitle : MonoBehaviour
     private Vector3 leftClosed, rightClosed;
     private Camera gameplayCamera;
     private bool gameplayCameraEnabled, gameplayHudEnabled;
-    private AudioSource voice;
     private Volume grade;
     private VolumeProfile gradeProfile;
     private double shotStarted;
     private float openingSeconds;
+    internal float SecondsSinceClosingStarted =>
+        (float)(Time.unscaledTimeAsDouble - shotStarted) - openingSeconds - openSeconds;
 
     internal void BeginShot(Camera gameplayView)
     {
@@ -36,16 +35,6 @@ public sealed class HomecomingTitle : MonoBehaviour
             leftClosed = leftVisual.localPosition;
             rightClosed = rightVisual.localPosition;
             CreateGrade();
-            if (announcement != null)
-            {
-                announcement.LoadAudioData();
-                voice = gameObject.AddComponent<AudioSource>();
-                voice.playOnAwake = false;
-                voice.spatialBlend = 0f;
-                voice.ignoreListenerPause = true;
-                voice.clip = announcement;
-                voice.volume = announcementVolume;
-            }
         }
         if (gameplayCamera == null)
         {
@@ -69,7 +58,6 @@ public sealed class HomecomingTitle : MonoBehaviour
 
     internal void StartDoorAnimation(float opening)
     {
-        StopAnnouncement();
         shotStarted = Time.unscaledTimeAsDouble;
         openingSeconds = opening;
         PositionDoors(opening > 0 ? 1f : 0f);
@@ -83,26 +71,16 @@ public sealed class HomecomingTitle : MonoBehaviour
             PositionDoors(Mathf.SmoothStep(1f, 0f, elapsed / openingSeconds));
             return false;
         }
-        float progress = Mathf.Clamp01((elapsed - openingSeconds - openSeconds) / closingSeconds);
+        float progress = Mathf.Clamp01(SecondsSinceClosingStarted / closingSeconds);
         PositionDoors(Mathf.SmoothStep(0f, 1f, progress));
         return progress >= 1f;
     }
 
-    internal void FinishShot(bool playAnnouncement)
-    {
-        PositionDoors(1f);
-        if (playAnnouncement && voice != null) voice.Play();
-    }
-
-    internal void StopAnnouncement()
-    {
-        if (voice != null) voice.Stop();
-    }
+    internal void FinishShot() => PositionDoors(1f);
 
     internal void EndShot()
     {
         if (gameplayCamera == null) return;
-        StopAnnouncement();
         titleCamera.enabled = false;
         grade.enabled = false;
         leftVisual.gameObject.SetActive(false);

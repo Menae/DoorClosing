@@ -9,14 +9,13 @@ public sealed partial class DemoSession
     private bool titleDoorsCycling;
     private double titleActivity;
     private GameObject titleSkip;
+    private CanvasGroup titleCard;
     private static readonly Color MenuDimmer = new(.018f, .025f, .022f, .96f);
     private static readonly Color TitleInk = new(.93f, .93f, .88f);
     internal const string TitleName = "ドアが閉まります";
     internal const string TitleEnglish = "The Doors Are Closing";
     internal const string TitleSkipHint = "クリック・キーでスキップ";
-    private const string TitleVoiceCredit = "音声: VOICEVOX:冥鳴ひまり、VOICEVOX:白上虎太郎";
     private const int TitleWidth = 636, PlatePadding = 34, TitleTextWidth = TitleWidth - PlatePadding * 2;
-    private const int TitleCreditSpace = 42;
     private bool UsesTitleLayout => titleShot != null && page == "Title";
 
     private void StartTitle()
@@ -29,9 +28,11 @@ public sealed partial class DemoSession
 
         Clear("Title");
         titleShot.BeginShot(view);
+        ShowTitleMenu();
         titleOpening = true;
-        dimmer.color = new Color(.008f, .012f, .012f, .08f);
-        copyScroll.gameObject.SetActive(false);
+        titleCard.interactable = false;
+        titleCard.blocksRaycasts = false;
+        SetTitleFade(0f);
         if (titleSkip == null) CreateTitleSkip();
         titleSkip.SetActive(true);
     }
@@ -71,7 +72,7 @@ public sealed partial class DemoSession
         var button = titleSkip.GetComponent<Button>();
         button.transition = Selectable.Transition.None;
         button.navigation = new Navigation { mode = Navigation.Mode.None };
-        button.onClick.AddListener(() => FinishTitleOpening(false));
+        button.onClick.AddListener(FinishTitleOpening);
 
         var hint = Text(hitArea, W("menu.ShowTitle.skip", TitleSkipHint), 21);
         hint.alignment = TextAlignmentOptions.BottomRight;
@@ -83,28 +84,38 @@ public sealed partial class DemoSession
         rect.anchoredPosition = new Vector2(-50, 34);
     }
 
-    private void FinishTitleOpening(bool playAnnouncement)
+    private void FinishTitleOpening()
     {
         if (!titleOpening) return;
-        titleShot.FinishShot(playAnnouncement);
+        titleShot.FinishShot();
         titleOpening = false;
+        titleActivity = Time.unscaledTimeAsDouble;
         titleSkip.SetActive(false);
-        ShowTitleMenu();
+        SetTitleFade(1f);
+        titleCard.interactable = true;
+        titleCard.blocksRaycasts = true;
+    }
+
+    private void SetTitleFade(float alpha)
+    {
+        titleCard.alpha = alpha;
+        dimmer.color = new Color(.008f, .012f, .012f, Mathf.Lerp(.08f, .18f, alpha));
     }
 
     private void ShowTitleMenu()
     {
         titleActivity = Time.unscaledTimeAsDouble;
-        dimmer.color = new Color(.008f, .012f, .012f, .18f);
+        if (titleCard == null) titleCard = copyScroll.gameObject.AddComponent<CanvasGroup>();
+        SetTitleFade(1f);
 
         var viewport = copyScroll.viewport;
         viewport.anchorMin = viewport.anchorMax = new Vector2(.236f, .5f);
         viewport.sizeDelta = new Vector2(TitleWidth, 690);
         copyScroll.gameObject.SetActive(true);
         var layout = panel.GetComponent<VerticalLayoutGroup>();
-        layout.padding = new RectOffset(PlatePadding, PlatePadding, 28, 28 + TitleCreditSpace);
+        layout.padding = new RectOffset(PlatePadding, PlatePadding, 28, 28);
         layout.spacing = 8f;
-        panel.GetComponent<LayoutElement>().minHeight = 560 + TitleCreditSpace;
+        panel.GetComponent<LayoutElement>().minHeight = 560;
         CreateTitlePlate();
 
         var name = TitleLabel(W("menu.ShowTitle.1", TitleName), 60f, 76f);
@@ -124,19 +135,6 @@ public sealed partial class DemoSession
         TitleRule();
         var instructions = TitleLabel(TitleInstructions(), 22f, 64f);
         instructions.color = new Color(.76f, .78f, .73f);
-        var credit = Text(panel, W("menu.ShowTitle.voiceCredit", TitleVoiceCredit), 21f);
-        credit.alignment = TextAlignmentOptions.MidlineLeft;
-        credit.color = new Color(.76f, .78f, .73f);
-        credit.enableAutoSizing = true;
-        credit.fontSizeMin = 14;
-        credit.fontSizeMax = 21;
-        credit.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-        var footer = credit.rectTransform;
-        footer.anchorMin = Vector2.zero;
-        footer.anchorMax = Vector2.right;
-        footer.pivot = new Vector2(.5f, 0);
-        footer.sizeDelta = new Vector2(-PlatePadding * 2, 28f);
-        footer.anchoredPosition = new Vector2(0, 6f);
     }
 
     private void TickTitleDoors(double now, bool activity)
@@ -162,7 +160,7 @@ public sealed partial class DemoSession
         rect.SetParent(panel, false);
         rect.anchorMin = Vector2.zero;
         rect.anchorMax = Vector2.one;
-        rect.offsetMin = new Vector2(0, TitleCreditSpace);
+        rect.offsetMin = Vector2.zero;
         rect.offsetMax = Vector2.zero;
         plate.GetComponent<LayoutElement>().ignoreLayout = true;
         var image = plate.GetComponent<Image>();
@@ -216,12 +214,17 @@ public sealed partial class DemoSession
     private void ResetTitleLayout()
     {
         titleOpening = false;
+        if (titleCard != null)
+        {
+            titleCard.alpha = 1f;
+            titleCard.interactable = true;
+            titleCard.blocksRaycasts = true;
+        }
         if (titleDoorsCycling)
         {
-            titleShot.FinishShot(false);
+            titleShot.FinishShot();
             titleDoorsCycling = false;
         }
-        titleShot.StopAnnouncement();
         if (titleSkip != null) titleSkip.SetActive(false);
         dimmer.color = MenuDimmer;
         copyScroll.gameObject.SetActive(true);

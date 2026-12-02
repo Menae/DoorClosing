@@ -17,6 +17,7 @@ public class InteractionRaycaster : MonoBehaviour
 
     private Interactable currentTarget;
     private Interactable pressedOpenTarget;
+    private Interactable litPressTarget;
     internal Interactable CurrentTarget => currentTarget;
     internal float InteractionDistance => interactDistance;
     private int stateChangedFrame = -1;
@@ -41,23 +42,28 @@ public class InteractionRaycaster : MonoBehaviour
     {
         GameEvents.OnBeatStateChanged -= HandleBeatStateChanged;
         SetCurrentTarget(null);
+        SetPressLampTarget(null);
         EndOpenHold();
         HideLegacyGauge();
     }
 
     private void Update()
     {
-        if (DemoSession.BlocksGameplay) { SetCurrentTarget(null); EndOpenHold(); return; }
+        if (DemoSession.BlocksGameplay) { SetCurrentTarget(null); SetPressLampTarget(null); EndOpenHold(); return; }
         ScanForInteractable();
         var mouse = Mouse.current;
+        bool holding = mouse != null && mouse.leftButton.isPressed;
+        SetPressLampTarget(holding && currentTarget != null &&
+            (currentTarget.ActionType == PlayerAction.PressOpen || currentTarget.ActionType == PlayerAction.PressClose)
+            ? currentTarget : null);
         if (pressedOpenTarget != null && (mouse == null || !mouse.leftButton.isPressed ||
             mouse.leftButton.wasReleasedThisFrame || currentTarget != pressedOpenTarget))
             EndOpenHold();
         if (mouse != null && mouse.leftButton.wasPressedThisFrame && mouse.leftButton.isPressed &&
             processedPressFrame != Time.frameCount && currentTarget != null && currentTarget.ActionType == PlayerAction.PressOpen)
             pressedOpenTarget = currentTarget;
-        if (pressedOpenTarget != null && beatStateMachine != null)
-            pressedOpenTarget.SetHeldOpen(beatStateMachine.OpenHoldActive || beatStateMachine.TryStartOpenHold());
+        if (pressedOpenTarget != null && beatStateMachine != null && !beatStateMachine.OpenHoldActive)
+            beatStateMachine.TryStartOpenHold();
         if (mouse == null || !mouse.leftButton.wasPressedThisFrame || processedPressFrame == Time.frameCount)
             return;
 
@@ -78,9 +84,16 @@ public class InteractionRaycaster : MonoBehaviour
 
     private void EndOpenHold()
     {
-        if (pressedOpenTarget != null) pressedOpenTarget.SetHeldOpen(false);
         pressedOpenTarget = null;
         if (beatStateMachine != null) beatStateMachine.EndOpenHold();
+    }
+
+    private void SetPressLampTarget(Interactable next)
+    {
+        if (litPressTarget == next) return;
+        if (litPressTarget != null) litPressTarget.SetPressLamp(false);
+        litPressTarget = next;
+        if (litPressTarget != null) litPressTarget.SetPressLamp(true);
     }
 
     private void ScanForInteractable()
@@ -108,14 +121,12 @@ public class InteractionRaycaster : MonoBehaviour
         if (currentTarget == nextTarget) return;
         if (currentTarget != null) currentTarget.SetHovered(false);
         currentTarget = nextTarget;
-        if (currentTarget != null && currentTarget.ActionType != PlayerAction.PressCall) currentTarget.SetHovered(true);
+        if (currentTarget != null) currentTarget.SetHovered(true);
     }
 
     private void HandleBeatStateChanged(BeatState newState)
     {
         stateChangedFrame = Time.frameCount;
-        if (pressedOpenTarget != null && beatStateMachine != null)
-            pressedOpenTarget.SetHeldOpen(beatStateMachine.OpenHoldActive);
     }
 
     private void HideLegacyGauge()

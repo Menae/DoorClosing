@@ -74,19 +74,17 @@ namespace GraduationProject.Tests
             {
                 yield return LoadPersistentScene();
                 yield return Until(() => !TitleOpening, "the natural first closing finishes", 6f);
-                var voice = TitleShot.GetComponent<AudioSource>();
-                Assert.That(voice.isPlaying, Is.True);
-                yield return Until(() => !voice.isPlaying, "only the opening announcement plays", 8f);
+                Assert.That(TitleShot.GetComponent<AudioSource>(), Is.Null);
                 var left = CampaignSaveTests.Field<Transform>(TitleShot, "leftVisual");
                 var closed = left.localPosition;
                 var start = Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Single(b => b.name == "はじめる");
                 CampaignSaveTests.Set(demo, "titleActivity", Time.unscaledTimeAsDouble - 61d);
                 yield return Until(() => left.localPosition.x < closed.x - .02f, "idle title opens while the menu stays up", 3f);
-                Assert.That(voice.isPlaying, Is.False);
+                Assert.That(TitleShot.GetComponent<AudioSource>(), Is.Null);
                 Assert.That(start.isActiveAndEnabled && start.IsInteractable(), Is.True);
                 yield return Until(() => !CampaignSaveTests.Field<bool>(demo, "titleDoorsCycling"), "idle title closes", 7f);
                 Assert.That(left.localPosition, Is.EqualTo(closed));
-                Assert.That(voice.isPlaying, Is.False);
+                Assert.That(TitleShot.GetComponent<AudioSource>(), Is.Null);
 
                 // A second attract cycle moves the same visual while the player clicks Start.
                 CampaignSaveTests.Set(demo, "titleActivity", Time.unscaledTimeAsDouble - 61d);
@@ -95,7 +93,7 @@ namespace GraduationProject.Tests
                 Assert.That(Flag("IsTransitioning"), Is.True);
                 Assert.That(Flag("IsPaused"), Is.False);
                 Assert.That(left.gameObject.activeInHierarchy, Is.False);
-                Assert.That(voice.isPlaying, Is.False);
+                Assert.That(TitleShot.GetComponent<AudioSource>(), Is.Null);
             }
             finally { ResetExhibitionFixture(); }
         }
@@ -177,10 +175,8 @@ namespace GraduationProject.Tests
             if (watchDoors)
             {
                 Assert.That(EditorUtility.audioMasterMute, Is.True);
-                yield return Until(() => !TitleOpening, "the title closes and announces", 7f);
-                var voice = TitleShot.GetComponent<AudioSource>();
-                Assert.That(voice.isPlaying, Is.True);
-                yield return Until(() => !voice.isPlaying, "the first announcement finishes", 8f);
+                yield return Until(() => !TitleOpening, "the title finishes closing silently", 7f);
+                Assert.That(TitleShot.GetComponent<AudioSource>(), Is.Null);
                 CampaignSaveTests.Set(demo, "titleActivity", Time.unscaledTimeAsDouble - 61d);
                 yield return Until(() => CampaignSaveTests.Field<bool>(demo, "titleDoorsCycling"), "idle title starts opening", 3f);
                 var left = CampaignSaveTests.Field<Transform>(TitleShot, "leftVisual");
@@ -188,11 +184,11 @@ namespace GraduationProject.Tests
                 yield return Until(() => left.localPosition.x < closed.x - .02f, "idle title door moves", 3f);
                 yield return Until(() =>
                 {
-                    Assert.That(voice.isPlaying, Is.False);
+                    Assert.That(TitleShot.GetComponent<AudioSource>(), Is.Null);
                     return !CampaignSaveTests.Field<bool>(demo, "titleDoorsCycling");
                 }, "the silent cycle finishes", 7f);
                 Assert.That(left.localPosition, Is.EqualTo(closed));
-                TestContext.WriteLine("Natural title announcement and silent idle cycle completed.");
+                TestContext.WriteLine("Silent opening and idle title cycles completed.");
             }
             else yield return SkipTitleForMenu();
             AssertExhibitionTitle();

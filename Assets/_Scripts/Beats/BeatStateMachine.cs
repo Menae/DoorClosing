@@ -3,7 +3,8 @@ using UnityEngine;
 
 public partial class BeatStateMachine : MonoBehaviour
 {
-    [SerializeField] private CabinInformationDisplay informationDisplay;
+    [SerializeField] private TMPro.TMP_Text announcementSubtitle;
+    [SerializeField] private Transform announcementOrigin;
     [SerializeField] private LureCorridorPresentation lurePresentation;
     [SerializeField] private OtherHomePresentation otherHome;
     [SerializeField] private Transform inspectionHatch;
@@ -598,7 +599,7 @@ public partial class BeatStateMachine : MonoBehaviour
         currentAnomalyInstance.SetActive(true);
         currentAnomaly = currentAnomalyInstance.GetComponentInChildren<AnomalyBehaviour>();
         if (currentAnomaly is WireCreakAnomaly wire) wire.BindHatch(wireCreakHatch);
-        if (currentAnomaly is ProvocationAnomaly provocation) provocation.BindMountedDisplay(informationDisplay);
+        if (currentAnomaly is ProvocationAnomaly provocation) provocation.BindSubtitle(announcementSubtitle, announcementOrigin);
         if (currentAnomaly is LureAnomaly lure) lure.BindPresentation(lurePresentation, def);
         if (currentAnomaly is HijackAnomaly hijack) hijack.BindCabinPower(GetComponent<CabinPowerPresentation>());
 

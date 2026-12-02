@@ -94,15 +94,17 @@ namespace GraduationProject.Tests
             yield return null;
             Assert.That(DoorMoving(), Is.True, "Press while the incorrect departure is closing the doors");
             Assert.That(OpenHeld(), Is.False);
-            Assert.That(OpenButtonLit("SideRightOpen"), Is.False);
+            Assert.That(OpenButtonLit("SideRightOpen"), Is.True, "The rim lights as soon as the aimed button is pressed");
             yield return VerifyOverloadGrace();
             float graceObserved = Time.time;
             yield return Until(OpenHeld, "the continuous press is accepted in grace");
             yield return Until(() => !OverloadCue(), "hold recovers without a second press", 6f);
             Assert.That(Time.time - graceObserved, Is.InRange(3.8f, 4.2f), "Only time in Grace counts");
-            Assert.That(OpenButtonLit("SideRightOpen"), Is.False, "State machine completion extinguishes the button");
+            Assert.That(OpenButtonLit("SideRightOpen"), Is.True, "The rim stays lit while the button is held and aimed");
             Assert.That(mouse.leftButton.isPressed, Is.True);
             Release(mouse.leftButton, queueEventOnly: true);
+            yield return null;
+            Assert.That(OpenButtonLit("SideRightOpen"), Is.False, "Release extinguishes the rim");
             yield return WaitState("Travelling");
         }
 
@@ -383,8 +385,12 @@ namespace GraduationProject.Tests
 
         private bool OverloadCue() => (bool)CampaignSaveTests.Get(Find("OverloadPresentation"), "CueActive");
         private bool OpenHeld() => CampaignSaveTests.Field<bool>(Find("BeatStateMachine"), "holdingOpen");
-        private bool OpenButtonLit(string name) => CampaignSaveTests.Field<bool>(
-            GameObject.Find(name).GetComponent(GameAccess.Type("Interactable")), "isHeldOpen");
+        private bool OpenButtonLit(string name)
+        {
+            var button = GameObject.Find(name).GetComponent(GameAccess.Type("Interactable"));
+            var rim = CampaignSaveTests.Field<Renderer>(button, "pressLampRim");
+            return rim.sharedMaterial == CampaignSaveTests.Field<Material>(button, "litRim");
+        }
         private bool DoorMoving() => (bool)CampaignSaveTests.Get(Find("ElevatorController"), "IsDoorMoving");
         private bool DoorOpen() => (bool)CampaignSaveTests.Get(Find("ElevatorController"), "IsDoorOpen");
 

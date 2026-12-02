@@ -11,20 +11,29 @@ public class Interactable : MonoBehaviour
     [SerializeField] private Renderer[] targetRenderers;
     [SerializeField] private Color hoverColor = Color.white;
     [SerializeField, Min(0f)] private float hoverEmissionIntensity = 1.5f;
+    [SerializeField] private bool highlightOnHover = true;
+    [SerializeField] private Transform markerAnchor;
+    [SerializeField] private Renderer pressLampRim;
 
     private Material[] runtimeMaterials;
     private Color[] originalColors;
     private Color[] originalEmissionColors;
     private bool isHovered;
-    private bool isHeldOpen;
+    private Material unlitRim, litRim;
     private Coroutine pressFlash;
 
     public PlayerAction ActionType => actionType;
     public int FloorNumber => floorNumber;
+    internal Transform MarkerAnchor => markerAnchor;
 
     private void Awake()
     {
-        CacheMaterials();
+        if (highlightOnHover) CacheMaterials();
+        if (pressLampRim != null)
+        {
+            unlitRim = pressLampRim.sharedMaterial;
+            litRim = DestinationButtonLamp.CreateLitMaterial();
+        }
     }
 
     private void Reset()
@@ -43,11 +52,10 @@ public class Interactable : MonoBehaviour
         ApplyHoverState();
     }
 
-    internal void SetHeldOpen(bool held)
+    internal void SetPressLamp(bool pressed)
     {
-        if (isHeldOpen == held) return;
-        isHeldOpen = held;
-        ApplyHoverState();
+        if (pressLampRim != null && litRim != null)
+            pressLampRim.sharedMaterial = pressed ? litRim : unlitRim;
     }
 
     internal void FlashPress()
@@ -67,10 +75,20 @@ public class Interactable : MonoBehaviour
 
     private void OnDisable()
     {
+        SetPressLamp(false);
+        SetHovered(false);
         if (pressFlash == null) return;
         StopCoroutine(pressFlash);
         pressFlash = null;
         ApplyHoverState();
+    }
+
+    private void OnDestroy()
+    {
+        if (litRim != null) Destroy(litRim);
+        if (runtimeMaterials == null) return;
+        foreach (var material in runtimeMaterials)
+            if (material != null) Destroy(material);
     }
 
     private void CacheMaterials()
@@ -128,17 +146,15 @@ public class Interactable : MonoBehaviour
                 continue;
             }
 
-            if (pressFlash != null || isHovered || isHeldOpen)
+            if (pressFlash != null || isHovered)
             {
-                Color surface = pressFlash != null ? new Color(1f, .35f, .18f) :
-                    isHeldOpen ? new Color(1f, .63f, .26f) : hoverColor;
+                Color surface = pressFlash != null ? new Color(1f, .35f, .18f) : hoverColor;
                 SetMaterialColor(material, surface);
 
                 if (material.HasProperty("_EmissionColor"))
                 {
                     material.EnableKeyword("_EMISSION");
                     Color emission = pressFlash != null ? surface * 1.6f :
-                        isHeldOpen ? surface * 1.2f :
                         actionType == PlayerAction.PressEmergencyStop ? originalEmissionColors[i] : surface * hoverEmissionIntensity;
                     material.SetColor("_EmissionColor", emission);
                 }

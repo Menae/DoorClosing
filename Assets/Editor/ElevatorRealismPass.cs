@@ -81,14 +81,6 @@ namespace GraduationProject.EditorTools
             var additional=indicator.FindProperty("additionalDisplays");additional.arraySize=displays.Count-1;
             for(int i=1;i<displays.Count;i++)additional.GetArrayElementAtIndex(i-1).objectReferenceValue=displays[i];
             indicator.ApplyModifiedPropertiesWithoutUndo();
-            var information=MountedInformation(v,b.Find("FrontLeft").GetComponent<Renderer>().bounds.max.z);
-            var machine=system.GetComponent<BeatStateMachine>();
-            if(machine!=null)
-            {
-                var settings=new SerializedObject(machine);
-                settings.FindProperty("informationDisplay").objectReferenceValue=information;
-                settings.ApplyModifiedPropertiesWithoutUndo();
-            }
             var elevator=system.GetComponent<ElevatorController>();
             if(!roots.Any(r=>r.GetComponent<ElevatorTuning>()!=null)) new GameObject("音・動作調整",typeof(ElevatorTuning));
             foreach(var button in b.GetComponentsInChildren<Interactable>(true).Where(i=>i.ActionType==PlayerAction.PressFloor && i.FloorNumber==8))
@@ -106,46 +98,6 @@ namespace GraduationProject.EditorTools
             sounds.FindProperty("arrivalAudioSource").objectReferenceValue=Audio(v,"Arrival","ElevatorArrival",.35f,false);
             sounds.ApplyModifiedPropertiesWithoutUndo();
             DressNotices(hall,v);
-        }
-
-        private static CabinInformationDisplay MountedInformation(Transform parent,float wallSurface)
-        {
-            var p=Panel(parent,"CabinInformation",Vector3.zero,0);
-            Box(p,"Housing",0,0,0,.66f,.40f,.040f,steel);
-            Box(p,"Gasket",0,-.014f,-.025f,.61f,.32f,.012f,dark);
-            var screen=Material("InformationScreen");
-            if(screen==null)
-            {
-                screen=new Material(Shader.Find("Universal Render Pipeline/Unlit"));
-                AssetDatabase.CreateAsset(screen,"Assets/ApartmentVisuals/InformationScreen.mat");
-            }
-            // The LCD has its own dark backlight; avoid screen-space occlusion streaks on its face.
-            screen.SetColor("_BaseColor",new Color(.025f,.031f,.032f));
-            EditorUtility.SetDirty(screen);
-            Box(p,"Screen",0,-.014f,-.032f,.565f,.275f,.004f,screen);
-            // Millimetre-thick front layers must not self-shadow into stripes. Housing still casts.
-            foreach(var part in new[]{"Screen","Gasket"})
-            {
-                var renderer=p.Find(part).GetComponent<Renderer>();
-                renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-                renderer.receiveShadows=false;
-            }
-            Text(p,"Caption","ご案内",0,.166f,-.022f,.30f,.032f,.22f,Color.black);
-            var content=Text(p,"Content","扉の開閉に\nご注意ください",0,-.014f,-.035f,.53f,.23f,.48f,new Color(.78f,.86f,.8f));
-            content.enableAutoSizing=true;content.fontSizeMin=.30f;content.fontSizeMax=.48f;
-            for(int side=-1;side<=1;side+=2)
-            for(int row=-1;row<=1;row+=2)
-            {
-                Box(p,"Fastener"+side+row,side*.313f,row*.180f,-.022f,.010f,.010f,.004f,dark);
-                Box(p,"Slot"+side+row,side*.313f,row*.180f,-.025f,.007f,.002f,.001f,steel);
-            }
-            // The rear face penetrates the actual wall by 2 mm, not a free-floating visual offset.
-            Finish(p,new Vector3(-1.22f,2.12f,wallSurface+.018f),180);
-            var display=p.GetComponent<CabinInformationDisplay>();
-            if(display==null)display=p.gameObject.AddComponent<CabinInformationDisplay>();
-            var so=new SerializedObject(display);so.FindProperty("content").objectReferenceValue=content;
-            so.FindProperty("standbyMessage").stringValue="扉の開閉に\nご注意ください";
-            so.ApplyModifiedPropertiesWithoutUndo();return display;
         }
 
         private static void DressNotices(Transform hall, Transform cabin)

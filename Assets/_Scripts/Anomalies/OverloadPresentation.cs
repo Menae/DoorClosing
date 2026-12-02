@@ -10,7 +10,6 @@ public sealed class OverloadPresentation : MonoBehaviour
     [SerializeField] private GameObject[] wetPrints;
     [SerializeField] private ShaftWindowPresentation shaft;
     [SerializeField] private GameObject notice;
-    [SerializeField] private GameObject floorNotice;
     [SerializeField] private HomecomingCampaign campaign;
 
     private static readonly float[] SingleSteps = { .54f, .64f, .75f, .87f };
@@ -33,8 +32,6 @@ public sealed class OverloadPresentation : MonoBehaviour
     private void Update()
     {
         bool show = campaign.FullStory && campaign.CurrentNight >= 3;
-        bool showFloor = campaign.FullStory && campaign.CurrentNight >= 1;
-        if (floorNotice != null && floorNotice.activeSelf != showFloor) floorNotice.SetActive(showFloor);
         if (notice.activeSelf != show) notice.SetActive(show);
     }
 

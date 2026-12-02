@@ -6,8 +6,13 @@ TITLE-001 タイトルの乗り場案内
 冥鳴ひまり「ノーマル」(speaker 14) の audio_query と synthesis で生成。
 24 kHz mono、speedScale 0.95、pitchScale 0、intonationScale 0.68、
 volumeScale 0.88、prePhonemeLength 0.025、postPhonemeLength 0.12。
-Unity のタイトル専用 AudioSource は 2D、音量 0.48。ゲームの音量設定を適用する。
+PLAY-001 で本編・展示のタイトルから参照を外した。元の WAV は制作素材として保管する。
 
+PLAY-001 かごの設備放送
+
+収録文「安全確認のため、非常停止を押してください。」「押して。押して。押して。」
+収録先 Assets/ApartmentVisuals/Audio/CabinProvocation.wav、CabinProvocationRevealed.wav
+VOICEVOX Engine 0.23.0 の冥鳴ひまり「ノーマル」の既定値でローカル生成。
 クレジットは「VOICEVOX:冥鳴ひまり」。本編のスタッフロールと同梱の本書に表記。
 規約確認日 2026-12-01（JST）。話者規約は個人・法人の商用・非商用利用を
 認め、クレジット表記を求める。ソフトウェア規約と話者規約に従い、

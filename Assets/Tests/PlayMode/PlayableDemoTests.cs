@@ -22,6 +22,8 @@ namespace GraduationProject.Tests
   // At Homecoming's 4 m/s sprint speed, each step stays inside the 0.24 m waypoint diameter.
   private const float MaxFastForwardStep = .05f;
   private const float RecoveryMeasurementStep = .008f;
+  private const string Play001UICaptureFolder = "artifacts/captures/PLAY-001/ui";
+  private static bool CapturePlay001UIEnabled => UnityEditor.SessionState.GetBool("PLAY-001.ui.Capture", false);
   private static readonly Vector3 CabinStandingPoint = new Vector3(0, .95f, 2.89f);
   private Scene fixtureScene;
   private Mouse mouse;
@@ -211,6 +213,97 @@ namespace GraduationProject.Tests
   [UnityTest, Category(SlowCategory)] public IEnumerator Homecoming_PostboxKeypadGateAndContinuousNight_UseInputSystem()
    => HomecomingRoute(false,fullStory:true);
 
+  private static IEnumerator CapturePlay001UI(string file)
+  {
+   if (CapturePlay001UIEnabled) yield return CaptureGameViewEvidence(file, Play001UICaptureFolder);
+  }
+
+  private IEnumerator CaptureCabinTravel()
+  {
+   yield return WaitState("Travelling");
+   yield return Aim(new Vector3(0f, 1.64f, 2.1f));
+   yield return CapturePlay001UI("cabin-travel-start.png");
+   var lift = Find("ElevatorController");
+   foreach (float progress in new[] { .38f, .72f, .9f })
+   {
+    yield return Until(() => (float)CampaignSaveTests.Get(lift, "TravelSample") >= progress, "travel capture progress", 35);
+    yield return CapturePlay001UI("cabin-travel-" + Mathf.RoundToInt(100 * progress) + ".png");
+   }
+  }
+
+  private IEnumerator VerifyHomeDoorMarker(string name)
+  {
+   var target = fixtureScene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Transform>())
+    .Single(t => t.name == name).GetComponent(GameAccess.Type("Interactable"));
+   var anchor = CampaignSaveTests.Field<Transform>(target, "markerAnchor");
+   Assert.That(anchor.position.y, Is.InRange(1f, 1.1f), "Marker stays just above the handle");
+   yield return VerifyHoverColor(name, changes:false, aimPoint:anchor.position);
+   yield return new WaitForSeconds(.25f);
+   var marker = UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None)
+    .Single(t => t.name == name + "_▲");
+   Assert.That(marker.alpha, Is.GreaterThan(.9f));
+   var screen = camera.WorldToScreenPoint(anchor.position);
+   Assert.That(marker.transform.position.y, Is.InRange(screen.y, screen.y + Screen.height * .04f));
+   yield return CapturePlay001UI(name + "-marker.png");
+  }
+
+  private IEnumerator VerifyHoverColor(string name, bool changes, Vector3? aimPoint = null)
+  {
+   yield return Aim(camera.transform.position + Vector3.up);
+   var raycaster = Find("InteractionRaycaster");
+   var target = fixtureScene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Transform>())
+    .Single(t => t.name == name).GetComponent(GameAccess.Type("Interactable"));
+   var meshes = CampaignSaveTests.Field<Renderer[]>(target, "targetRenderers").Where(r => r != null).ToArray();
+   Assert.That(meshes, Is.Not.Empty);
+   Color[] Colors() => meshes.SelectMany(r => r.sharedMaterials).Select(m => m.color).ToArray();
+   var before = Colors();
+   yield return Aim(aimPoint ?? Control(name));
+   Assert.That(CampaignSaveTests.Field<Component>(raycaster, "currentTarget"), Is.SameAs(target), name);
+   if (changes) Assert.That(Colors(), Is.Not.EqualTo(before), name);
+   else Assert.That(Colors(), Is.EqualTo(before), name);
+  }
+
+  [UnityTest, Category(SlowCategory)]
+  public IEnumerator Homecoming_OpenCloseButtonRimsFollowPressAndAim_UseInputSystem()
+  {
+   yield return LoadSavedNight(1);
+   yield return BoardCabin();
+   var raycaster = Find("InteractionRaycaster");
+   var building = GameObject.Find("Building").transform;
+   var certificate = building.Find("CabinFittings/InspectionCertificateCase");
+   var header = building.Find("InnerHeader").GetComponent<Renderer>();
+   Assert.That(certificate.position.y, Is.InRange(2.2f, 2.25f));
+   Assert.That(certificate.position.x, Is.Positive);
+   Assert.That(certificate.position.z - header.bounds.max.z, Is.GreaterThanOrEqualTo(.0015f));
+   if (CapturePlay001UIEnabled)
+   {
+    yield return Aim(certificate.position);
+    yield return CapturePlay001UI("inspection-certificate.png");
+   }
+   var reference = building.Find("RealismDetails/EntrancePanel/Floor8").GetComponent(GameAccess.Type("DestinationButtonLamp"));
+   var orange = CampaignSaveTests.Field<Material>(reference, "lightMaterial").GetColor("_BaseColor");
+   foreach (var name in new[] { "Open", "Close", "SideLeftOpen", "SideLeftClose", "SideRightOpen", "SideRightClose" })
+   {
+    yield return Aim(Control(name));
+    var target = CampaignSaveTests.Field<Component>(raycaster, "currentTarget");
+    Assert.That(target.name, Is.EqualTo(name));
+    var rim = CampaignSaveTests.Field<Renderer>(target, "pressLampRim");
+    var unlit = rim.sharedMaterial;
+    Press(mouse.leftButton, queueEventOnly: true);
+    yield return null;
+    Assert.That(rim.sharedMaterial, Is.Not.SameAs(unlit));
+    Assert.That(rim.sharedMaterial.GetColor("_BaseColor"), Is.EqualTo(orange));
+    if (name == "Open" || name == "Close") yield return CapturePlay001UI(name + "-lit.png");
+    yield return Aim(camera.transform.position + Vector3.up);
+    Assert.That(rim.sharedMaterial, Is.SameAs(unlit), "Aiming away turns the rim off while held");
+    yield return Aim(Control(name));
+    Assert.That(rim.sharedMaterial, Is.Not.SameAs(unlit), "Aiming back with the button held lights the rim");
+    Release(mouse.leftButton, queueEventOnly: true);
+    yield return null;
+    Assert.That(rim.sharedMaterial, Is.SameAs(unlit), "Releasing turns the rim off");
+   }
+  }
+
   [UnityTest, Category(SlowCategory)] public IEnumerator Homecoming_LureDarkeningAndRecovery_UseInputSystem()
    => HomecomingRoute(true);
 
@@ -232,36 +325,52 @@ namespace GraduationProject.Tests
    yield return VerifyFiveNights(Find("HomecomingCampaign"),1,true);
   }
 
-  [UnityTest, Category(SlowCategory)] public IEnumerator Homecoming_MountedAnnouncementApproachAndPanelClick_UseInputSystem()
+  [UnityTest, Category(SlowCategory)] public IEnumerator Homecoming_AnnouncementSubtitlePreservesCueTiming_UseInputSystem()
   {
    yield return LoadSavedNight(2);
-   // Night two starts with a provocation. Select the mounted-display variant for this play instance.
+   // Select the cabin announcement variant for this play instance.
    using (var settings = new UnityEditor.SerializedObject(Find("HomecomingCampaign")))
    {
-    var mounted = UnityEditor.AssetDatabase.LoadMainAssetAtPath("Assets/Data/provocation.asset");
-    Assert.That(mounted, Is.Not.Null);
+    var announcement = UnityEditor.AssetDatabase.LoadMainAssetAtPath("Assets/Data/provocation.asset");
+    Assert.That(announcement, Is.Not.Null);
     foreach (string name in new[] { "firstNight", "secondNight" })
     {
      var bank = settings.FindProperty(name);
      for (int i = 0; i < bank.arraySize; i++)
      {
       var entry = bank.GetArrayElementAtIndex(i);
-      if (entry.objectReferenceValue?.name == "provocation_voice") entry.objectReferenceValue = mounted;
+      if (entry.objectReferenceValue?.name == "provocation_voice") entry.objectReferenceValue = announcement;
      }
     }
     settings.ApplyModifiedPropertiesWithoutUndo();
    }
    yield return BoardFromHall();
-   var display = Find("CabinInformationDisplay");
-   bool Announcing() => (bool)CampaignSaveTests.Get(display, "IsShowingAnnouncement");
-   yield return Until(Announcing, "mounted announcement starts", 45);
-   var frontLeft = new Vector3(-.46f, player.position.y, display.transform.position.z);
-   yield return WalkTo(frontLeft);
-   Assert.That(player.position.x, Is.LessThan(-.35f), "The player's head must pass the old stand-in collider");
-   Assert.That(player.position.z, Is.EqualTo(frontLeft.z).Within(.14f));
-   yield return Aim(display.transform.position);
-   Assert.That(Announcing(), Is.True);
-   TestContext.WriteLine($"Mounted announcement reached at {player.position:F3}, eye {camera.transform.position:F3}");
+   var machine = Find("BeatStateMachine");
+   var subtitle = CampaignSaveTests.Field<TMPro.TMP_Text>(machine, "announcementSubtitle");
+   Assert.That(subtitle.GetComponentInParent<Canvas>().renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay));
+   Assert.That(GameObject.Find("Building/RealismDetails/CabinInformation"), Is.Null);
+   yield return Until(() => EncounterState() == "Diagnosis" && Find("ProvocationAnomaly") != null, "announcement diagnosis", 45);
+   float diagnosisAt = Time.time;
+   var source = Find("ProvocationAnomaly").GetComponent<AudioSource>();
+   Assert.That(source.GetComponentsInChildren<Collider>(true), Is.Empty);
+   Assert.That(source.GetComponentsInChildren<Renderer>(true), Is.Empty);
+   Assert.That(subtitle.text, Is.Empty);
+   yield return Aim(Control("Emergency"));
+   yield return Until(() => source.isPlaying, "Japanese announcement starts");
+   float audioAt = Time.time;
+   Assert.That(audioAt - diagnosisAt, Is.EqualTo(3f).Within(.15f));
+   Assert.That(source.clip.name, Is.EqualTo("CabinProvocation"));
+   Assert.That(CampaignSaveTests.Field<bool>(machine, "cueReady"), Is.False);
+   yield return Until(() => CampaignSaveTests.Field<bool>(machine, "cueReady"), "fully visible subtitle makes the cue decisive");
+   float cueDelay = Time.time - audioAt;
+   Assert.That(cueDelay, Is.InRange(.27f, .30f + 4f * Time.maximumDeltaTime));
+   Assert.That(subtitle.alpha, Is.EqualTo(1f));
+   Assert.That(subtitle.text, Is.EqualTo("安全確認のため 非常停止を 押してください"));
+   subtitle.ForceMeshUpdate();
+   Assert.That(subtitle.font.HasCharacters(subtitle.text), Is.True);
+   Assert.That(subtitle.isTextOverflowing, Is.False);
+   TestContext.WriteLine($"Announcement starts {audioAt - diagnosisAt:F3}s after diagnosis, then cue becomes ready after {cueDelay:F3}s of the original two fade steps.");
+   yield return CapturePlay001UI("announcement-subtitle.png");
    Assert.That(EncounterState(), Is.EqualTo("Diagnosis"));
    yield return ClickAt(Control("Emergency"));
    yield return Until(() => EncounterState() == "Grace", "physical emergency button triggers the revealed announcement");
@@ -367,7 +476,8 @@ namespace GraduationProject.Tests
    Press(keyboard.wKey,queueEventOnly:true); yield return new WaitForSeconds(.8f); Release(keyboard.wKey,queueEventOnly:true); yield return null;
    Assert.That(player.position.z,Is.LessThan(-5.1f),"Closed glass doors physically block entry");
    var mailbox=Control("805_郵便受け");
-   yield return WalkTo(new Vector3(-2.05f,.95f,mailbox.z)); yield return Aim(mailbox);
+   yield return WalkTo(new Vector3(-2.05f,.95f,mailbox.z));
+   yield return VerifyHoverColor("805_郵便受け", changes:false);
    yield return new WaitForSeconds(.3f); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"02-postbox-marker.png"));
    var marker=UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Single(t=>t.name=="805_郵便受け_▲");
    Assert.That(marker.color.a,Is.GreaterThan(.9f)); Assert.That(marker.transform.localScale.x,Is.GreaterThan(1.1f),"Focused target uses shape/size as well as color");
@@ -391,7 +501,7 @@ namespace GraduationProject.Tests
    yield return new WaitForSeconds(.5f); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"03-postbox-open.png"));
    Assert.That(marker.gameObject.activeSelf,Is.False,"Examined mailbox no longer advertises an action");
    yield return WalkTo(new Vector3(1.48f,.95f,-6.2f));
-   yield return Aim(Control("EntranceKey_5")); yield return new WaitForSeconds(.3f);
+   yield return VerifyHoverColor("EntranceKey_5", changes:true); yield return new WaitForSeconds(.3f);
    Assert.That(UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Count(t=>t.name.StartsWith("EntranceKey_")&&t.name.EndsWith("_▲")),Is.EqualTo(1),"One grouped cue, not eleven overlapping triangles");
    ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"03b-keypad-marker.png"));
    foreach(string n in new[]{"9","9","9"}) yield return ClickAt(Control("EntranceKey_"+n));
@@ -405,7 +515,9 @@ namespace GraduationProject.Tests
    ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"04-unlocked.png"));
    yield return WalkTo(new Vector3(0,.95f,-6.2f)); yield return WalkTo(new Vector3(0,.95f,-3.5f));
    yield return Aim(new Vector3(-2.55f,1.75f,1.85f)); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"05-hall.png"));
-   yield return WalkTo(new Vector3(0,.95f,.5f)); yield return ClickAt(new Vector3(1.25f,1.5f,1.82f));
+   yield return WalkTo(new Vector3(0,.95f,.5f));
+   yield return VerifyHoverColor("Call", changes:true);
+   yield return ClickAt(new Vector3(1.25f,1.5f,1.82f));
    yield return WaitState("Boarding"); yield return WaitForDoors(); yield return WalkTo(CabinStandingPoint);
    if(closeWithoutFloor)
    {
@@ -422,16 +534,25 @@ namespace GraduationProject.Tests
     yield return ClickAt(Control("SideRightClose")); yield return WaitState("Boarding"); yield return WaitForDoors();
     Assert.That(DoorOpen(),Is.False);
    }
+   yield return VerifyHoverColor("Floor8", changes:true);
    yield return ClickAt(Control("Floor8"));
+   if (fullStory && CapturePlay001UIEnabled) yield return CaptureCabinTravel();
    if(fullStory) { yield return WaitState("Travelling"); yield return ClickEmergencyInTravel(story,true); }
    yield return WaitState("Arrived");
+   if (fullStory && CapturePlay001UIEnabled)
+   {
+    yield return Aim(new Vector3(0f,1.63f,2.1f));
+    yield return CapturePlay001UI("cabin-arrived.png");
+   }
    yield return Aim(new Vector3(0,1.6f,-10)); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"06-normal-corridor.png"));
    if(closeWithoutFloor)
    {
     File.WriteAllText(Path.Combine(evidence,"context.txt"),"Homecoming: manual close without destination, hold, open, close, select 8, normal arrival. Synthetic Input System -> Raycast -> click; no gameplay calls or teleport. "+Screen.width+"x"+Screen.height);
     yield return null; yield break;
    }
-   yield return WalkTo(new Vector3(0,.95f,-10.7f)); yield return ClickAt(new Vector3(0,1.35f,-11.85f));
+   yield return WalkTo(new Vector3(0,.95f,-10.7f));
+   yield return VerifyHomeDoorMarker("HomeDoor");
+   yield return ClickAt(new Vector3(0,1.35f,-11.85f));
    if(fullStory)
    {
     bool NightTitleShowing() => UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None)
@@ -991,7 +1112,7 @@ namespace GraduationProject.Tests
     Assert.That(audioSource.transform.position.z,Is.LessThan(2),"Voice originates outside the closed door");
     Assert.That((bool)elevator.GetType().GetProperty("IsDoorOpen").GetValue(elevator),Is.False);
     Assert.That((int)Find("FloorIndicator").GetType().GetProperty("CurrentDisplayedFloor").GetValue(Find("FloorIndicator")),Is.LessThanOrEqualTo(8),"Provocation must not imitate Hijack floor drift");
-    Assert.That((bool)Find("CabinInformationDisplay").GetType().GetProperty("IsShowingAnnouncement").GetValue(Find("CabinInformationDisplay")),Is.False,"Voice does not replace the physical monitor announcement");
+    Assert.That(CampaignSaveTests.Field<TMPro.TMP_Text>(Find("BeatStateMachine"), "announcementSubtitle").text, Is.Empty);
     yield return new WaitForSeconds(.2f);
     Assert.That(audioSource.timeSamples,Is.GreaterThan(0));
     if(scenario==0)

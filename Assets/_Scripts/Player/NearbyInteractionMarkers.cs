@@ -67,7 +67,8 @@ public sealed class NearbyInteractionMarkers : MonoBehaviour
             bool visible = canShow && item.target != null && item.target.isActiveAndEnabled &&
                 item.collider != null && item.collider.enabled && view != null;
             bool available = visible && (!item.target.TryGetComponent<EntranceControl>(out var entrance) || entrance.Available);
-            Vector3 point = visible ? item.collider.bounds.center : Vector3.zero;
+            var anchor = visible ? item.target.MarkerAnchor : null;
+            Vector3 point = visible ? (anchor != null ? anchor.position : item.collider.bounds.center) : Vector3.zero;
             bool inRange = false;
             if (visible)
             {
@@ -80,8 +81,9 @@ public sealed class NearbyInteractionMarkers : MonoBehaviour
             bool focused = raycaster.CurrentTarget != null && (raycaster.CurrentTarget == item.target ||
                 (item.keypad != null && raycaster.CurrentTarget.transform.parent == item.keypad));
             // Pin to the physical object, never smooth camera tracking (which creates screen-space lag).
-            if (visible) point = item.keypad != null ? item.keypad.TransformPoint(new Vector3(0, .49f, -.05f)) :
-                point + Vector3.up * (item.compact ? 0 : item.collider.bounds.extents.y);
+            if (visible && anchor == null)
+                point = item.keypad != null ? item.keypad.TransformPoint(new Vector3(0, .49f, -.05f)) :
+                    point + Vector3.up * (item.compact ? 0 : item.collider.bounds.extents.y);
             Vector3 screen = visible ? view.WorldToScreenPoint(point) : Vector3.zero;
             visible &= screen.z > 0 && screen.x >= 0 && screen.x <= Screen.width && screen.y >= 0 && screen.y <= Screen.height;
             // Occlusion, menus and disabled targets hide immediately; proximity/availability fade out.

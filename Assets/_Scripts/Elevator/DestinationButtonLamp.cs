@@ -10,8 +10,14 @@ public sealed class DestinationButtonLamp : MonoBehaviour
     {
         if(rim==null || elevator==null) return;
         original=rim.sharedMaterial;
-        lightMaterial=new Material(Shader.Find("Universal Render Pipeline/Unlit"));
-        lightMaterial.SetColor("_BaseColor",new Color(1f,.46f,.075f));
+        lightMaterial=CreateLitMaterial();
+    }
+
+    internal static Material CreateLitMaterial()
+    {
+        var material = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+        material.SetColor("_BaseColor", new Color(1f, .46f, .075f));
+        return material;
     }
     private void LateUpdate()
     {

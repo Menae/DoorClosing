@@ -207,6 +207,7 @@ namespace GraduationProject.Tests
             Assert.That(EncounterState(), Is.EqualTo("Diagnosis"), "Crossing 803 is safe");
             yield return WalkTo(new Vector3(0, .95f, -10.7f));
             Assert.That(EncounterState(), Is.EqualTo("Diagnosis"));
+            yield return VerifyHomeDoorMarker("MovingHomeDoor");
             yield return ClickAt(Control("MovingHomeDoor"));
             yield return Until(() => EncounterState() == "Grace", "only touching 805 starts grace");
             Assert.That(CampaignSaveTests.Field<TMP_Text>(set, "number").text, Is.EqualTo("305"));
@@ -214,35 +215,14 @@ namespace GraduationProject.Tests
             yield return Until(() => State == "WaitingForCall" && !OtherHomeShowing(), "second mistake restarts the night");
         }
 
-        [UnityTest, Category(SlowCategory)]
-        public IEnumerator OtherHome_FirstNightArrivalNotice()
+        [UnityTest]
+        public IEnumerator Homecoming_CabinNoticeRemovedAndLaterNoticesRetained()
         {
-            yield return LoadSavedNight(1);
-            yield return BoardCabin();
-            var board = GameObject.Find("Building/CabinFittings/ArrivalFloorNotice");
-            Assert.That(board, Is.Not.Null);
-            yield return Aim(board.transform.position);
-            var heading = board.transform.Find("Heading").GetComponent<TMP_Text>();
-            var body = board.transform.Find("Body").GetComponent<TMP_Text>();
-            Assert.That(heading.text, Is.EqualTo("ご利用の皆さまへ"));
-            Assert.That(body.text.Replace("\n", ""), Is.EqualTo("お降りの際は、表示が『8』であることをお確かめください"));
-            var paper = board.transform.Find("Paper").GetComponent<MeshFilter>();
-            var sheet = paper.sharedMesh.bounds;
-            float headingBottom = 0f;
-            foreach (var label in new[] { heading, body })
-            {
-                label.ForceMeshUpdate();
-                var ink = label.textBounds;
-                var low = paper.transform.InverseTransformPoint(label.transform.TransformPoint(ink.min));
-                var high = paper.transform.InverseTransformPoint(label.transform.TransformPoint(ink.max));
-                Assert.That(low.x, Is.GreaterThanOrEqualTo(sheet.min.x));
-                Assert.That(low.y, Is.GreaterThanOrEqualTo(sheet.min.y));
-                Assert.That(high.x, Is.LessThanOrEqualTo(sheet.max.x));
-                Assert.That(high.y, Is.LessThanOrEqualTo(sheet.max.y));
-                if (label == heading) headingBottom = low.y;
-                else Assert.That(high.y, Is.LessThan(headingBottom), "Body must clear the heading");
-            }
-            yield return CaptureOtherHome("05-first-night-notice.png");
+            yield return LoadPersistentScene();
+            var cabin = GameObject.Find("Building/CabinFittings").transform;
+            Assert.That(cabin.Find("ArrivalFloorNotice"), Is.Null);
+            Assert.That(cabin.Find("OverloadNotice"), Is.Not.Null);
+            Assert.That(cabin.Find("EntrapmentNotice"), Is.Not.Null);
         }
 
         [UnityTest, Category(SlowCategory)]

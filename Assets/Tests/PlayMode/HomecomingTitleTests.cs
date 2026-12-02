@@ -15,23 +15,24 @@ namespace GraduationProject.Tests
         private const string TitleSkipControl = "タイトル演出をスキップ";
         private const string TitleCopy = "ドアが閉まります";
         private const string TitleCredit = "音声: VOICEVOX:冥鳴ひまり、VOICEVOX:白上虎太郎";
-        private const string TitleCaptureFolder = "artifacts/captures/TITLE-001";
+        private const string TitleCaptureFolder = "artifacts/captures/PLAY-001/ui";
         private bool TitleOpening => CampaignSaveTests.Field<bool>(demo, "titleOpening");
         private Component TitleShot => CampaignSaveTests.Field<Component>(demo, "titleShot");
         private static bool CaptureTitleEvidence => SessionState.GetBool("TITLE-001.Capture", false);
         private double TitleShotStarted => CampaignSaveTests.Field<double>(TitleShot, "shotStarted");
+        private CanvasGroup TitleCard => CampaignSaveTests.Field<CanvasGroup>(demo, "titleCard");
 
         [UnityTest]
-        public IEnumerator Homecoming_TitleSettingsReturnKeepsClosedDoorsAndCredit()
+        public IEnumerator Homecoming_TitleSettingsReturnKeepsClosedDoorsAndFullCard()
         {
             yield return LoadPersistentScene();
             yield return Until(() => !TitleOpening, "the title shot closes naturally", 6);
-            Assert.That(TitleShot.GetComponent<AudioSource>().isPlaying, Is.True);
+            Assert.That(TitleShot.GetComponent<AudioSource>(), Is.Null);
             yield return VerifyTitleSettingsReturn("main-menu.png");
         }
 
         [UnityTest]
-        public IEnumerator Exhibition_TitleSettingsReturnKeepsClosedDoorsAndCredit()
+        public IEnumerator Exhibition_TitleSettingsReturnKeepsClosedDoorsAndFullCard()
         {
             SessionState.SetBool(ExhibitionPreviewKey, true);
             try
@@ -62,8 +63,9 @@ namespace GraduationProject.Tests
             foreach (var (door, visual) in new[] { ("leftDoor", "leftVisual"), ("rightDoor", "rightVisual") })
                 Assert.That(CampaignSaveTests.Field<Transform>(TitleShot, visual).localPosition,
                     Is.EqualTo(CampaignSaveTests.Field<Transform>(TitleShot, door).localPosition));
-            Assert.That(TitleShot.GetComponent<AudioSource>().isPlaying, Is.False);
-            Assert.That(HasExhibitionText(TitleCredit), Is.True);
+            Assert.That(TitleShot.GetComponent<AudioSource>(), Is.Null);
+            Assert.That(HasExhibitionText(TitleCredit), Is.False);
+            Assert.That(TitleCard.alpha, Is.EqualTo(1f));
             Assert.That(UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Select(b => b.name),
                 Does.Contain("はじめる").And.Not.Contain(TitleSkipControl));
         }
@@ -84,7 +86,8 @@ namespace GraduationProject.Tests
             Assert.That(Flag("IsPaused"), Is.True, "The skip click does not start the run.");
             Assert.That(original.localPosition, Is.EqualTo(pose));
             Assert.That(copy.localPosition, Is.EqualTo(pose));
-            Assert.That(TitleShot.GetComponent<AudioSource>().isPlaying, Is.False);
+            Assert.That(TitleShot.GetComponent<AudioSource>(), Is.Null);
+            Assert.That(TitleCard.alpha, Is.EqualTo(1f));
             if (CaptureTitleEvidence) yield return CaptureGameViewEvidence("03-main-menu.png", TitleCaptureFolder);
             yield return AssertTitleStartsZero();
             Assert.That(original.localPosition, Is.EqualTo(pose));
@@ -104,6 +107,7 @@ namespace GraduationProject.Tests
                 yield return Escape();
                 Assert.That(TitleOpening, Is.False);
                 Assert.That(HasExhibitionText(TitleCopy), Is.True);
+                Assert.That(TitleCard.alpha, Is.EqualTo(1f));
                 AssertExhibitionTitle();
                 if (CaptureTitleEvidence) yield return CaptureGameViewEvidence("04-exhibition-menu.png", TitleCaptureFolder);
                 yield return AssertTitleStartsZero();
@@ -122,16 +126,29 @@ namespace GraduationProject.Tests
             var opened = copy.localPosition;
             var closed = original.localPosition;
             double start = CampaignSaveTests.Field<double>(TitleShot, "shotStarted");
-            yield return Until(() => copy.localPosition.x > Mathf.Lerp(opened.x, closed.x, .25f),
-                "the title leaf slides", 6);
+            yield return Until(() => Time.unscaledTimeAsDouble - start >= .75, "open hold", 2);
+            Assert.That(TitleCard.alpha, Is.Zero);
+            Assert.That(copy.localPosition, Is.EqualTo(opened));
+            yield return Until(() => TitleCard.alpha >= .25f, "title begins fading at the start of closing", 3);
+            double closingAge = Time.unscaledTimeAsDouble - start - 1d;
+            Assert.That(TitleCard.alpha, Is.EqualTo(Mathf.Clamp01((float)closingAge / 1.5f)).Within(.04f));
+            Assert.That(TitleCard.alpha, Is.LessThan(1f));
             Assert.That(TitleOpening && copy.localPosition.x < closed.x, Is.True);
             Assert.That(original.localPosition, Is.EqualTo(closed));
-            if (CaptureTitleEvidence) yield return CaptureGameViewEvidence("01-doors-closing.png", TitleCaptureFolder);
+            if (CaptureTitleEvidence) yield return CaptureGameViewEvidence("title-fading.png", TitleCaptureFolder);
+            yield return Until(() => TitleCard.alpha == 1f, "the card reaches full opacity", 3);
+            Assert.That(Time.unscaledTimeAsDouble - start, Is.InRange(2.49, 2.85));
+            Assert.That(copy.localPosition.x, Is.LessThan(closed.x), "The doors continue closing after the fade");
             yield return Until(() => !TitleOpening, "the title doors fully close", 6);
             Assert.That(Time.unscaledTimeAsDouble - start, Is.GreaterThanOrEqualTo(4.39));
             Assert.That(copy.localPosition, Is.EqualTo(closed));
             Assert.That(HasExhibitionText(TitleCopy), Is.True);
-            Assert.That(TitleShot.GetComponent<AudioSource>().isPlaying, Is.True);
+            Assert.That(TitleShot.GetComponent<AudioSource>(), Is.Null);
+            Assert.That(HasExhibitionText(TitleCredit), Is.False);
+            var credits = CampaignSaveTests.Field<System.Array>(Find("HomecomingCredits"), "pages");
+            var voices = credits.Cast<object>().Select(p => CampaignSaveTests.Field<string>(p, "body"))
+                .Single(body => body.Contains("VOICEVOX:"));
+            Assert.That(voices, Does.Contain("VOICEVOX:冥鳴ひまり").And.Contain("VOICEVOX:白上虎太郎"));
             Assert.That(UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
                 .Select(button => button.name), Does.Contain("はじめる"));
             Assert.That(StoryInt(Find("HomecomingCampaign"), "CurrentNight"), Is.Zero);
@@ -146,8 +163,8 @@ namespace GraduationProject.Tests
             Assert.That(camera.enabled, Is.False);
             Assert.That(CampaignSaveTests.Field<Camera>(TitleShot, "titleCamera").enabled, Is.True);
             Assert.That(CampaignSaveTests.Field<Canvas>(TitleShot, "gameplayHud").enabled, Is.False);
-            Assert.That(HasExhibitionText(TitleCopy), Is.False);
-            var activeButtons = UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Select(b => b.name);
+            Assert.That(TitleCard.alpha, Is.Zero);
+            var activeButtons = UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Where(b => b.IsInteractable()).Select(b => b.name);
             Assert.That(activeButtons, Does.Contain(TitleSkipControl).And.Not.Contain("はじめる"));
         }
 
@@ -178,7 +195,7 @@ namespace GraduationProject.Tests
             Assert.That(CampaignSaveTests.Field<Camera>(TitleShot, "titleCamera").enabled, Is.False);
             Assert.That(CampaignSaveTests.Field<Behaviour>(TitleShot, "grade").enabled, Is.False);
             Assert.That(CampaignSaveTests.Field<Canvas>(TitleShot, "gameplayHud").enabled, Is.True);
-            Assert.That(TitleShot.GetComponent<AudioSource>().isPlaying, Is.False);
+            Assert.That(TitleShot.GetComponent<AudioSource>(), Is.Null);
         }
     }
 }

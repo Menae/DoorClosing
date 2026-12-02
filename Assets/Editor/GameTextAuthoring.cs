@@ -115,10 +115,8 @@ namespace GraduationProject.EditorTools
                 Group("04_設定画面").Add("settings.off", "上下反転：無効", "オフ");
             }
             var dynamic = Group("05_案内・怪異・階数");
-            var cabin = One<CabinInformationDisplay>();
             var run = One<RunManager>();
             var floor = One<FloorIndicator>();
-            dynamic.Add("cabin.standby", "かご内ご案内：待機中", Read(cabin, "standbyMessage", ""), View(cabin, "content"));
             dynamic.Add("floor.format", "現在階の表示書式", Read(floor, "displayFormat", "{0}"));
             dynamic.Add("run.clear", "帰宅時の表示", Read(run, "clearMessage", "帰宅しました"), View(run, "nightClearText"));
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefab/Anomalies/Standin_Provocation.prefab");
@@ -129,7 +127,7 @@ namespace GraduationProject.EditorTools
             dynamic.Add("lure.broken", "偽廊下の表札：正体判明後", "7#8");
             dynamic.Add("normal.plate", "通常到着の表札（表札を使用する構成のみ）", "703");
             var excluded = new System.Collections.Generic.HashSet<TMP_Text>();
-            foreach (var c in components.Where(c => c is FloorIndicator || c is CabinInformationDisplay || c is RunManager))
+            foreach (var c in components.Where(c => c is FloorIndicator || c is RunManager || c is BeatStateMachine))
             {
                 var so = new SerializedObject(c); var prop = so.GetIterator();
                 while (prop.Next(true)) if (prop.propertyType == SerializedPropertyType.ObjectReference && prop.objectReferenceValue is TMP_Text text) excluded.Add(text);

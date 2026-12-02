@@ -23,7 +23,6 @@ namespace GraduationProject.EditorTools
             if (machine.GetComponent<OtherHomePresentation>() || AssetDatabase.LoadMainAssetAtPath("Assets/Data/other_home_5.asset"))
                 throw new InvalidOperationException("SYS-004 already authored.");
             PlaceLandingSign(floor);
-            var cabin = GameObject.Find("Building/CabinFittings").transform;
             var story = Object.FindFirstObjectByType<HomecomingCampaign>();
             var tv = Clip("OtherHomeTV");
             var kitchen = Clip("OtherHomeKitchen");
@@ -60,17 +59,6 @@ namespace GraduationProject.EditorTools
                     nights.GetArrayElementAtIndex(i).FindPropertyRelative("otherHomeChance").floatValue = .35f;
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
-            var board = Object.Instantiate(cabin.Find("OverloadNotice").gameObject, cabin);
-            board.name = "ArrivalFloorNotice";
-            board.transform.SetLocalPositionAndRotation(new Vector3(.786f, 1.66f, 2.92f), Quaternion.Euler(0, 90, 0));
-            var text = story.GetComponent<GameTextCollection>();
-            text.Add("cabin.floor_notice_title", "1夜からの降車案内・見出し", "ご利用の皆さまへ",
-                board.transform.Find("Heading").GetComponent<TMP_Text>());
-            text.Add("cabin.floor_notice_body", "1夜からの降車案内・本文", "お降りの際は、\n表示が『8』であることを\nお確かめください",
-                board.transform.Find("Body").GetComponent<TMP_Text>());
-            text.Apply();
-            EditorUtility.SetDirty(text);
-            Bind(Object.FindFirstObjectByType<OverloadPresentation>(), "floorNotice", board);
             EditorSceneManager.MarkSceneDirty(scene);
             AssetDatabase.SaveAssets();
             if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Failed to save Homecoming.");

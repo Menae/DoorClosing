@@ -93,8 +93,8 @@ public sealed partial class DemoSession : MonoBehaviour
         if (run.LocksGameplayForDeath) return;
         if (titleOpening)
         {
-            if (AnyKeyPressed(Keyboard.current)) FinishTitleOpening(false);
-            else if (titleShot.AdvanceShot()) FinishTitleOpening(true);
+            if (AnyKeyPressed(Keyboard.current) || titleShot.AdvanceShot()) FinishTitleOpening();
+            else SetTitleFade(Mathf.Clamp01(titleShot.SecondsSinceClosingStarted / 1.5f));
             return;
         }
         if (exhibition != null && TickExhibition()) return;
