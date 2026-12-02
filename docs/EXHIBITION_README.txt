@@ -52,6 +52,8 @@ Mac: ~/Library/Application Support/DefaultCompany/Homecoming Exhibition/Exhibiti
 ゲームが固まったら、Macは Cmd＋Option＋Esc、Windowsはタスクマネージャーで
 ゲーム本体を強制終了します。起動ファイルが動いていれば、上の再起動条件に従って起動し直します。
 「5 times within 2 minutes」で止まったら、Player.logなどで原因を確認し、起動ファイルを開き直します。
+Player.logの場所: Windows は %USERPROFILE%\AppData\LocalLow\DefaultCompany\Homecoming Exhibition\Player.log、
+Mac は ~/Library/Logs/DefaultCompany/Homecoming Exhibition/Player.log です。
 Macでは、停止したランチャーのターミナルウィンドウを閉じてから開き直します。
 
 操作
