@@ -6,7 +6,7 @@ public sealed class OverloadPresentation : MonoBehaviour
     [SerializeField] private GameObject litLegend;
     [SerializeField] private AudioSource buzzer;
     [SerializeField] private AudioSource footsteps;
-    [SerializeField] private AudioClip[] stepClips;
+    [SerializeField, AudioLabel("降りていく足音"), Tooltip("満員のかごから出ていく足音を順番に再生する。")] private AudioClip[] stepClips;
     [SerializeField] private GameObject[] wetPrints;
     [SerializeField] private ShaftWindowPresentation shaft;
     [SerializeField] private GameObject notice;
@@ -14,7 +14,8 @@ public sealed class OverloadPresentation : MonoBehaviour
 
     private static readonly float[] SingleSteps = { .54f, .64f, .75f, .87f };
     private static readonly float[] SeveralSteps = { .17f, .23f, .31f, .40f, .46f, .52f, .62f, .69f, .76f, .83f, .91f };
-    private AudioClip buzzerClip;
+    [SerializeField, AudioLabel("満員ブザー"), Tooltip("満員表示と同時に鳴らす連続ブザー。")]
+    private AudioClip buzzerSound;
     private Vector3 stepOrigin;
     private float[] stepSchedule;
     private int playedSteps;
@@ -25,8 +26,7 @@ public sealed class OverloadPresentation : MonoBehaviour
     private void Awake()
     {
         stepOrigin = footsteps.transform.localPosition;
-        buzzerClip = GeneratedTone.CreateOverloadBuzzer();
-        buzzer.clip = buzzerClip;
+        buzzer.clip = buzzerSound;
     }
 
     private void Update()
@@ -97,10 +97,5 @@ public sealed class OverloadPresentation : MonoBehaviour
     private void GrowPrints(int count)
     {
         if (count > printCount) ShowPrints(Mathf.Min(count, wetPrints.Length));
-    }
-
-    private void OnDestroy()
-    {
-        if (buzzerClip != null) Destroy(buzzerClip);
     }
 }

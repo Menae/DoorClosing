@@ -24,7 +24,10 @@ public class LureAnomaly : AnomalyBehaviour
     private ReflectionProbe wetReflection;
     private MaterialPropertyBlock wetProperties;
     private AudioSource wetSplash;
-    private AudioClip splashClip;
+    [SerializeField, AudioLabel("バケツの水"), Tooltip("濡れた廊下で背後から聞こえる水音。")]
+    private AudioClip bucketSound;
+    [SerializeField, AudioLabel("廊下の機械音"), Tooltip("正体が見えたとき、廊下の向こうで鳴るうなり。")]
+    private AudioClip revealSound;
 
     internal bool IsWet => wetSurface != null;
 
@@ -155,7 +158,6 @@ public class LureAnomaly : AnomalyBehaviour
     {
         if (presentation != null) presentation.Restore(this);
         if (footsteps != null) footsteps.ClearWetFloor(this);
-        if (splashClip != null) Destroy(splashClip);
         if (generatedRevealClip != null) Destroy(generatedRevealClip);
         base.OnDestroy();
     }
@@ -174,8 +176,7 @@ public class LureAnomaly : AnomalyBehaviour
             wetSplash.volume = .62f;
             wetSplash.minDistance = 1.35f;
             wetSplash.maxDistance = 9f;
-            splashClip = GeneratedTone.CreateWaterSplash(bucket: true);
-            wetSplash.clip = splashClip;
+            wetSplash.clip = bucketSound;
         }
         wetSplash.transform.position = player.position - player.forward;
         wetSplash.Play();
@@ -248,8 +249,9 @@ public class LureAnomaly : AnomalyBehaviour
             revealDrone.spatialBlend = 0.65f;
             revealDrone.volume = 0.28f;
             revealDrone.pitch = 0.65f;
-            generatedRevealClip = GeneratedTone.CreateMechanicalLoop("LureTrialRevealDrone");
-            revealDrone.clip = generatedRevealClip;
         }
+        if (revealSound != null) revealDrone.clip = revealSound;
+        else if (revealDrone.clip == null)
+            revealDrone.clip = generatedRevealClip = GeneratedTone.CreateMechanicalLoop("LureTrialRevealDrone");
     }
 }

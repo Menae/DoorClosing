@@ -33,3 +33,5 @@ https://virvoxproject.wixsite.com/official/voicevox%E3%81%AE%E5%88%A9%E7%94%A8%E
 フォントおよび Unity のプリミティブで制作。扉の隙間の壁は
 VIS-005 の昇降路用アトラスからコンクリート部分を使用し、SYS003ShaftConcrete の
 材質設定と非常灯の漏れ光で仕上げた。
+
+PLAY-003で停止・シャフト・ハッチ・呼出の効果音を置き換え。録音の出典と加工は PLAY-003-sfx.md を参照。

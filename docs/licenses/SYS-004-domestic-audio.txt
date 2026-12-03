@@ -5,3 +5,5 @@ OtherHomeTV.wav と OtherHomeKitchen.wav は tools/art/make_other_home_audio.py 
 台所は食器が当たる減衰音と、上がり框の奥で歩く靴下の足音を重ねた。
 録音・サンプル・音声合成サービス・第三者の声や台詞は使用していない。
 生成コードはAI補助で本作向けに作成。第三者素材のライセンス・クレジット条件はない。商用版へ同梱可能。
+
+PLAY-003でHomecomingの該当効果音を置き換え。録音の出典と加工は PLAY-003-sfx.md を参照。

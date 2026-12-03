@@ -14,6 +14,8 @@ public sealed class SpatialCabinPresentation : MonoBehaviour
     [SerializeField, Min(.1f)] private float riseSeconds = 3f;
     [SerializeField, Min(.1f)] private float revealSeconds = 1.4f;
 
+    [SerializeField, AudioLabel("天井のきしみ"), Tooltip("天井が上がっている間だけ繰り返す金属の音。")]
+    private AudioSource riseSpeaker;
     private Renderer[] originals;
     private CabinIndirectLight raisedSurfaces;
     private bool[] originalEnabled;
@@ -93,9 +95,12 @@ public sealed class SpatialCabinPresentation : MonoBehaviour
         for (float elapsed = 0; elapsed < seconds; elapsed += Time.deltaTime)
         {
             SetRise(Mathf.Lerp(start, target, Mathf.SmoothStep(0, 1, elapsed / seconds)));
+            if (CurrentRise > start && riseSpeaker != null && !riseSpeaker.isPlaying && !AudioListener.pause)
+                riseSpeaker.Play();
             yield return null;
         }
         SetRise(target);
+        if (riseSpeaker != null) riseSpeaker.Stop();
         motion = null;
     }
 
@@ -151,6 +156,7 @@ public sealed class SpatialCabinPresentation : MonoBehaviour
     {
         if (motion != null) StopCoroutine(motion);
         motion = null;
+        if (riseSpeaker != null) riseSpeaker.Stop();
     }
 
     internal void ApplyBrakeDescent(float progress) => SetRise(descentStart * (1f - progress * progress));
@@ -166,6 +172,7 @@ public sealed class SpatialCabinPresentation : MonoBehaviour
         if (raisedSurfaces != null) SetBrakeBlackout(false);
         if (motion != null) StopCoroutine(motion);
         motion = null;
+        if (riseSpeaker != null) riseSpeaker.Stop();
         if (ownsCeiling)
         {
             SetRise(0);

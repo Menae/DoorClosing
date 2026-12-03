@@ -24,6 +24,19 @@ public class ElevatorController : MonoBehaviour
     [SerializeField] private AudioSource travelLoopAudioSource;
     [SerializeField] private AudioSource doorAudioSource;
     [SerializeField] private AudioSource arrivalAudioSource;
+    [SerializeField, AudioLabel("閉まる扉"), Tooltip("かごの扉が閉まるときの摺動と戸当たり。")]
+    private AudioClip closeSound;
+    [SerializeField, AudioLabel("急ブレーキ"), Tooltip("暴走を止めたときの金属音。")]
+    private AudioClip brakeSound;
+    [SerializeField, AudioLabel("天井の降下音"), Tooltip("非常停止で天井が戻るときのきしみ。")]
+    private AudioClip ceilingMoveSound;
+    [SerializeField, AudioLabel("天井の着座音"), Tooltip("天井が元の位置に戻ったときの衝撃。")]
+    private AudioClip ceilingSeatSound;
+    [SerializeField, AudioLabel("拒否ブザー"), Tooltip("受け付けなかった操作の二拍のブザー。")]
+    private AudioClip rejectionSound;
+    [SerializeField, AudioLabel("4回目の停止音"), Tooltip("2秒の静寂に入る前の0.24秒の打音。")]
+    private AudioClip stopImpactSound;
+    private AudioClip openSound;
     private float driveVolume;
     private ElevatorTuning tuning;
     internal ElevatorTuning Tuning => tuning;
@@ -75,9 +88,10 @@ public class ElevatorController : MonoBehaviour
         if (tuning == null) tuning = FindFirstObjectByType<ElevatorTuning>();
         if (doorAudioSource != null)
         {
-            brakeImpact = GeneratedTone.CreateEntrapmentImpact("Emergency brake", .24f, .014f, 51f, .064f);
-            ceilingDescent = GeneratedTone.CreateCeilingDescent();
-            ceilingImpact = GeneratedTone.CreateEntrapmentImpact("Ceiling seat", .25f, .018f, 43f);
+            openSound = doorAudioSource.clip;
+            brakeImpact = brakeSound ?? GeneratedTone.CreateEntrapmentImpact("Emergency brake", .24f, .014f, 51f, .064f);
+            ceilingDescent = ceilingMoveSound ?? GeneratedTone.CreateCeilingDescent();
+            ceilingImpact = ceilingSeatSound ?? GeneratedTone.CreateEntrapmentImpact("Ceiling seat", .25f, .018f, 43f);
         }
         driveVolume = travelLoopAudioSource != null ? travelLoopAudioSource.volume : 0f;
         if (leftDoor != null)
@@ -101,22 +115,22 @@ public class ElevatorController : MonoBehaviour
         brakeShakeStarted = Time.time;
         brakeShakeActive = true;
         if (doorAudioSource == null) return;
-        doorAudioSource.PlayOneShot(brakeImpact, .58f);
-        if (descendingCeiling) doorAudioSource.PlayOneShot(ceilingDescent, .5f);
+        StopFeedback().PlayOneShot(brakeImpact, .9f);
+        if (descendingCeiling) StopFeedback().PlayOneShot(ceilingDescent, .65f);
     }
 
     internal void PlayCeilingImpact()
     {
         brakeShakeStarted = Time.time;
         brakeShakeActive = true;
-        if (doorAudioSource != null) doorAudioSource.PlayOneShot(ceilingImpact, .52f);
+        if (doorAudioSource != null) StopFeedback().PlayOneShot(ceilingImpact, .72f);
     }
 
     internal void PlayRejectedPress()
     {
         if (doorAudioSource == null) return;
-        rejectedPress ??= GeneratedTone.CreateRejectedPress();
-        StopFeedback().PlayOneShot(rejectedPress, .6f);
+        rejectedPress ??= rejectionSound ?? GeneratedTone.CreateRejectedPress();
+        StopFeedback().PlayOneShot(rejectedPress, .24f);
     }
 
     internal float PlayUnnecessaryStopImpact()
@@ -126,7 +140,7 @@ public class ElevatorController : MonoBehaviour
         brakeShakeActive = true;
         if (doorAudioSource != null)
         {
-            unnecessaryStopImpact ??= GeneratedTone.CreateEntrapmentImpact("Abrupt drive stop", seconds, .008f, 59f, .048f);
+            unnecessaryStopImpact ??= stopImpactSound ?? GeneratedTone.CreateEntrapmentImpact("Abrupt drive stop", seconds, .008f, 59f, .048f);
             StopFeedback().PlayOneShot(unnecessaryStopImpact, .85f);
         }
         return seconds;
@@ -140,17 +154,17 @@ public class ElevatorController : MonoBehaviour
         stopAudio = sound.AddComponent<AudioSource>();
         stopAudio.playOnAwake = false;
         stopAudio.spatialBlend = doorAudioSource.spatialBlend;
-        stopAudio.volume = .18f;
+        stopAudio.volume = .52f;
         return stopAudio;
     }
 
     private void OnDestroy()
     {
-        if (brakeImpact != null) Destroy(brakeImpact);
-        if (ceilingDescent != null) Destroy(ceilingDescent);
-        if (ceilingImpact != null) Destroy(ceilingImpact);
-        if (unnecessaryStopImpact != null) Destroy(unnecessaryStopImpact);
-        if (rejectedPress != null) Destroy(rejectedPress);
+        if (brakeImpact != null && brakeImpact != brakeSound) Destroy(brakeImpact);
+        if (ceilingDescent != null && ceilingDescent != ceilingMoveSound) Destroy(ceilingDescent);
+        if (ceilingImpact != null && ceilingImpact != ceilingSeatSound) Destroy(ceilingImpact);
+        if (unnecessaryStopImpact != null && unnecessaryStopImpact != stopImpactSound) Destroy(unnecessaryStopImpact);
+        if (rejectedPress != null && rejectedPress != rejectionSound) Destroy(rejectedPress);
     }
 
     private void Update()
@@ -329,7 +343,15 @@ public class ElevatorController : MonoBehaviour
             yield return MoveDoors(1f);
             yield break;
         }
-        if (doorAudioSource != null && hasDistance && duration > 0f) { if(tuning!=null) doorAudioSource.volume=0; doorAudioSource.Play(); }
+        if (doorAudioSource != null && hasDistance && duration > 0f)
+        {
+            bool slidingShut = leftDoor != null
+                ? (leftTarget - leftDoorClosedLocalPosition).sqrMagnitude < (leftStart - leftDoorClosedLocalPosition).sqrMagnitude
+                : closing;
+            doorAudioSource.clip = slidingShut && closeSound != null ? closeSound : openSound;
+            if (tuning != null) doorAudioSource.volume = 0;
+            doorAudioSource.Play();
+        }
 
         if (duration <= 0f || (!hasDistance && leftDoor != null && rightDoor != null))
         {

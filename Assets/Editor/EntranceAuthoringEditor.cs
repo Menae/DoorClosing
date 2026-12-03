@@ -12,8 +12,10 @@ public sealed class EntranceAuthoringEditor : Editor
         EditorGUILayout.PropertyField(serializedObject.FindProperty("doorTravel"), new GUIContent("片側の移動量（m）"));
         EditorGUILayout.PropertyField(serializedObject.FindProperty("keyVolume"), new GUIContent("キー操作音量"));
         EditorGUILayout.PropertyField(serializedObject.FindProperty("doorVolume"), new GUIContent("自動扉の動作音量"));
-        EditorGUILayout.PropertyField(serializedObject.FindProperty("keySound"), new GUIContent("キー操作音（空欄で内蔵音）"));
-        EditorGUILayout.PropertyField(serializedObject.FindProperty("doorSound"), new GUIContent("自動扉の動作音"));
+        EditorGUILayout.PropertyField(serializedObject.FindProperty("exhibitionDoorVolume"), new GUIContent("展示時の自動扉の音量"));
+        EditorGUILayout.PropertyField(serializedObject.FindProperty("keySound"));
+        EditorGUILayout.PropertyField(serializedObject.FindProperty("doorSound"));
+        EditorGUILayout.PropertyField(serializedObject.FindProperty("mailboxSound"));
         serializedObject.ApplyModifiedProperties();
         if (GUILayout.Button("操作盤の配置・大きさを選択"))
         {

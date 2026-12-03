@@ -202,6 +202,8 @@ public class NormalJourneyController : MonoBehaviour
                 ResponseEvaluator.Situation.Travel : ResponseEvaluator.Situation.ZeroTravel, action);
             if (State == JourneyState.EmergencyStopped &&
                 (response == ResponseEvaluator.Response.Stop || response == ResponseEvaluator.Response.StopAndExtend)) return;
+            if (response is ResponseEvaluator.Response.Stop or ResponseEvaluator.Response.StopAndExtend or
+                ResponseEvaluator.Response.Ring or ResponseEvaluator.Response.RingAndExtend) button?.PlayAcceptedClick();
             ApplyPanelResponse(response);
             return;
         }
@@ -209,7 +211,10 @@ public class NormalJourneyController : MonoBehaviour
         {
             if (action == PlayerAction.PressClose && elevator.DestinationSelected &&
                 elevator.IsDoorMoving && !elevator.LastCloseObstructed)
+            {
+                button?.PlayAcceptedClick();
                 elevator.LightCloseButton(button);
+            }
             return;
         }
         if (elevator.IsDoorMoving) return;
@@ -218,6 +223,9 @@ public class NormalJourneyController : MonoBehaviour
         {
             var response = ResponseEvaluator.Decide(FullStory && routeThroughEncounterRun ?
                 ResponseEvaluator.Situation.Home : ResponseEvaluator.Situation.ZeroHome, action);
+            if (response is ResponseEvaluator.Response.KeepOpen or ResponseEvaluator.Response.RetryArrival or
+                ResponseEvaluator.Response.Depart or ResponseEvaluator.Response.Ring or ResponseEvaluator.Response.RingAndExtend)
+                button?.PlayAcceptedClick();
             switch (response)
             {
                 case ResponseEvaluator.Response.KeepOpen: elevator.OpenDoors(); break;
@@ -239,16 +247,19 @@ public class NormalJourneyController : MonoBehaviour
 
         if (action == PlayerAction.PressOpen)
         {
+            button?.PlayAcceptedClick();
             elevator.OpenDoors();
             if (State == JourneyState.WaitingForCall) ChangeState(JourneyState.Boarding);
         }
         else if (State == JourneyState.Boarding && action == PlayerAction.PressFloor && floorNumber == 8 && IsBodyInside)
         {
+            button?.PlayAcceptedClick();
             elevator.SelectDestination(true);
             StartCoroutine(CloseAndTravel());
         }
         else if (action == PlayerAction.PressClose && State == JourneyState.Boarding)
         {
+            button?.PlayAcceptedClick();
             elevator.LightCloseButton(button);
             StartCoroutine(CloseWithoutDeparture());
         }

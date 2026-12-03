@@ -33,7 +33,16 @@ public sealed class OtherHomePresentation : MonoBehaviour
     private bool landingAudioStopped;
     private Transform approachingPassenger;
     private float warningDistance;
-    private AudioClip warningKnock, lockedClank, lockedSlam, invitationSlam;
+    [SerializeField, AudioLabel("扉のきしみ"), Tooltip("805が自分で動き始めるときの丁番の音。")]
+    private AudioClip ajarSound;
+    [SerializeField, AudioLabel("805の内側からの打音"), Tooltip("804に近づいた時に一度だけ強く扉を叩く音。")]
+    private AudioClip warningSound;
+    [SerializeField, AudioLabel("鍵の掛かった扉"), Tooltip("805の内側で取っ手と錠を揺する音。")]
+    private AudioClip latchSound;
+    [SerializeField, AudioLabel("重い衝突音"), Tooltip("5階で扉が急に開くときの衝撃。")]
+    private AudioClip heavySlamSound;
+    [SerializeField, AudioLabel("鋭い衝突音"), Tooltip("3階で扉が急に開くときの衝撃。")]
+    private AudioClip sharpSlamSound;
     private float revealAt, revealFromAngle;
     internal bool Showing => showing;
 
@@ -73,8 +82,7 @@ public sealed class OtherHomePresentation : MonoBehaviour
 
     internal void PlayLockedClank()
     {
-        lockedClank ??= GeneratedTone.CreateEntrapmentImpact("805 locked latch", .24f, .003f, 214f, .055f);
-        PlayImpact(lockedClank);
+        PlayImpact(latchSound);
     }
 
     internal IEnumerator OpenFatalDoor(PlayerLook playerLook)
@@ -83,15 +91,13 @@ public sealed class OtherHomePresentation : MonoBehaviour
         System.Action<float> turnView = null;
         if (beat.IsLockedOtherHome)
         {
-            lockedSlam ??= GeneratedTone.CreateEntrapmentImpact("805 heavy slam", .25f, .003f, 73f, .042f);
-            PlayImpact(lockedSlam);
+            PlayImpact(heavySlamSound);
             if (playerLook != null)
                 turnView = playerLook.CreateFocusTransition(entrance.transform.position + Vector3.up * 1.45f);
         }
         else
         {
-            invitationSlam ??= GeneratedTone.CreateEntrapmentImpact("805 sharp slam", .21f, .002f, 137f);
-            PlayImpact(invitationSlam);
+            PlayImpact(sharpSlamSound);
         }
 
         float startAngle = angle;
@@ -110,7 +116,7 @@ public sealed class OtherHomePresentation : MonoBehaviour
 
     private void PlayImpact(AudioClip clip)
     {
-        if (doorImpact == null) return;
+        if (doorImpact == null || clip == null) return;
         doorImpact.clip = clip;
         doorImpact.Play();
     }
@@ -122,6 +128,7 @@ public sealed class OtherHomePresentation : MonoBehaviour
         revealed = true;
         revealAt = Time.time;
         revealFromAngle = angle;
+        if (!landingAudioStopped && !beat.IsLockedOtherHome && angle < beat.OtherHome.ajarDegrees) PlayImpact(ajarSound);
         char floor = (char)('０' + beat.DisplayFloor);
         try { landingSign.text = string.Format(GameTextCollection.Get(this, RevealFloorTextKey, DefaultRevealFloorText), floor); }
         catch (System.FormatException) { landingSign.text = string.Format(DefaultRevealFloorText, floor); }
@@ -163,8 +170,7 @@ public sealed class OtherHomePresentation : MonoBehaviour
 
         approachingPassenger = null;
         abnormalNameplate.SetActive(true);
-        warningKnock ??= GeneratedTone.CreateEntrapmentImpact("805 warning knock", .28f, .006f, 60f);
-        PlayImpact(warningKnock);
+        PlayImpact(warningSound);
     }
 
     private void Update()
@@ -181,6 +187,7 @@ public sealed class OtherHomePresentation : MonoBehaviour
         float elapsed = Time.time - invitationStarted;
         if (elapsed < settings.firstInvitationSeconds) return;
         float target = elapsed < settings.finalInvitationSeconds ? settings.ajarDegrees : settings.finalDegrees;
+        if (!landingAudioStopped && angle == 0 && target > 0) PlayImpact(ajarSound);
         angle = Mathf.MoveTowards(angle, target, Time.deltaTime * 12f);
         ApplyOpening();
         if (!landingAudioStopped && !domesticSound.isPlaying && domesticSound.clip != null) domesticSound.Play();
@@ -232,13 +239,5 @@ public sealed class OtherHomePresentation : MonoBehaviour
         landingAudioStopped = true;
         if (doorImpact != null) doorImpact.Stop();
         if (domesticSound != null) domesticSound.Stop();
-    }
-
-    private void OnDestroy()
-    {
-        if (warningKnock != null) Destroy(warningKnock);
-        if (lockedClank != null) Destroy(lockedClank);
-        if (lockedSlam != null) Destroy(lockedSlam);
-        if (invitationSlam != null) Destroy(invitationSlam);
     }
 }

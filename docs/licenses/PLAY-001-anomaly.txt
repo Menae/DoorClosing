@@ -3,3 +3,5 @@ PLAY-001の仮音素材（2026-12-03）
 非常停止と天井の着地は GeneratedTone.CreateEntrapmentImpact で、低い正弦波と固定シードの低域ノイズを減衰させて合成した。非常停止には短い二打目がある。
 天井の降下は GeneratedTone.CreateCeilingDescent で、加速する低音とフィルターを通した固定シードのノイズを合成した。
 Unity内でAudioClipを生成する。外部音源・外部サービスの使用なし。再生レベルは既存の扉用AudioSourceから下げている。
+
+PLAY-003でHomecomingの該当効果音を置き換え。録音の出典と加工は PLAY-003-sfx.md を参照。

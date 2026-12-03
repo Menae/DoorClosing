@@ -17,6 +17,7 @@ public class InteractionRaycaster : MonoBehaviour
 
     private Interactable currentTarget;
     private Interactable pressedOpenTarget;
+    private bool openClickPlayed;
     private Interactable litPressTarget;
     internal Interactable CurrentTarget => currentTarget;
     internal float InteractionDistance => interactDistance;
@@ -62,8 +63,12 @@ public class InteractionRaycaster : MonoBehaviour
         if (mouse != null && mouse.leftButton.wasPressedThisFrame && mouse.leftButton.isPressed &&
             processedPressFrame != Time.frameCount && currentTarget != null && currentTarget.ActionType == PlayerAction.PressOpen)
             pressedOpenTarget = currentTarget;
-        if (pressedOpenTarget != null && beatStateMachine != null && !beatStateMachine.OpenHoldActive)
-            beatStateMachine.TryStartOpenHold();
+        if (pressedOpenTarget != null && beatStateMachine != null && !beatStateMachine.OpenHoldActive &&
+            beatStateMachine.TryStartOpenHold() && !openClickPlayed)
+        {
+            pressedOpenTarget.PlayAcceptedClick();
+            openClickPlayed = true;
+        }
         if (mouse == null || !mouse.leftButton.wasPressedThisFrame || processedPressFrame == Time.frameCount)
             return;
 
@@ -87,6 +92,7 @@ public class InteractionRaycaster : MonoBehaviour
     private void EndOpenHold()
     {
         pressedOpenTarget = null;
+        openClickPlayed = false;
         if (beatStateMachine != null) beatStateMachine.EndOpenHold();
     }
 

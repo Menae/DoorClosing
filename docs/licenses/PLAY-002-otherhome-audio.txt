@@ -4,3 +4,5 @@ Assets/_Scripts/Anomalies/OtherHomePresentation.cs から GeneratedTone.CreateEn
 44.1 kHz、モノラル。減衰する正弦波と固定シードのフィルタ済みノイズを重ねる。
 ドンは60 Hzの単打、ガタンは214 Hzの短い二打。5階のバタンは73 Hzの二打、3階のバンは137 Hzの単打。
 プロジェクト内の手続き生成音。外部素材、外部サービス、追加ライセンスなし。
+
+PLAY-003でHomecomingの該当効果音を置き換え。録音の出典と加工は PLAY-003-sfx.md を参照。

@@ -9,6 +9,8 @@ public class Interactable : MonoBehaviour
     [SerializeField] private PlayerAction actionType = PlayerAction.None;
     [SerializeField] private int floorNumber = -1;
     [SerializeField] private Feedback clickFeedback;
+    [SerializeField, AudioLabel("操作音"), Tooltip("押下・拒否・施錠の応答音。操作を受け付けたボタンは小さなクリック音を鳴らす。")]
+    private AudioClip feedbackSound;
 
     [Header("Hover Highlight")]
     [SerializeField] private Renderer[] targetRenderers;
@@ -41,6 +43,11 @@ public class Interactable : MonoBehaviour
         }
     }
 
+    internal void PlayAcceptedClick()
+    {
+        if (feedbackSound != null && !SoundOnly) PlayClickFeedback();
+    }
+
     internal void PlayClickFeedback()
     {
         if (feedbackAudio == null)
@@ -54,8 +61,10 @@ public class Interactable : MonoBehaviour
             feedbackAudio.minDistance = 1;
             feedbackAudio.maxDistance = 5;
             feedbackAudio.volume = clickFeedback == Feedback.RejectedButton ? .11f : .15f;
-            feedbackAudio.clip = clickFeedback == Feedback.RejectedButton
-                ? GeneratedTone.CreateRejectedPress() : GeneratedTone.CreateLockedDoorRattle();
+            feedbackAudio.clip = feedbackSound;
+            if (feedbackAudio.clip == null && SoundOnly)
+                feedbackAudio.clip = clickFeedback == Feedback.RejectedButton
+                    ? GeneratedTone.CreateRejectedPress() : GeneratedTone.CreateLockedDoorRattle();
         }
         feedbackAudio.Play();
     }
@@ -109,7 +118,7 @@ public class Interactable : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (feedbackAudio != null && feedbackAudio.clip != null) Destroy(feedbackAudio.clip);
+        if (feedbackAudio != null && feedbackAudio.clip != null && feedbackAudio.clip != feedbackSound) Destroy(feedbackAudio.clip);
         if (litRim != null) Destroy(litRim);
         if (runtimeMaterials == null) return;
         foreach (var material in runtimeMaterials)

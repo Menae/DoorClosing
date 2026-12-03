@@ -10,6 +10,8 @@ public class HijackAnomaly : AnomalyBehaviour
 
     [Header("Hijack")]
     [SerializeField] private AudioSource motor;
+    [SerializeField, AudioLabel("暴走のモーター"), Tooltip("暴走中のピッチ変化を掛ける巻上機の定常音。")]
+    private AudioClip motorSound;
     private ElevatorTuning tuning;
     private SpatialCabinPresentation spatialPresentation;
     private CabinPowerPresentation mountedPower;
@@ -233,6 +235,11 @@ public class HijackAnomaly : AnomalyBehaviour
         if (motor != null)
         {
             motor.pitch = pitch;
+            if (motorSound != null)
+            {
+                float level = tuning != null ? tuning.怪異の走行音 : originalMotorVolume;
+                motor.volume = level * Mathf.Lerp(.58f, 1f, Mathf.InverseLerp(pitchStart, pitchEnd, pitch));
+            }
         }
     }
 
@@ -259,6 +266,7 @@ public class HijackAnomaly : AnomalyBehaviour
     {
         if (motor != null)
         {
+            if (motorSound != null) motor.clip = motorSound;
             return;
         }
 
@@ -267,8 +275,7 @@ public class HijackAnomaly : AnomalyBehaviour
         motor.loop = true;
         motor.spatialBlend = 0.2f;
         motor.volume = 0.65f;
-        generatedMotorClip = GeneratedTone.CreateMechanicalLoop("HijackTrialMotor");
-        motor.clip = generatedMotorClip;
+        motor.clip = motorSound != null ? motorSound : (generatedMotorClip = GeneratedTone.CreateMechanicalLoop("HijackTrialMotor"));
     }
 
     private void StopRampRoutine()

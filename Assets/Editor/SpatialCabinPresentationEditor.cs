@@ -13,6 +13,7 @@ public sealed class SpatialCabinPresentationEditor : Editor
         Field("revealedRise", "誤操作・放置後の高さ（m）");
         Field("revealSeconds", "悪化時に伸びる秒数");
         EditorGUILayout.Space();
+        EditorGUILayout.PropertyField(serializedObject.FindProperty("riseSpeaker"));
         Field("movingCeiling", "移動する天井");
         Field("upperWalls", "伸びる上部壁");
         Field("visualRoot", "表示一式");

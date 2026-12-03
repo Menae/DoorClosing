@@ -3,3 +3,5 @@ SYS-002 満員表示・掲示・濡れた足跡・ブザー
 表示と掲示は Unity の既存の操作盤用ステンレス・表示窓と IvoryLaminate を再使用。操作盤の由来は VIS-003-panel.txt、かごの内装材は VIS-003-cabin-surfaces.txt。文字に使用した Noto Sans JP は SIL Open Font License 1.1（NotoSansJP-OFL.txt）。
 
 濡れた足跡は SYS002WetFootprint.shader の靴底の形と溝を数式で描画した本作用の素材。ブザーは GeneratedTone が合成する本作用の音。いずれも AI 支援で制作し、第三者素材は使っていない。降りていく足音は Footsteps.txt に記載の CC BY 4.0 素材を再使用。
+
+PLAY-003でブザーと足音を置き換え。録音の出典と加工は PLAY-003-sfx.md を参照。

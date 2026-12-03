@@ -165,3 +165,9 @@ MonoBehaviour:
   recoveredColor: {r: 0, g: 1, b: 0, a: 1}
   failedColor: {r: 0, g: 0, b: 0, a: 1}
   emissionIntensity: 1.5
+  preserveDiagnosisSurface: 0
+  motor: {fileID: 0}
+  motorSound: {fileID: 8300000, guid: 9b32df461f7a2cf45835e39fd6379315, type: 3}
+  rampSeconds: 20
+  pitchStart: 1
+  pitchEnd: 1.6

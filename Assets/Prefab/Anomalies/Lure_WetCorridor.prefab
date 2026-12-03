@@ -127,6 +127,8 @@ MonoBehaviour:
   hallwayRevealColor: {r: 0.25, g: 1, b: 0.35, a: 1}
   revealDrone: {fileID: 0}
   wetSurface: {fileID: 8800710109344145591}
+  bucketSound: {fileID: 8300000, guid: a0e760af047f26b4ba2a30286b65fac0, type: 3}
+  revealSound: {fileID: 0}
 --- !u!1 &8762052705971076496
 GameObject:
   m_ObjectHideFlags: 0

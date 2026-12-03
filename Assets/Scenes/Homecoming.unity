@@ -718,6 +718,7 @@ MonoBehaviour:
   actionType: 1
   floorNumber: -1
   clickFeedback: 0
+  feedbackSound: {fileID: 8300000, guid: 3410fa5a99947cb4a81351e8ac2b784a, type: 3}
   targetRenderers:
   - {fileID: 1880268786}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -3648,6 +3649,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 3
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 298259399}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -9870,6 +9872,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 2
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 1098223131}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -10095,6 +10098,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 3
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 2044492420}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -11235,6 +11239,7 @@ MonoBehaviour:
   actionType: 6
   floorNumber: -1
   clickFeedback: 2
+  feedbackSound: {fileID: 8300000, guid: 2348b221d95e9334eab9f815975af533, type: 3}
   targetRenderers:
   - {fileID: 174201562}
   hoverColor: {r: 1, g: 1, b: 1, a: 1}
@@ -11979,10 +11984,10 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: b5f9a1aa0908e864bae5aa0daffc66ea, type: 3}
+  m_Resource: {fileID: 8300000, guid: 7e88d84447b93a34a841109fb4bb695c, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 0
-  m_Pitch: 0.8
+  m_Pitch: 1
   Loop: 1
   Mute: 0
   Spatialize: 0
@@ -14997,6 +15002,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 2
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 1734406509}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -16311,6 +16317,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 9
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 553775757}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -22019,6 +22026,7 @@ MonoBehaviour:
   actionType: 1
   floorNumber: -1
   clickFeedback: 0
+  feedbackSound: {fileID: 8300000, guid: 3410fa5a99947cb4a81351e8ac2b784a, type: 3}
   targetRenderers:
   - {fileID: 1798804117}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -24493,6 +24501,7 @@ MonoBehaviour:
   actionType: 6
   floorNumber: -1
   clickFeedback: 0
+  feedbackSound: {fileID: 0}
   targetRenderers:
   - {fileID: 348166317}
   hoverColor: {r: 1, g: 1, b: 1, a: 1}
@@ -25336,6 +25345,7 @@ MonoBehaviour:
   actionType: 7
   floorNumber: -1
   clickFeedback: 0
+  feedbackSound: {fileID: 8300000, guid: 3410fa5a99947cb4a81351e8ac2b784a, type: 3}
   targetRenderers:
   - {fileID: 590128847}
   hoverColor: {r: 1, g: 1, b: 1, a: 1}
@@ -27063,6 +27073,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 5
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 1005699305}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -30054,7 +30065,7 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: 4542aad89408fd1409ddbdbbbe73eb5e, type: 3}
+  m_Resource: {fileID: 8300000, guid: 6033bef13078c5a43a76dadc5af27b6a, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 0.55
   m_Pitch: 1
@@ -30456,6 +30467,9 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 38079083028cd9f47be2a0a6039f155e, type: 3}
   - {fileID: 8300000, guid: c0b453844eff4124896b44ff2245642c, type: 3}
   - {fileID: 8300000, guid: 099013a8ee83b534491ae7735e7d1a16, type: 3}
+  stopSound: {fileID: 8300000, guid: 0f3ecaccdd7646b4e9ab084e901f62db, type: 3}
+  hatchSound: {fileID: 8300000, guid: c4c1b8f700cddae4f9c01fe93fb88d71, type: 3}
+  approachSound: {fileID: 8300000, guid: ae11242eacde8ec41bfb2d087be7cd29, type: 3}
 --- !u!4 &439227771
 Transform:
   m_ObjectHideFlags: 0
@@ -34591,6 +34605,7 @@ MonoBehaviour:
   actionType: 1
   floorNumber: -1
   clickFeedback: 0
+  feedbackSound: {fileID: 8300000, guid: 3410fa5a99947cb4a81351e8ac2b784a, type: 3}
   targetRenderers:
   - {fileID: 659372596}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -36176,10 +36191,10 @@ MonoBehaviour:
   buzzer: {fileID: 413144137}
   footsteps: {fileID: 1689915133}
   stepClips:
-  - {fileID: 8300000, guid: fb288f65d7cd71f46a417cc6aa53ea5f, type: 3}
-  - {fileID: 8300000, guid: 269c507426975564e9aee851a090e4c5, type: 3}
-  - {fileID: 8300000, guid: 3434217b7358c5b4c848eae4e75f3211, type: 3}
-  - {fileID: 8300000, guid: 9f8b999d93ea0bd4c904230a4b7ec195, type: 3}
+  - {fileID: 8300000, guid: ee1cd859dc3881e438f664529ed5754c, type: 3}
+  - {fileID: 8300000, guid: 3abd7081e8102b645b80227d8a9aedca, type: 3}
+  - {fileID: 8300000, guid: e808a06f8b9ddbe42a026d0393d30317, type: 3}
+  - {fileID: 8300000, guid: f1fc1842e0ac8cd438934e3c25ab933b, type: 3}
   wetPrints:
   - {fileID: 19813465}
   - {fileID: 98636886}
@@ -36194,6 +36209,7 @@ MonoBehaviour:
   shaft: {fileID: 98384733}
   notice: {fileID: 1267301240}
   campaign: {fileID: 1396851129}
+  buzzerSound: {fileID: 8300000, guid: 88e63617573988c44b0b4e88bd76407b, type: 3}
 --- !u!4 &514395688
 Transform:
   m_ObjectHideFlags: 0
@@ -36848,6 +36864,7 @@ MonoBehaviour:
   actionType: 6
   floorNumber: -1
   clickFeedback: 0
+  feedbackSound: {fileID: 0}
   targetRenderers:
   - {fileID: 524174109}
   hoverColor: {r: 0.36, g: 0.41, b: 0.37, a: 1}
@@ -37089,10 +37106,10 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: b5f9a1aa0908e864bae5aa0daffc66ea, type: 3}
+  m_Resource: {fileID: 8300000, guid: 504b802fca20da64fb4be81ac0b98ca0, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 0
-  m_Pitch: 0.8
+  m_Pitch: 1
   Loop: 1
   Mute: 0
   Spatialize: 0
@@ -41779,6 +41796,7 @@ MonoBehaviour:
   actionType: 6
   floorNumber: -1
   clickFeedback: 2
+  feedbackSound: {fileID: 8300000, guid: 2348b221d95e9334eab9f815975af533, type: 3}
   targetRenderers:
   - {fileID: 587305022}
   hoverColor: {r: 1, g: 1, b: 1, a: 1}
@@ -42815,6 +42833,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 5
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 2019497865}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -44306,6 +44325,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 8
   clickFeedback: 0
+  feedbackSound: {fileID: 8300000, guid: 3410fa5a99947cb4a81351e8ac2b784a, type: 3}
   targetRenderers:
   - {fileID: 1333385461}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -56628,6 +56648,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 7
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 777511201}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -57923,6 +57944,7 @@ MonoBehaviour:
   actionType: 3
   floorNumber: -1
   clickFeedback: 0
+  feedbackSound: {fileID: 8300000, guid: 3410fa5a99947cb4a81351e8ac2b784a, type: 3}
   targetRenderers:
   - {fileID: 422339312}
   hoverColor: {r: 0.82, g: 0.26, b: 0.18, a: 1}
@@ -58367,6 +58389,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 7
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 172056496}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -59861,6 +59884,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 6
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 421941539}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -62717,6 +62741,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 10
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 1414370360}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -63245,6 +63270,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 4
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 2044786241}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -65566,6 +65592,7 @@ Transform:
   - {fileID: 1958588256}
   - {fileID: 1766554685}
   - {fileID: 1585884362}
+  - {fileID: 1217588506}
   m_Father: {fileID: 1581441852}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &870268350
@@ -66800,6 +66827,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 4
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 611780}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -67444,6 +67472,7 @@ MonoBehaviour:
   actionType: 3
   floorNumber: -1
   clickFeedback: 0
+  feedbackSound: {fileID: 8300000, guid: 3410fa5a99947cb4a81351e8ac2b784a, type: 3}
   targetRenderers:
   - {fileID: 2092484716}
   hoverColor: {r: 0.82, g: 0.26, b: 0.18, a: 1}
@@ -70739,6 +70768,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 8
   clickFeedback: 0
+  feedbackSound: {fileID: 8300000, guid: 3410fa5a99947cb4a81351e8ac2b784a, type: 3}
   targetRenderers:
   - {fileID: 1422172787}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -73546,6 +73576,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 10
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 1158158535}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -81850,6 +81881,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 1
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 1736651057}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -88968,6 +89000,7 @@ MonoBehaviour:
   actionType: 2
   floorNumber: -1
   clickFeedback: 0
+  feedbackSound: {fileID: 8300000, guid: 3410fa5a99947cb4a81351e8ac2b784a, type: 3}
   targetRenderers:
   - {fileID: 2116512595}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -89867,6 +89900,135 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &1217588505
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1217588506}
+  - component: {fileID: 1217588507}
+  m_Layer: 0
+  m_Name: "\u30AC\u30E9\u30B9\u6249\u306E\u99C6\u52D5\u97F3"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1217588506
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1217588505}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 2.39, z: -5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 870027771}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!82 &1217588507
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1217588505}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 0
+  MinDistance: 1
+  MaxDistance: 8
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
 --- !u!1 &1217616352
 GameObject:
   m_ObjectHideFlags: 0
@@ -90574,6 +90736,7 @@ MonoBehaviour:
   actionType: 6
   floorNumber: -1
   clickFeedback: 2
+  feedbackSound: {fileID: 8300000, guid: 2348b221d95e9334eab9f815975af533, type: 3}
   targetRenderers:
   - {fileID: 1229000352}
   hoverColor: {r: 1, g: 1, b: 1, a: 1}
@@ -92603,6 +92766,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 9
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 54081320}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -95916,6 +96080,7 @@ MonoBehaviour:
   actionType: 6
   floorNumber: -1
   clickFeedback: 2
+  feedbackSound: {fileID: 8300000, guid: 2348b221d95e9334eab9f815975af533, type: 3}
   targetRenderers:
   - {fileID: 1312706690}
   hoverColor: {r: 1, g: 1, b: 1, a: 1}
@@ -96356,6 +96521,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 1
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 1949730858}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -97491,6 +97657,7 @@ MonoBehaviour:
   actionType: 2
   floorNumber: -1
   clickFeedback: 0
+  feedbackSound: {fileID: 8300000, guid: 3410fa5a99947cb4a81351e8ac2b784a, type: 3}
   targetRenderers:
   - {fileID: 1333070073}
   hoverColor: {r: 0.12, g: 0.24, b: 0.17, a: 1}
@@ -99853,6 +100020,7 @@ MonoBehaviour:
   actionType: 3
   floorNumber: -1
   clickFeedback: 0
+  feedbackSound: {fileID: 8300000, guid: 3410fa5a99947cb4a81351e8ac2b784a, type: 3}
   targetRenderers:
   - {fileID: 2122212566}
   hoverColor: {r: 0.82, g: 0.26, b: 0.18, a: 1}
@@ -101085,6 +101253,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 6
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 848660214}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -102134,6 +102303,12 @@ MonoBehaviour:
   travelLoopAudioSource: {fileID: 434873854}
   doorAudioSource: {fileID: 1683557925}
   arrivalAudioSource: {fileID: 1713831911}
+  closeSound: {fileID: 8300000, guid: a6db7aefa9a66fa45952e0207fecffd5, type: 3}
+  brakeSound: {fileID: 8300000, guid: cbd5d6d394d6c4f4890c029033a55ffb, type: 3}
+  ceilingMoveSound: {fileID: 8300000, guid: 7a42355d548fb8e4a82e5f47734ac641, type: 3}
+  ceilingSeatSound: {fileID: 8300000, guid: 2de49e87f6a38284983d8c34a10b962a, type: 3}
+  rejectionSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
+  stopImpactSound: {fileID: 8300000, guid: 71e42d0be6a874a48a028b9e134472aa, type: 3}
 --- !u!4 &1396851125
 Transform:
   m_ObjectHideFlags: 0
@@ -102366,6 +102541,10 @@ MonoBehaviour:
   twoRideDip: 0.78
   penaltyVolume: 0.5
   penaltyVolumeStep: 0.1
+  blackoutSound: {fileID: 8300000, guid: 29b4907b8d3d62c4c8947ecc040db31d, type: 3}
+  blackoutSpeaker: {fileID: 1840295391}
+  callSound: {fileID: 8300000, guid: 41872e2b7e70c5e44aca1771f0282976, type: 3}
+  penaltySound: {fileID: 8300000, guid: bd55b1674f3661c4da16a1214b8a63c5, type: 3}
 --- !u!114 &1396851131
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -102443,6 +102622,11 @@ MonoBehaviour:
   room804: {fileID: 842409289}
   abnormalNameplate: {fileID: 1024323296}
   doorImpact: {fileID: 1024323297}
+  ajarSound: {fileID: 8300000, guid: 3e6508a49744efc47bb064e3be256f2d, type: 3}
+  warningSound: {fileID: 8300000, guid: 383536a9742935849925cf9fb3731ef5, type: 3}
+  latchSound: {fileID: 8300000, guid: 1da05d760ff05c245b3431ceb322a264, type: 3}
+  heavySlamSound: {fileID: 8300000, guid: f3b4969c50784fb4aadb1f3c7ef86d2f, type: 3}
+  sharpSlamSound: {fileID: 8300000, guid: 4a4fb4b4ff21042438265918a5cbdcb7, type: 3}
 --- !u!1 &1397162818
 GameObject:
   m_ObjectHideFlags: 0
@@ -102659,8 +102843,11 @@ MonoBehaviour:
   doorSeconds: 1.6
   doorTravel: 1.08
   keyVolume: 0.035
-  keySound: {fileID: 0}
-  doorSound: {fileID: 8300000, guid: 025e0bdcfa0790643846a49fdcfb99c7, type: 3}
+  keySound: {fileID: 8300000, guid: ab6c7292db3ffbe48a436ea8271c8745, type: 3}
+  doorSound: {fileID: 8300000, guid: ecbd54471ef41c1448c5b0da47ae811a, type: 3}
+  mailboxSound: {fileID: 8300000, guid: ac9eaf0d0daa9e2489f959eb9ae55dd3, type: 3}
+  mailboxSpeaker: {fileID: 1937773467}
+  doorSpeaker: {fileID: 1217588507}
   doorVolume: 0.025
   exhibitionDoorVolume: 0.12
 --- !u!4 &1398037137
@@ -109171,6 +109358,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 4
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 461632940}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -110975,6 +111163,7 @@ MonoBehaviour:
   actionType: 5
   floorNumber: -1
   clickFeedback: 0
+  feedbackSound: {fileID: 0}
   targetRenderers:
   - {fileID: 1486909567}
   hoverColor: {r: 0.25, g: 0.3, b: 0.3, a: 1}
@@ -113810,11 +113999,17 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ApartmentFootsteps
   steps:
-  - {fileID: 8300000, guid: fb288f65d7cd71f46a417cc6aa53ea5f, type: 3}
-  - {fileID: 8300000, guid: 269c507426975564e9aee851a090e4c5, type: 3}
-  - {fileID: 8300000, guid: 3434217b7358c5b4c848eae4e75f3211, type: 3}
-  - {fileID: 8300000, guid: 9f8b999d93ea0bd4c904230a4b7ec195, type: 3}
-  ventilation: {fileID: 8300000, guid: b5f9a1aa0908e864bae5aa0daffc66ea, type: 3}
+  - {fileID: 8300000, guid: ee1cd859dc3881e438f664529ed5754c, type: 3}
+  - {fileID: 8300000, guid: 3abd7081e8102b645b80227d8a9aedca, type: 3}
+  - {fileID: 8300000, guid: e808a06f8b9ddbe42a026d0393d30317, type: 3}
+  - {fileID: 8300000, guid: f1fc1842e0ac8cd438934e3c25ab933b, type: 3}
+  concreteSteps:
+  - {fileID: 8300000, guid: e4f15e4b73467df4db3ce4c5b4a410de, type: 3}
+  - {fileID: 8300000, guid: 239f5bf6860a96a49a6edad5a0e4a0b3, type: 3}
+  - {fileID: 8300000, guid: 11438302a436b6141b0a1067d829e6ca, type: 3}
+  - {fileID: 8300000, guid: 01778cb29fd494d458ebefc80fe5f0a5, type: 3}
+  wetSound: {fileID: 8300000, guid: edf1286ab7878004088aa2a6eca8dd81, type: 3}
+  ventilation: {fileID: 8300000, guid: 8167d24145043714095798b1ee987ce2, type: 3}
 --- !u!114 &1526740531
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -115010,6 +115205,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 10
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 1092537097}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -115145,6 +115341,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 9
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 265086398}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -120060,6 +120257,7 @@ MonoBehaviour:
   actionType: 2
   floorNumber: -1
   clickFeedback: 0
+  feedbackSound: {fileID: 8300000, guid: 3410fa5a99947cb4a81351e8ac2b784a, type: 3}
   targetRenderers:
   - {fileID: 40829128}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -123390,6 +123588,7 @@ MonoBehaviour:
   actionType: 2
   floorNumber: -1
   clickFeedback: 0
+  feedbackSound: {fileID: 8300000, guid: 3410fa5a99947cb4a81351e8ac2b784a, type: 3}
   targetRenderers:
   - {fileID: 1442369478}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -125793,7 +125992,7 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: 025e0bdcfa0790643846a49fdcfb99c7, type: 3}
+  m_Resource: {fileID: 8300000, guid: 8e3b86622d81a6544bd3513ec5f9be4e, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 0.4
   m_Pitch: 1
@@ -126019,6 +126218,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 7
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 268505500}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -127887,7 +128087,7 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: 0de4be1c30b07b344975d93b6e61bf5d, type: 3}
+  m_Resource: {fileID: 8300000, guid: ecbc25535d48e894b8300ad4c6a269ce, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 0.35
   m_Pitch: 1
@@ -128866,6 +129066,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 8
   clickFeedback: 0
+  feedbackSound: {fileID: 8300000, guid: 3410fa5a99947cb4a81351e8ac2b784a, type: 3}
   targetRenderers:
   - {fileID: 51673301}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -133618,6 +133819,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 3
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 60205699}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -134651,6 +134853,7 @@ MonoBehaviour:
   actionType: 5
   floorNumber: -1
   clickFeedback: 0
+  feedbackSound: {fileID: 0}
   targetRenderers:
   - {fileID: 1798597854}
   hoverColor: {r: 0.25, g: 0.3, b: 0.3, a: 1}
@@ -135368,10 +135571,10 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: b5f9a1aa0908e864bae5aa0daffc66ea, type: 3}
+  m_Resource: {fileID: 8300000, guid: 7ae84a1b4359a014b93be8cd74e62f9d, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 0
-  m_Pitch: 0.8
+  m_Pitch: 1
   Loop: 1
   Mute: 0
   Spatialize: 0
@@ -136867,6 +137070,7 @@ GameObject:
   - component: {fileID: 1840295388}
   - component: {fileID: 1840295389}
   - component: {fileID: 1840295390}
+  - component: {fileID: 1840295391}
   m_Layer: 0
   m_Name: CeilingLight
   m_TagString: Untagged
@@ -137001,6 +137205,103 @@ MonoBehaviour:
   - {fileID: 2044783616}
   - {fileID: 1570971370}
   reflection: {fileID: 371643650}
+--- !u!82 &1840295391
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1840295386}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 0.33
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 0
+  MinDistance: 1
+  MaxDistance: 8
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
 --- !u!1 &1841503388
 GameObject:
   m_ObjectHideFlags: 0
@@ -138050,6 +138351,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 6
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 357236081}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -139730,7 +140032,7 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: b5f9a1aa0908e864bae5aa0daffc66ea, type: 3}
+  m_Resource: {fileID: 8300000, guid: 8167d24145043714095798b1ee987ce2, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 0
   m_Pitch: 1
@@ -142297,7 +142599,7 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: b5f9a1aa0908e864bae5aa0daffc66ea, type: 3}
+  m_Resource: {fileID: 8300000, guid: e4557c5b373384f4893569fbf6b84e0f, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 0
   m_Pitch: 0.65
@@ -144667,6 +144969,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 5
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 1898952382}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -145338,6 +145641,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1937773466}
+  - component: {fileID: 1937773467}
   m_Layer: 0
   m_Name: "805_\u6249\u30D2\u30F3\u30B8"
   m_TagString: Untagged
@@ -145370,6 +145674,103 @@ Transform:
   - {fileID: 26371906}
   m_Father: {fileID: 1412298190}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!82 &1937773467
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1937773465}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 0.24
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 0
+  MinDistance: 1
+  MaxDistance: 8
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
 --- !u!1 &1938604681
 GameObject:
   m_ObjectHideFlags: 0
@@ -145600,6 +146001,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 1
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 911551529}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -151334,6 +151736,7 @@ MonoBehaviour:
     listeningArea:
       m_Center: {x: 0, y: 1.5, z: -7.5}
       m_Extent: {x: 3.5, y: 1.5, z: 2.5}
+    concreteFootsteps: 0
     level: 0.4
   - label: "\u30DB\u30FC\u30EB\u306E\u63DB\u6C17\u53E3"
     environment: {fileID: 1581441852}
@@ -151341,6 +151744,7 @@ MonoBehaviour:
     listeningArea:
       m_Center: {x: 0, y: 1.5, z: -1.5}
       m_Extent: {x: 3.5, y: 1.5, z: 3.5}
+    concreteFootsteps: 0
     level: 0.4
   - label: "\u304B\u3054\u306E\u5929\u4E95"
     environment: {fileID: 1272322857}
@@ -151348,6 +151752,7 @@ MonoBehaviour:
     listeningArea:
       m_Center: {x: 0, y: 1.2, z: 2.85}
       m_Extent: {x: 0.8, y: 1.2, z: 0.75}
+    concreteFootsteps: 0
     level: 0.8
   - label: "\u5ECA\u4E0B\u306E\u8A2D\u5099\u5BA4"
     environment: {fileID: 1444219853}
@@ -151355,6 +151760,7 @@ MonoBehaviour:
     listeningArea:
       m_Center: {x: 0, y: 1.5, z: -5}
       m_Extent: {x: 1.6, y: 1.5, z: 7}
+    concreteFootsteps: 1
     level: 0.4
   blendSeconds: 0.8
   boundaryBlend: 1
@@ -160008,6 +160414,7 @@ MonoBehaviour:
   actionType: 0
   floorNumber: 2
   clickFeedback: 1
+  feedbackSound: {fileID: 8300000, guid: ae9d08f601f8249408353252bf7c4b5d, type: 3}
   targetRenderers:
   - {fileID: 977532807}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}

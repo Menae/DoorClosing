@@ -56,9 +56,9 @@ MonoBehaviour:
   preserveDiagnosisSurface: 0
   speaker: {fileID: 7582491770789139684}
   transientSpeaker: {fileID: 6235355051867527450}
-  strainLoop: {fileID: 8300000, guid: 8fdde51258b2bdf4abc64773c601f9da, type: 3}
-  snap: {fileID: 8300000, guid: 2d66f2aeddd803142a102b3b8c80896d, type: 3}
-  dragLoop: {fileID: 8300000, guid: acf8bd23f87afe8458fe8322570442b4, type: 3}
+  strainLoop: {fileID: 8300000, guid: 13890ad0abf77f043a332ad6c0533941, type: 3}
+  snap: {fileID: 8300000, guid: 4ddc1dc53b20c7641985e4437914f181, type: 3}
+  dragLoop: {fileID: 8300000, guid: ce743c81d08b4d54d9db652b77fdf5ef, type: 3}
   firstSnapSeconds: 2
   escalationSeconds: 3
   fadeSeconds: 2

@@ -43,7 +43,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a54e6cada12d4995bc91ba8f4bd82fad, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LureAnomaly
   targetRenderers:
   - {fileID: 7071549939583550688}
@@ -60,6 +60,9 @@ MonoBehaviour:
   hallwayLight: {fileID: 0}
   hallwayRevealColor: {r: 1, g: 0, b: 0, a: 1}
   revealDrone: {fileID: 0}
+  wetSurface: {fileID: 0}
+  bucketSound: {fileID: 0}
+  revealSound: {fileID: 8300000, guid: e4557c5b373384f4893569fbf6b84e0f, type: 3}
 --- !u!1 &1158935321697248552
 GameObject:
   m_ObjectHideFlags: 0

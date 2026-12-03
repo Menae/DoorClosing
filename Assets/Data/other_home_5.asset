@@ -22,6 +22,9 @@ MonoBehaviour:
   passiveSuccessSeconds: 0
   doorsStayClosed: 0
   displayFloor: 5
+  showcase: 0
+  escalationSeconds: 1.3
+  exteriorIntensity: 1
   otherHome:
     firstInvitationSeconds: 3
     finalInvitationSeconds: 9
@@ -29,7 +32,7 @@ MonoBehaviour:
     finalDegrees: 43
     roomSuffix: 5
     umbrella: 0
-    domesticLoop: {fileID: 8300000, guid: 103c36c146d7dc3408f6fdb87795b33a, type: 3}
+    domesticLoop: {fileID: 8300000, guid: 526cf01b57a69d8479862a529b10e9ab, type: 3}
   hijackDeadlineSeconds: 0
   anomalyPrefab: {fileID: 0}
   presentationLocalPosition: {x: 0.63, y: 1.2, z: -6}

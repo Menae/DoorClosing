@@ -175,7 +175,7 @@ namespace GraduationProject.Tests
         private static AudioSource VerifyWireReveal(Component wire)
         {
             var speaker = CampaignSaveTests.Field<AudioSource>(wire, "speaker");
-            Assert.That(speaker.clip.name, Is.EqualTo("WireCreakRoofDrag"));
+            Assert.That(speaker.clip.name, Is.EqualTo("RoofDrag"));
             Assert.That(speaker.isPlaying, Is.True);
             Assert.That(CampaignSaveTests.Field<AudioSource>(wire, "transientSpeaker").isPlaying, Is.False);
             return speaker;

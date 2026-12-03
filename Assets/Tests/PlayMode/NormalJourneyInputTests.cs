@@ -167,6 +167,9 @@ namespace GraduationProject.Tests
 #if UNITY_EDITOR
         private Component ConfigureCampaign()
         {
+            const string audioPath = "Assets/ApartmentVisuals/Audio/PLAY003/";
+            GameAccess.Set(elevator, "rejectionSound", UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>(audioPath + "RejectedBuzz.wav"));
+            GameAccess.Set(elevator, "stopImpactSound", UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>(audioPath + "BrakeClunk.wav"));
             var campaign = root.AddComponent(GameAccess.Type("HomecomingCampaign"));
             using (var settings = new UnityEditor.SerializedObject(campaign))
             {
@@ -273,6 +276,33 @@ namespace GraduationProject.Tests
         }
 
         [UnityTest]
+        public IEnumerator AcceptedIntercomClick_RetriggersRecordingForTheConfiguredDuration()
+        {
+            var panel = root.AddComponent(GameAccess.Type("CabinPowerPresentation"));
+            var ring = root.AddComponent<AudioSource>();
+            ring.playOnAwake = false;
+            var clip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/ApartmentVisuals/Audio/PLAY003/IntercomRing.wav");
+            GameAccess.Set(panel, "callAudio", ring);
+            GameAccess.Set(panel, "callSound", clip);
+            GameAccess.Set(panel, "callSeconds", .45f);
+            GameAccess.Set(journey, "panelFeedback", panel);
+            GameAccess.Set(tuning, "speedMetresPerMinute", 300f);
+            yield return Board();
+            yield return Click("PressFloor", 8);
+            yield return Until(() => State == "Travelling", "the intercom is available during travel");
+            yield return null;
+            yield return Click("PressCall");
+            Assert.That(ring.clip, Is.SameAs(clip));
+            Assert.That(ring.isPlaying, Is.True);
+            yield return new WaitForSecondsRealtime(.20f);
+            yield return Click("PressCall");
+            yield return new WaitForSecondsRealtime(.26f);
+            Assert.That(ring.isPlaying, Is.True, "the second real click restarts the full ringing window");
+            yield return new WaitForSecondsRealtime(.25f);
+            Assert.That(ring.isPlaying, Is.False, "the shorter configured call ends before a complete sample loop");
+        }
+
+        [UnityTest]
         public IEnumerator TrueEighthFloor_EmergencyButtonBuzzesAndKeepsTheCarAtTheLanding()
         {
             var campaign = ConfigureCampaign();
@@ -286,7 +316,7 @@ namespace GraduationProject.Tests
             yield return Until(() => State == "Arrived", "true eighth floor");
             yield return null;
             yield return Click("PressEmergencyStop");
-            Assert.That(CampaignSaveTests.Field<AudioClip>(elevator, "rejectedPress").name, Is.EqualTo("Rejected button"));
+            Assert.That(CampaignSaveTests.Field<AudioClip>(elevator, "rejectedPress").name, Is.EqualTo("RejectedBuzz"));
             Assert.That(CampaignSaveTests.Get(campaign, "HomeRide"), Is.EqualTo(2));
             Assert.That(CampaignSaveTests.Get(elevator, "IsDoorOpen"), Is.True);
             Assert.That(State, Is.EqualTo("Arrived"));
@@ -313,7 +343,7 @@ namespace GraduationProject.Tests
                 Assert.That(Stops, Is.EqualTo(press));
                 Assert.That(State, Is.EqualTo("EmergencyStopped"));
                 Assert.That(CampaignSaveTests.Get(campaign, "HomeRide"), Is.EqualTo(1));
-                Assert.That(CampaignSaveTests.Field<AudioClip>(elevator, "rejectedPress").name, Is.EqualTo("Rejected button"));
+                Assert.That(CampaignSaveTests.Field<AudioClip>(elevator, "rejectedPress").name, Is.EqualTo("RejectedBuzz"));
                 Assert.That(CampaignSaveTests.Field<AudioClip>(elevator, "unnecessaryStopImpact"), Is.Null);
                 Assert.That(CampaignSaveTests.Field<bool>(feedback, "pulsing"), Is.False);
                 yield return Until(() => State == "Travelling", "ordinary stop resumes");
@@ -332,7 +362,7 @@ namespace GraduationProject.Tests
             Assert.That(lamp.enabled, Is.False);
             Assert.That(CampaignSaveTests.Field<bool>(feedback, "pulsing"), Is.False);
             Assert.That(CampaignSaveTests.Get(campaign, "HomeRide"), Is.EqualTo(2));
-            Assert.That(CampaignSaveTests.Field<AudioClip>(elevator, "unnecessaryStopImpact").name, Is.EqualTo("Abrupt drive stop"));
+            Assert.That(CampaignSaveTests.Field<AudioClip>(elevator, "unnecessaryStopImpact").name, Is.EqualTo("BrakeClunk"));
             bool Silent() => (bool)CampaignSaveTests.Get(journey, "EmergencyStopSilent");
             yield return Until(Silent, "silence after the impact");
             float silentAt = Time.time;

@@ -40,6 +40,31 @@ namespace GraduationProject.Tests
             Assert.That(Flag("IsPaused"), Is.True);
         }
 
+        [UnityTest]
+        public IEnumerator MailboxClick_PlaysLidAtTheMailboxesWithEntranceAmbience()
+        {
+            yield return LoadPersistentScene();
+            yield return Ui("はじめる");
+            yield return Until(() => !Flag("IsPaused") && !Flag("IsTransitioning"), "zero-night entrance opens");
+            var sounds = Find("ApartmentRoomTone").GetComponentsInChildren<AudioSource>(true);
+            var entrance = sounds.Single(s => s.name == "入口の換気口");
+            Assert.That(entrance.clip.name, Is.EqualTo("EntranceAir"));
+            Assert.That(entrance.isPlaying, Is.True);
+            Assert.That(sounds.Single(s => s.name == "ホールの換気口").clip.name, Is.EqualTo("HallAir"));
+            Assert.That(sounds.Single(s => s.name == "かごの天井").clip.name, Is.EqualTo("CabinFan"));
+            Assert.That(sounds.Single(s => s.name == "廊下の設備室").clip.name, Is.EqualTo("NightLanding"));
+            var access = Find("EntranceAccessController");
+            var lid = CampaignSaveTests.Field<AudioSource>(access, "mailboxSpeaker");
+            Assert.That(lid.clip, Is.Null);
+            var mailbox = Control("805_郵便受け");
+            yield return WalkTo(new Vector3(-2.05f, .95f, -9.0f));
+            yield return WalkTo(new Vector3(-2.05f, .95f, mailbox.z));
+            yield return ClickAt(mailbox);
+            Assert.That(lid.clip.name, Is.EqualTo("MailboxLid"));
+            Assert.That(lid.isPlaying, Is.True);
+            Assert.That(lid.transform, Is.SameAs(CampaignSaveTests.Field<Transform>(access, "mailboxLid")));
+        }
+
         [UnityTest, Category(SlowCategory), Timeout(180000)]
         public IEnumerator Homecoming_ClosedEntranceAndStairLoopPreserveInputAndRoomTone()
         {

@@ -11,6 +11,8 @@ public sealed class ApartmentRoomTone : MonoBehaviour
         public Transform environment;
         public AudioSource source;
         public Bounds listeningArea;
+        [Tooltip("この区域の床ではコンクリートの足音を使う。")]
+        public bool concreteFootsteps;
         [Range(0, 1)] public float level = .4f;
     }
     [Header("既存の換気音量を共通マスターとして使用")]
@@ -20,6 +22,15 @@ public sealed class ApartmentRoomTone : MonoBehaviour
     [SerializeField, Min(.05f)] private float blendSeconds = .8f;
     [SerializeField, Min(.1f)] private float boundaryBlend = 1f;
     private bool powerCut;
+
+    internal bool UsesConcreteFootsteps(Vector3 position)
+    {
+        foreach (var zone in zones)
+            if (zone != null && zone.concreteFootsteps && zone.environment != null &&
+                zone.environment.gameObject.activeInHierarchy && zone.listeningArea.Contains(position))
+                return true;
+        return false;
+    }
 
     internal void SetPowerCut(bool cut)
     {

@@ -142,6 +142,7 @@ namespace GraduationProject.Tests
             var audio = CampaignSaveTests.Field<AudioSource>(set, "domesticSound");
             yield return new WaitForSeconds(12);
             Assert.That(CampaignSaveTests.Field<float>(set, "angle"), Is.Zero);
+            Assert.That(audio.clip.name, Is.EqualTo("TelevisionBehindDoor"));
             Assert.That(audio.isPlaying, Is.False);
             Assert.That(EncounterState(), Is.EqualTo("Diagnosis"));
             Assert.That(DoorOpen(), Is.True);
@@ -208,6 +209,19 @@ namespace GraduationProject.Tests
             Assert.That(State, Is.EqualTo("Travelling"));
         }
 
+        [UnityTest]
+        public IEnumerator OtherHome_ThirdFloorDoorCreaksAsTheKitchenIsRevealed()
+        {
+            yield return BoardForDebugLure("other_home_3");
+            var set = Find("OtherHomePresentation");
+            var door = CampaignSaveTests.Field<AudioSource>(set, "doorImpact");
+            yield return Until(() => CampaignSaveTests.Field<float>(set, "angle") > 0, "805 starts opening", 12);
+            Assert.That(door.clip.name, Is.EqualTo("DoorAjar"));
+            var kitchen = CampaignSaveTests.Field<AudioSource>(set, "domesticSound");
+            Assert.That(kitchen.clip.name, Is.EqualTo("KitchenBehindDoor"));
+            Assert.That(kitchen.isPlaying, Is.True);
+        }
+
         [UnityTest, Category(SlowCategory)]
         public IEnumerator OtherHome_ThirdFloorInvitationIsQuietAndFirst805ClickIsFatal()
         {
@@ -215,7 +229,7 @@ namespace GraduationProject.Tests
             var set = Find("OtherHomePresentation");
             var voice = CampaignSaveTests.Field<AudioSource>(set, "domesticSound");
             Assert.That(CampaignSaveTests.Field<GameObject>(set, "umbrella").activeInHierarchy, Is.True);
-            Assert.That(voice.clip.name, Is.EqualTo("OtherHomeKitchen"));
+            Assert.That(voice.clip.name, Is.EqualTo("KitchenBehindDoor"));
             yield return WalkTo(new Vector3(0, .95f, -8.5f));
             Assert.That(EncounterState(), Is.EqualTo("Diagnosis"), "Crossing 802 is safe");
             yield return WalkTo(new Vector3(0, .95f, -10.7f));
@@ -226,7 +240,7 @@ namespace GraduationProject.Tests
             yield return VerifyHomeDoorMarker("MovingHomeDoor");
             yield return ClickAt(Control("MovingHomeDoor"));
             var impact = CampaignSaveTests.Field<AudioSource>(set, "doorImpact");
-            Assert.That(impact.clip.name, Is.EqualTo("805 sharp slam"));
+            Assert.That(impact.clip.name, Is.EqualTo("SharpDoorSlam"));
             var run = Find("RunManager");
             yield return Until(() =>
             {
@@ -260,7 +274,7 @@ namespace GraduationProject.Tests
             {
                 if (DoorTargeted()) return true;
                 warnedBeforeTargeting |= plaque.activeInHierarchy && impact.clip != null &&
-                    impact.clip.name == "805 warning knock";
+                    impact.clip.name == "DoorPound";
                 var wanted = Quaternion.LookRotation(doorPoint - camera.transform.position).eulerAngles;
                 var actual = camera.transform.eulerAngles;
                 QueueLook(Mathf.DeltaAngle(actual.y, wanted.y), Mathf.DeltaAngle(actual.x, wanted.x));
@@ -269,7 +283,7 @@ namespace GraduationProject.Tests
             Assert.That(warnedBeforeTargeting, Is.True);
             Assert.That(plaque.activeInHierarchy, Is.True);
             Assert.That(plaque.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("尹淘"));
-            Assert.That(impact.clip.name, Is.EqualTo("805 warning knock"));
+            Assert.That(impact.clip.name, Is.EqualTo("DoorPound"));
             Assert.That(number.text, Is.EqualTo("805"));
             Assert.That(EncounterState(), Is.EqualTo("Diagnosis"));
             Assert.That(CampaignSaveTests.Field<float>(set, "angle"), Is.Zero);
@@ -278,7 +292,7 @@ namespace GraduationProject.Tests
             Press(mouse.leftButton, queueEventOnly: true);
             Release(mouse.leftButton, queueEventOnly: true);
             yield return Until(() => EncounterState() == "Grace", "the first 805 click gives grace");
-            Assert.That(impact.clip.name, Is.EqualTo("805 locked latch"));
+            Assert.That(impact.clip.name, Is.EqualTo("ForcedLatch"));
             AssertOtherHomeReveal(set, 5);
             yield return WalkTo(new Vector3(0, .95f, -10.86f), sprint: true);
             var aimedPoint = Control("MovingHomeDoor") + new Vector3(-.24f, -.20f, 0);
@@ -288,7 +302,7 @@ namespace GraduationProject.Tests
             Release(mouse.leftButton, queueEventOnly: true);
             var run = Find("RunManager");
             yield return Until(() => (bool)CampaignSaveTests.Get(run, "LocksGameplayForDeath"), "the second click locks the view");
-            Assert.That(impact.clip.name, Is.EqualTo("805 heavy slam"));
+            Assert.That(impact.clip.name, Is.EqualTo("HeavyDoorSlam"));
             var entrance = CampaignSaveTests.Field<GameObject>(set, "entrance");
             Vector3 direction = entrance.transform.position + Vector3.up * 1.45f - camera.transform.position;
             float turn = Vector3.Angle(before, direction);
@@ -322,7 +336,7 @@ namespace GraduationProject.Tests
             yield return WalkTo(new Vector3(0, .95f, -10.86f), sprint: true);
             Assert.That(EncounterState(), Is.EqualTo("Grace"));
             Assert.That(plaque.activeSelf, Is.False);
-            Assert.That(impact.clip == null || impact.clip.name != "805 warning knock", Is.True);
+            Assert.That(impact.clip == null || impact.clip.name != "DoorPound", Is.True);
         }
 
         [UnityTest]

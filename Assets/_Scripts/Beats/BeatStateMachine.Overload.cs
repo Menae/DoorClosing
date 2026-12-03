@@ -34,6 +34,7 @@ public partial class BeatStateMachine
         if (ResponseEvaluator.Decide(ResponseEvaluator.Situation.Overload, action, cueReady) == ResponseEvaluator.Response.Wrong ||
             (action == PlayerAction.TouchHomeDoor && currentBeat.Category == AnomalyCategory.Lure && !IsPassengerInsideCabin))
         {
+            button?.PlayAcceptedClick();
             overloadAction = action;
             if (action == PlayerAction.PressClose) elevatorController?.LightCloseButton(button);
             if (action == PlayerAction.PressCall) panelFeedback?.PlayCall();

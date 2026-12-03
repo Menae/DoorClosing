@@ -15,7 +15,12 @@ public sealed class EntrapmentPresentation : MonoBehaviour
     [SerializeField] private AudioSource stopAudio, hatchAudio, shaftAudio, intercomAudio;
     [SerializeField] private AudioClip[] answers;
 
-    private AudioClip stopClip, knockClip, approachClip;
+    [SerializeField, AudioLabel("停止音"), Tooltip("階の間でかごが停止したときの音。")]
+    private AudioClip stopSound;
+    [SerializeField, AudioLabel("点検口のノック"), Tooltip("呼出中に天井を三度叩く音。")]
+    private AudioClip hatchSound;
+    [SerializeField, AudioLabel("昇降路の打音"), Tooltip("下から段階的に近づく物音。")]
+    private AudioClip approachSound;
     private float previousIntensity, emergencyIntensity;
     private Vector3 approachOrigin;
     private Coroutine doorPulse;
@@ -51,14 +56,12 @@ public sealed class EntrapmentPresentation : MonoBehaviour
 
     internal void PlayStop(bool introduction)
     {
-        if (stopClip == null) stopClip = GeneratedTone.CreateEntrapmentImpact("Soft drive stop", .39f, .062f, 49f);
-        stopAudio.PlayOneShot(stopClip, introduction ? .76f : .58f);
+        if (stopSound != null) stopAudio.PlayOneShot(stopSound, introduction ? .76f : .58f);
     }
 
     internal void PlayHatchKnocks()
     {
-        if (knockClip == null) knockClip = GeneratedTone.CreateEntrapmentImpact("Hatch knocks", .9f, .041f, 117f, .26f, .61f);
-        hatchAudio.PlayOneShot(knockClip, .76f);
+        if (hatchSound != null) hatchAudio.PlayOneShot(hatchSound, .76f);
     }
 
     internal void Approach(float progress)
@@ -66,9 +69,8 @@ public sealed class EntrapmentPresentation : MonoBehaviour
         int stage = progress >= .72f ? 3 : progress >= .36f ? 2 : 1;
         if (stage == approachStage) return;
         approachStage = stage;
-        if (approachClip == null) approachClip = GeneratedTone.CreateEntrapmentImpact("Shaft impacts", .6f, .075f, 71f, .27f);
         shaftAudio.transform.localPosition = approachOrigin + Vector3.back * ((3 - stage) * .75f);
-        shaftAudio.PlayOneShot(approachClip, stage * .17f);
+        if (approachSound != null) shaftAudio.PlayOneShot(approachSound, stage * .17f);
     }
 
     internal void StopApproach() => shaftAudio.Stop();
@@ -124,11 +126,4 @@ public sealed class EntrapmentPresentation : MonoBehaviour
     }
 
     private void OnDisable() => Restore();
-
-    private void OnDestroy()
-    {
-        if (stopClip != null) Destroy(stopClip);
-        if (knockClip != null) Destroy(knockClip);
-        if (approachClip != null) Destroy(approachClip);
-    }
 }

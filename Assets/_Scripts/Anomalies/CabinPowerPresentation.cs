@@ -21,6 +21,14 @@ public sealed class CabinPowerPresentation : MonoBehaviour
     [SerializeField, Range(0, 1)] private float twoRideDip = .25f;
     [SerializeField, Range(0, 1)] private float penaltyVolume = .5f;
     [SerializeField, Range(0, 1)] private float penaltyVolumeStep = .1f;
+    [SerializeField, AudioLabel("消灯のリレー"), Tooltip("かごの照明が落ちる瞬間の接点音。")]
+    private AudioClip blackoutSound;
+    [SerializeField, Tooltip("リレー音が鳴る天井の位置。")]
+    private AudioSource blackoutSpeaker;
+    [SerializeField, AudioLabel("呼出音"), Tooltip("管理室の呼出音と休止を含む1周期。")]
+    private AudioClip callSound;
+    [SerializeField, AudioLabel("帰りが遠のく音"), Tooltip("照明の明滅に合わせて鳴らす低い衝撃。")]
+    private AudioClip penaltySound;
     private HijackAnomaly owner;
     private float originalIntensity, scale = 1, target = 1;
     private readonly Queue<int> pendingPenalties = new Queue<int>();
@@ -47,6 +55,7 @@ public sealed class CabinPowerPresentation : MonoBehaviour
     {
         if (dark == brakeBlackout || cabinLight == null) return;
         brakeBlackout = dark;
+        if (dark && blackoutSound != null && blackoutSpeaker != null) blackoutSpeaker.PlayOneShot(blackoutSound);
         cabinSurfaces.SetBlackout(dark);
         brakeLights ??= cabinLight.GetComponentsInChildren<Light>(true);
         brakeLightEnabled ??= new bool[brakeLights.Length];
@@ -62,6 +71,18 @@ public sealed class CabinPowerPresentation : MonoBehaviour
     internal void PlayCall(float seconds)
     {
         if (callAudio == null) return;
+        if (callSound != null)
+        {
+            callAudio.Stop();
+            callAudio.clip = callSound;
+            callAudio.loop = true;
+            callAudio.volume = callVolume;
+            double now = AudioSettings.dspTime;
+            callAudio.PlayScheduled(now);
+            callAudio.SetScheduledEndTime(now + seconds);
+            return;
+        }
+        callAudio.loop = false;
         if (callTone == null || cachedCallSeconds != seconds)
         {
             callAudio.Stop();
@@ -92,7 +113,7 @@ public sealed class CabinPowerPresentation : MonoBehaviour
         pulseDepth = rides == 2 ? twoRideDip : oneRideDip;
         pulsing = true;
         if (penaltyAudio == null) return;
-        if (penaltyTone == null) penaltyTone = GeneratedTone.CreatePanelTone("Return delayed", penaltySeconds, false);
+        if (penaltyTone == null) penaltyTone = penaltySound ?? GeneratedTone.CreatePanelTone("Return delayed", penaltySeconds, false);
         float volume = penaltyVolume + (rides == 2 ? penaltyVolumeStep : 0);
         penaltyAudio.PlayOneShot(penaltyTone, Mathf.Clamp01(volume));
     }
@@ -155,6 +176,6 @@ public sealed class CabinPowerPresentation : MonoBehaviour
     private void OnDestroy()
     {
         if (callTone != null) Destroy(callTone);
-        if (penaltyTone != null) Destroy(penaltyTone);
+        if (penaltyTone != null && penaltyTone != penaltySound) Destroy(penaltyTone);
     }
 }

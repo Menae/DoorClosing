@@ -48,14 +48,14 @@ namespace GraduationProject.Tests
             Assert.That(EncounterState(), Is.EqualTo("Diagnosis"), "before the 802 threshold");
             var steps = CampaignSaveTests.Field<AudioSource>(footsteps, "wetFoot");
             Assert.That(steps, Is.Not.Null, "a wet footstep source is played by walking the wet floor");
-            Assert.That(steps.clip.name, Is.EqualTo("Wet corridor footstep"));
+            Assert.That(steps.clip.name, Is.EqualTo("PuddleStep"));
             Assert.That(CampaignSaveTests.Field<AudioSource>(lure, "wetSplash"), Is.Null);
 
             yield return WalkTo(new Vector3(0f, .95f, -5.65f), true);
             Assert.That(EncounterState(), Is.EqualTo("Reveal"), "past the 802 threshold");
             var splash = CampaignSaveTests.Field<AudioSource>(lure, "wetSplash");
             Assert.That(splash, Is.Not.Null);
-            Assert.That(splash.clip.name, Is.EqualTo("Wet corridor bucket splash"));
+            Assert.That(splash.clip.name, Is.EqualTo("BucketSpill"));
             Assert.That(splash.isPlaying, Is.True);
             Assert.That(splash.spatialBlend, Is.EqualTo(1f));
             Assert.That(splash.transform.position.z, Is.EqualTo(-4.4f).Within(.15f));

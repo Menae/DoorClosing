@@ -5,9 +5,9 @@ public sealed class WireCreakAnomaly : AnomalyBehaviour
 {
     [SerializeField] private AudioSource speaker;
     [SerializeField] private AudioSource transientSpeaker;
-    [SerializeField] private AudioClip strainLoop;
-    [SerializeField] private AudioClip snap;
-    [SerializeField] private AudioClip dragLoop;
+    [SerializeField, AudioLabel("張ったワイヤー"), Tooltip("張力が増す間に繰り返す音。")] private AudioClip strainLoop;
+    [SerializeField, AudioLabel("破断の衝撃"), Tooltip("ワイヤーが弾けた瞬間の打音。")] private AudioClip snap;
+    [SerializeField, AudioLabel("屋根の引きずり音"), Tooltip("正体を現した後に屋根で繰り返す音。")] private AudioClip dragLoop;
     [SerializeField, Min(.1f)] private float firstSnapSeconds = 2f;
     [SerializeField, Min(.1f)] private float escalationSeconds = 3f;
     [SerializeField, Min(.1f)] private float fadeSeconds = 2f;

@@ -10,8 +10,16 @@ public sealed class EntranceAccessController : MonoBehaviour
     [SerializeField, Min(.1f)] private float doorSeconds = 1.6f;
     [SerializeField, Min(0f)] private float doorTravel = 1.08f;
     [SerializeField, Range(0, 1)] private float keyVolume = .035f;
-    [SerializeField] private AudioClip keySound;
-    [SerializeField] private AudioClip doorSound;
+    [SerializeField, AudioLabel("操作盤の受け付け音"), Tooltip("入口の操作盤が入力を受け付けたときの短い電子音。")]
+    private AudioClip keySound;
+    [SerializeField, AudioLabel("ガラス扉の開閉音"), Tooltip("入口の自動扉のレールとモーター。")]
+    private AudioClip doorSound;
+    [SerializeField, AudioLabel("郵便受けのふた"), Tooltip("805のふたを開けたときの金属音。")]
+    private AudioClip mailboxSound;
+    [SerializeField, Tooltip("郵便受けのふたの位置に置いた音源。")]
+    private AudioSource mailboxSpeaker;
+    [SerializeField, Tooltip("自動扉の中央に置いた駆動音の音源。")]
+    private AudioSource doorSpeaker;
     [SerializeField, Range(0, 1)] private float doorVolume = .025f;
     [SerializeField, Range(0, 1)] private float exhibitionDoorVolume = .12f;
     private AudioSource audioSource;
@@ -45,6 +53,11 @@ public sealed class EntranceAccessController : MonoBehaviour
     private IEnumerator OpenMailbox()
     {
         if (mailboxLid == null) yield break;
+        if (mailboxSound != null && mailboxSpeaker != null)
+        {
+            mailboxSpeaker.clip = mailboxSound;
+            mailboxSpeaker.Play();
+        }
         var start = mailboxLid.localRotation;
         float time = 0;
         while (time < .45f)
@@ -68,7 +81,10 @@ public sealed class EntranceAccessController : MonoBehaviour
     {
         yield return new WaitForSeconds(.7f);
         if (doorSound != null)
-            audioSource.PlayOneShot(doorSound, HomecomingExhibition.Enabled ? exhibitionDoorVolume : doorVolume);
+        {
+            var speaker = doorSpeaker != null ? doorSpeaker : audioSource;
+            speaker.PlayOneShot(doorSound, HomecomingExhibition.Enabled ? exhibitionDoorVolume : doorVolume);
+        }
         Vector3 left = leftDoor.localPosition, right = rightDoor.localPosition;
         float time = 0;
         while (time < doorSeconds)

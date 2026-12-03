@@ -906,6 +906,10 @@ namespace GraduationProject.Tests
       var corridor = fixtureScene.GetRootGameObjects().Single(root => root.name == "HomeCorridor");
       PlacePlayerForSoundTest(new Vector3(0, .95f, .5f));
       yield return ClickAt(Control("Call"));
+      var callButton = CampaignSaveTests.Field<Component>(raycaster, "currentTarget");
+      var click = CampaignSaveTests.Field<AudioSource>(callButton, "feedbackAudio");
+      Assert.That(click.clip.name, Is.EqualTo("PanelClick"));
+      Assert.That(click.isPlaying, Is.True);
       yield return WaitForDoors();
       Assert.That(State, Is.EqualTo("Boarding"));
       PlacePlayerForSoundTest(CabinStandingPoint);
@@ -919,7 +923,7 @@ namespace GraduationProject.Tests
           var button = building.Find("RealismDetails/" + path);
           var face = button.GetComponent<Renderer>();
           var material = face.sharedMaterial;
-          yield return CheckSoundOnly(button, "Rejected button");
+          yield return CheckSoundOnly(button, "RejectedBuzz");
           Assert.That(face.sharedMaterial, Is.SameAs(material));
           Assert.That(CampaignSaveTests.Get(elevator, "DestinationSelected"), Is.False);
           Assert.That(CampaignSaveTests.Get(elevator, "IsDoorOpen"), Is.True);
@@ -934,7 +938,7 @@ namespace GraduationProject.Tests
           var door = doors.Find(room + "/Door");
           var pose = door.localToWorldMatrix;
           PlacePlayerForSoundTest(new Vector3(-.2f, .95f, door.position.z));
-          yield return CheckSoundOnly(door, "Locked iron door");
+          yield return CheckSoundOnly(door, "LockedHandle");
           Assert.That(door.localToWorldMatrix, Is.EqualTo(pose));
       }
       Assert.That(State, Is.EqualTo("Boarding"));

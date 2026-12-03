@@ -160,6 +160,7 @@ public partial class BeatStateMachine : MonoBehaviour
             return;
         }
 
+        button?.PlayAcceptedClick();
         pendingAction = new SubmittedAction(action, floorNumber);
         hasPendingAction = true;
         if (action == PlayerAction.PressClose) elevatorController?.LightCloseButton(button);

@@ -4,7 +4,13 @@ using UnityEngine;
 [RequireComponent(typeof(CharacterController), typeof(PlayerLook))]
 public sealed class ApartmentFootsteps : MonoBehaviour
 {
-    [SerializeField] private AudioClip[] steps;
+    [SerializeField, AudioLabel("タイルの足音"), Tooltip("エントランス、ホール、かごで一歩ずつ順に使う録音。")]
+    private AudioClip[] steps;
+    [SerializeField, AudioLabel("コンクリートの足音"), Tooltip("外廊下で一歩ずつ順に使う録音。")]
+    private AudioClip[] concreteSteps;
+    [SerializeField, AudioLabel("水たまりの足音"), Tooltip("濡れた廊下の水面を踏んだ音。")]
+    private AudioClip wetSound;
+    private ApartmentRoomTone roomTone;
     [SerializeField] private AudioClip ventilation;
     private ElevatorTuning tuning;
     private CharacterController body;
@@ -32,7 +38,8 @@ public sealed class ApartmentFootsteps : MonoBehaviour
         room.clip=ventilation; room.loop=true; room.volume=.3f; room.spatialBlend=0;
         // Older standalone scenes keep their authored bed. Homecoming supplies fixed
         // room sources, so the same ventilation is not doubled at the listener.
-        if(ventilation!=null && FindFirstObjectByType<ApartmentRoomTone>()==null)room.Play();
+        roomTone = FindFirstObjectByType<ApartmentRoomTone>();
+        if (ventilation != null && roomTone == null) room.Play();
         previous=transform.position;
     }
 
@@ -53,20 +60,23 @@ public sealed class ApartmentFootsteps : MonoBehaviour
             {
                 wetFoot = gameObject.AddComponent<AudioSource>();
                 wetFoot.playOnAwake = false;
-                wetFoot.clip = GeneratedTone.CreateWaterSplash(bucket: false);
+                wetFoot.clip = wetSound ?? GeneratedTone.CreateWaterSplash(bucket: false);
             }
             wetFoot.volume = foot.volume;
             wetFoot.pitch = (index++ % 2 == 0) ? .975f : 1.025f;
             wetFoot.PlayOneShot(wetFoot.clip);
             return;
         }
-        var clip=steps[index%steps.Length];index++;
+        var surface = concreteSteps != null && concreteSteps.Length > 0 && roomTone != null &&
+            roomTone.UsesConcreteFootsteps(transform.position) ? concreteSteps : steps;
+        var clip = surface[index % surface.Length];
+        index++;
         foot.pitch=(index%2==0)?1.025f:.975f;
         if(clip!=null)foot.PlayOneShot(clip);
     }
 
     private void OnDestroy()
     {
-        if (wetFoot != null && wetFoot.clip != null) Destroy(wetFoot.clip);
+        if (wetFoot != null && wetFoot.clip != null && wetFoot.clip != wetSound) Destroy(wetFoot.clip);
     }
 }
