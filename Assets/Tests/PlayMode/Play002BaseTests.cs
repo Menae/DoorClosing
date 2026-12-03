@@ -188,6 +188,48 @@ namespace GraduationProject.Tests
         }
 
         [UnityTest, Category(SlowCategory)]
+        public IEnumerator Homecoming_ExtendingTrueReturnPreparesRunaway_UseInputSystem()
+        {
+            yield return LoadSavedNight(1);
+            ConfigureFirstHijack("hijack");
+            ShortenHijackTestTrip();
+            var story = Find("HomecomingCampaign");
+            using (var settings = new UnityEditor.SerializedObject(story))
+            {
+                var night = settings.FindProperty("nights").GetArrayElementAtIndex(1);
+                night.FindPropertyRelative("longOrder").GetArrayElementAtIndex(0).intValue =
+                    System.Convert.ToInt32(GameAccess.Enum("AnomalyCategory", "Lure"));
+                var extension = night.FindPropertyRelative("extensionPool");
+                extension.arraySize = 1;
+                extension.GetArrayElementAtIndex(0).intValue =
+                    System.Convert.ToInt32(GameAccess.Enum("AnomalyCategory", "Hijack"));
+                settings.FindProperty("firstNight").GetArrayElementAtIndex(1).objectReferenceValue =
+                    UnityEditor.AssetDatabase.LoadMainAssetAtPath("Assets/Data/other_home_5.asset");
+                settings.ApplyModifiedPropertiesWithoutUndo();
+            }
+            var shaft = Find("ShaftWindowPresentation");
+            yield return BoardFromHall();
+            yield return Until(OtherHomeShowing, "the fifth-floor false home appears");
+            yield return FinishEncounter();
+            yield return WaitState("Travelling");
+            Assert.That(CampaignSaveTests.Get(story, "NextEncounter"), Is.Null);
+            Assert.That(CampaignSaveTests.Field<int>(journey, "travelStartFloor"), Is.EqualTo(5));
+            Assert.That(CampaignSaveTests.Get(shaft, "HideEighthLanding"), Is.False);
+
+            yield return ClickAt(Control("Intercom"));
+            var target = (UnityEngine.Object)CampaignSaveTests.Get(story, "NextEncounter");
+            Assert.That(target.name, Is.EqualTo("hijack"));
+            Assert.That(CampaignSaveTests.Get(shaft, "HideEighthLanding"), Is.True);
+            var profile = CampaignSaveTests.Field<object>(journey, "travelProfile");
+            Assert.That(CampaignSaveTests.Field<bool>(profile, "stopAtDestination"), Is.False);
+
+            yield return FinishEncounter();
+            yield return WaitState("Arrived");
+            Assert.That(DisplayedFloor(), Is.EqualTo(8));
+            Assert.That(DoorOpen(), Is.True);
+        }
+
+        [UnityTest, Category(SlowCategory)]
         public IEnumerator Homecoming_FourthNightCeilingOpensWithOneChime_UseInputSystem()
         {
             yield return LoadSavedNight(4);

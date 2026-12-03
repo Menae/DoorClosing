@@ -272,10 +272,15 @@ namespace GraduationProject.Tests
             var fill = GameObject.Find("HomeCorridor/Exterior light 1").GetComponent<Light>();
             float Progress() => (float)CampaignSaveTests.Get(corridor, "WorldProgress");
             yield return Until(() => Progress() > .02f, "the chain starts to dim the daylight");
-            yield return WalkTo(new Vector3(0, .95f, 1.25f));
-            yield return WalkTo(new Vector3(0, .95f, -5.65f), true);
-            yield return Until(() => EncounterState() == "Grace", "passing 802 starts daylight grace");
-            Assert.That(Progress(), Is.InRange(.02f, .99f));
+            yield return ClickAt(Control("SideRightClose"));
+            yield return Until(() => EncounterState() == "Grace" && OverloadCue(), "wrong close starts overload grace");
+            Assert.That(DoorOpen(), Is.False);
+            float earlyProgress = Progress();
+            float earlyFill = fill.intensity;
+            yield return new WaitForSeconds(4f);
+            Assert.That(EncounterState(), Is.EqualTo("Grace"));
+            Assert.That(Progress(), Is.GreaterThan(earlyProgress + .15f));
+            Assert.That(fill.intensity, Is.Positive.And.LessThan(earlyFill));
             yield return Until(() =>
             {
                 if (AudioListener.pause) return true;

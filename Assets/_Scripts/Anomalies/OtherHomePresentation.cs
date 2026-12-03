@@ -188,18 +188,21 @@ public sealed class OtherHomePresentation : MonoBehaviour
 
     private void ApplyOpening()
     {
-        float fraction = Mathf.Clamp01(angle / Mathf.Max(1, beat.OtherHome.finalDegrees));
+        float fraction = beat != null ? Mathf.Clamp01(angle / Mathf.Max(1, beat.OtherHome.finalDegrees)) : 0f;
         SetDoorAngle(angle);
-        warmLight.intensity = 1.6f * fraction;
-        thresholdLight.intensity = 1.6f * Mathf.Sqrt(fraction);
-        float volume = beat.IsFatalOtherHome ? .14f : .58f;
-        domesticSound.volume = volume * Mathf.Sqrt(fraction);
+        if (warmLight != null) warmLight.intensity = 1.6f * fraction;
+        if (thresholdLight != null) thresholdLight.intensity = 1.6f * Mathf.Sqrt(fraction);
+        if (domesticSound != null)
+        {
+            float volume = beat != null && beat.IsFatalOtherHome ? .14f : .58f;
+            domesticSound.volume = volume * Mathf.Sqrt(fraction);
+        }
     }
 
     private void SetDoorAngle(float degrees)
     {
         angle = degrees;
-        hinge.localRotation = Quaternion.Euler(0, -angle, 0);
+        if (hinge != null) hinge.localRotation = Quaternion.Euler(0, -angle, 0);
     }
 
     internal void Restore()
@@ -211,15 +214,16 @@ public sealed class OtherHomePresentation : MonoBehaviour
         holdingDoor = false;
         if (abnormalNameplate != null) abnormalNameplate.SetActive(false);
         StopLandingAudio();
-        domesticSound.clip = null;
+        if (domesticSound != null) domesticSound.clip = null;
         angle = 0;
         ApplyOpening();
-        landingSign.text = originalLandingText;
-        number.text = GameTextCollection.Get(this, "residence.805", "805");
-        if (revealed) lampDiffuser.SetPropertyBlock(lampBeforeReveal.isEmpty ? null : lampBeforeReveal);
+        if (landingSign != null) landingSign.text = originalLandingText;
+        if (number != null) number.text = GameTextCollection.Get(this, "residence.805", "805");
+        if (revealed && lampDiffuser != null) lampDiffuser.SetPropertyBlock(lampBeforeReveal.isEmpty ? null : lampBeforeReveal);
         revealed = false;
-        entrance.SetActive(false);
-        foreach (var part in closedFacade) part.SetActive(true);
+        if (entrance != null) entrance.SetActive(false);
+        foreach (var part in closedFacade)
+            if (part != null) part.SetActive(true);
         beat = null;
     }
 

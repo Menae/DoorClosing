@@ -106753,7 +106753,7 @@ MonoBehaviour:
     confusablePairs: []
   - homeRideRange: {x: 4, y: 5}
     graceScale: 0.9
-    shortOrder: 010000000200000001000000
+    shortOrder: 010000000100000002000000
     longOrder: 01000000000000000100000002000000
     extensionPool: 010000000000000002000000
     firstDeparture: {fileID: 0}

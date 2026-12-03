@@ -47,6 +47,7 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     private bool hasSnapshot, revealing, overloadEscalation, escalationPaused, heldForDeathFade;
     private float elapsed;
     private float daylightRevealStart;
+    private float daylightOverloadDeathSeconds;
     private float soundElapsed;
     private float previousVolume;
     private float exteriorFillBlend;
@@ -132,6 +133,14 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         overloadEscalation = true;
         escalationPaused = true;
         elapsed = 0;
+    }
+
+    internal void BeginOverloadDeathApproach(float seconds)
+    {
+        if (!overloadEscalation || showcase?.Showcase != ShowcaseWorld.Daylight) return;
+        daylightRevealStart = WorldProgress;
+        daylightOverloadDeathSeconds = Mathf.Max(.001f, seconds);
+        elapsed = 0f;
     }
 
     internal void Begin(LureAnomaly source, BeatDefinition world = null)
@@ -231,7 +240,9 @@ public sealed class LureCorridorPresentation : MonoBehaviour
             exteriorFillOpening = exteriorFillBlend < 1f;
             ApplyWorld(WorldProgress);
         }
-        if ((!revealing && !overloadEscalation) || escalationPaused || heldForDeathFade) return;
+        if ((!revealing && !overloadEscalation) || heldForDeathFade) return;
+        // A committed overload counts down even while the doors are shut or Open is held.
+        if (escalationPaused && daylightOverloadDeathSeconds == 0f) return;
         if (owner != null && owner.IsWet)
         {
             if (overloadEscalation && elapsed == 0f)
@@ -255,10 +266,12 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     {
         get
         {
-            float duration = Mathf.Max(.001f, EscalationDuration);
+            float duration = daylightOverloadDeathSeconds > 0f ? daylightOverloadDeathSeconds :
+                Mathf.Max(.001f, EscalationDuration);
             if (showcase.Showcase != ShowcaseWorld.Daylight) return Mathf.Clamp01(elapsed / duration);
             if (heldForDeathFade && (revealing || overloadEscalation)) return 1f;
-            if (overloadEscalation) return Mathf.Min(elapsed, showcase.RevealSeconds) / duration;
+            if (overloadEscalation && daylightOverloadDeathSeconds == 0f)
+                return Mathf.Min(elapsed, showcase.RevealSeconds) / duration;
             // Only the state machine can commit to death. A close that finishes
             // during the transition can still return the player to the lift.
             const float lastLivingProgress = .9f;
@@ -312,6 +325,7 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         overloadEscalation = false;
         escalationPaused = false;
         heldForDeathFade = false;
+        daylightOverloadDeathSeconds = 0f;
         exteriorFillOpening = false;
         if (!hasSnapshot) return;
         lightingRig?.Restore();

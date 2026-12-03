@@ -284,8 +284,10 @@ public class NormalJourneyController : MonoBehaviour
         {
             var previousTarget = campaign.NextEncounter;
             campaign.ExtendReturn(1);
-            if (previousTarget?.RecoversAtEight == true && previousTarget != campaign.NextEncounter)
-                RetargetRecoveryApproach(previousTarget);
+            var nextTarget = campaign.NextEncounter;
+            if (nextTarget != previousTarget && (previousTarget?.RecoversAtEight == true ||
+                (previousTarget == null && nextTarget?.RecoversAtEight == true)))
+                RetargetRecoveryApproach(previousTarget, nextTarget);
             if (response != ResponseEvaluator.Response.StopAndExtend) panelFeedback?.PlayPenalty(1);
         }
     }
@@ -508,16 +510,15 @@ public class NormalJourneyController : MonoBehaviour
         elevator.Tuning?.Travel(floors, stopAtDestination) ?? new ElevatorTuning.TravelProfile(
             floors, ElevatorTuning.DefaultSpeedMetresPerMinute, ElevatorTuning.DefaultRampSeconds, stopAtDestination);
 
-    private void RetargetRecoveryApproach(BeatDefinition previous)
+    private void RetargetRecoveryApproach(BeatDefinition previous, BeatDefinition next)
     {
-        var next = campaign.NextEncounter;
         encounterRun.DiscardPreparedCampaignEncounter();
         preparedEncounter = preparedEnvironment = false;
         HideEighthLanding(next.RecoversAtEight);
         float elapsed = Mathf.Clamp(activeTravelSeconds - travelRemaining, 0f, activeTravelSeconds);
         if (movingBetweenFloors)
         {
-            if (previous.IsRunaway == next.IsRunaway) return;
+            if ((previous?.IsRunaway == true) == next.IsRunaway) return;
             float position = travelProfile.Position(elapsed);
             travelProfile = MakeTravelProfile(travelEndFloor - travelStartPosition, !next.IsRunaway);
             activeTravelSeconds = travelProfile.Seconds;

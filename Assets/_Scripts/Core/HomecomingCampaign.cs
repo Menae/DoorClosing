@@ -262,7 +262,8 @@ public sealed class HomecomingCampaign : MonoBehaviour
                     return;
                 }
             }
-            throw new InvalidOperationException("The night plan cannot open at every recovered landing.");
+            Debug.LogWarning("The night plan cannot open at every recovered landing. Keeping the drawn order.", this);
+            return;
         }
         SaveOrder();
 

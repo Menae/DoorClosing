@@ -112,7 +112,7 @@ namespace GraduationProject.Tests.Editor
                 var queue = (System.Collections.IEnumerable)campaignType.GetField("upcoming", enabled).GetValue(campaign);
                 void Invoke(string method, params object[] arguments) =>
                     campaignType.GetMethod(method, enabled).Invoke(campaign, arguments);
-                for (int night = 1; night <= 4; night++)
+                for (int night = 0; night <= 4; night++)
                 {
                     Invoke("RestoreNight", night);
                     for (int draw = 0; draw < 128; draw++)
@@ -120,8 +120,12 @@ namespace GraduationProject.Tests.Editor
                         Invoke("StartAttempt");
                         var plan = queue.Cast<UnityEngine.Object>().ToArray();
                         AssertRecoveryLandings(plan);
+                        for (int i = 1; i < plan.Length; i++)
+                            Assert.That(plan[i], Is.Not.SameAs(plan[i - 1]),
+                                $"Night {night}, draw {draw}: {plan[i].name} repeats on rides {i} and {i + 1}");
                         if (night == 2 && plan.Length == 3)
                             Assert.That(plan.Select(Category), Is.EqualTo(new[] { "Provocation", "Provocation", "Hijack" }));
+                        if (night == 0) continue;
                         Invoke("BeginRide");
                         var currentTarget = plan[0];
                         for (int extension = 0; extension < 4; extension++)

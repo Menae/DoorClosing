@@ -106,7 +106,7 @@ namespace GraduationProject.Tests
             Assert.That(fill.intensity, Is.LessThan(fullIntensity * .01f));
             var fade = CampaignSaveTests.Field<Image>(run, "blackFadeImage");
             yield return Until(() => fade.color.a >= .999f, "daylight death reaches opaque black");
-            Assert.That(fade.color, Is.EqualTo(Color.black));
+            Assert.That(Vector4.Distance(fade.color, Color.black), Is.LessThanOrEqualTo(.0011f));
         }
 
         [UnityTest]

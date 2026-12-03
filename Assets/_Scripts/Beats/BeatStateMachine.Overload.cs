@@ -85,6 +85,9 @@ public partial class BeatStateMachine
         SetState(BeatState.Committed);
         GameEvents.RaisePlayerCommitted(wrongAction);
         GameEvents.RaiseBeatResolved(BeatOutcome.WrongRevealed);
+        float graceSeconds = definition.GraceSeconds * (introduction ? definition.OverloadIntroductionMultiplier : 1f);
+        if (atLure && lurePresentation != null)
+            lurePresentation.BeginOverloadDeathApproach(definition.RevealSeconds + graceSeconds);
         SetState(BeatState.Reveal);
         overloadPresentation?.RepeatCue(definition.OverloadUnattendedAttempts);
         elevatorController.SetTravelling(true);
@@ -101,7 +104,7 @@ public partial class BeatStateMachine
         SetState(BeatState.Grace);
         overloadPresentation?.ResetSteps();
         float held = 0f;
-        float deadline = Time.time + definition.GraceSeconds * (introduction ? definition.OverloadIntroductionMultiplier : 1f);
+        float deadline = Time.time + graceSeconds;
         while (Time.time < deadline)
         {
             if (DemoSession.BlocksGameplay) { yield return null; continue; }
@@ -364,7 +367,7 @@ public partial class BeatStateMachine
 
     private void OnDisable()
     {
-        shaft?.FlushLandingCleanup();
+        if (shaft != null) shaft.FlushLandingCleanup();
         ResetOverload();
         if (entrapmentActive && beatRoutine != null)
         {
