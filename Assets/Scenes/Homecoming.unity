@@ -118576,7 +118576,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NearbyInteractionMarkers
   view: {fileID: 639927062}
   font: {fileID: 11400000, guid: dd74155c9e0e7fc4a8d51a0ec99e637f, type: 2}
-  size: 18
+  size: 13
   fadeSeconds: 0.18
   floatPixels: 2.5
   floatPeriod: 2.4
