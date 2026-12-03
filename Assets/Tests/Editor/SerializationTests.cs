@@ -170,7 +170,7 @@ namespace GraduationProject.Tests.Editor
                 Assert.That(material.GetTexture("_EmissionMap"), Is.Not.Null);
         }
 
-        // Columns: wait, open, close, floor, emergency stop, intercom, cross 803, touch 805.
+        // Columns: wait, open, close, floor, emergency stop, intercom, cross 802, touch 805.
         [TestCase("ZeroTravel", "Continue Ignore Ignore Ignore Stop Ring Ignore Ignore")]
         [TestCase("Travel", "Continue Ignore Ignore Ignore StopAndExtend RingAndExtend Ignore Ignore")]
         [TestCase("ZeroHome", "KeepOpen KeepOpen RetryArrival Ignore Ignore Ring Ignore Correct")]

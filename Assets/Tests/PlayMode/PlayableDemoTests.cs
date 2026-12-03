@@ -679,11 +679,12 @@ namespace GraduationProject.Tests
     // Pass the solid false-floor obstacle on the railing side of the exterior corridor.
     float lane = wetLure ? 0 : -.28f;
     if(!wetLure) yield return WalkTo(new Vector3(lane,.95f,-4.7f),true);
-    yield return WalkTo(new Vector3(lane,.95f,-8.45f),true);
-    yield return Until(Revealing,"Passing 803 starts the presentation");
+    yield return WalkTo(new Vector3(lane,.95f,-5.65f),true);
+    yield return Until(Revealing,"Passing 802 starts the presentation");
     thresholdObservedAt=Time.time;
     yield return new WaitForSeconds(.15f);
-    Assert.That(lights[2].intensity/baseline[2],Is.LessThan(lights[1].intensity/baseline[1]),"Darkening travels from far to near");
+    if (!wetLure)
+     Assert.That(lights[2].intensity/baseline[2],Is.LessThan(lights[1].intensity/baseline[1]),"Darkening travels from far to near");
     Press(keyboard.escapeKey,queueEventOnly:true); yield return null; Release(keyboard.escapeKey,queueEventOnly:true); yield return null;
     Assert.That(Flag("IsPaused"),Is.True);
     float pausedLight=lights[2].intensity; yield return WaitUnscaled(.3f);
@@ -704,9 +705,17 @@ namespace GraduationProject.Tests
     returnSeconds=Time.time-returningAt;
     yield return Aim(new Vector3(0,1.6f,-6)); yield return new WaitForSeconds(.1f);
     Assert.That(lights[0].intensity,Is.EqualTo(baseline[0]).Within(.001f),"Return path lamp stays unchanged");
-    Assert.That(lights[2].intensity,Is.LessThan(baseline[2]*.2f));
-    Assert.That(drone.isPlaying,Is.True);
-    Assert.That(drone.volume,Is.EqualTo(authoredDroneVolume).Within(.001f),"Completed fade respects the author's Inspector volume");
+    if (wetLure)
+    {
+     Assert.That(lights.Select(l=>l.intensity),Is.EqualTo(baseline));
+     Assert.That(drone.isPlaying,Is.False);
+    }
+    else
+    {
+     Assert.That(lights[2].intensity,Is.LessThan(baseline[2]*.2f));
+     Assert.That(drone.isPlaying,Is.True);
+     Assert.That(drone.volume,Is.EqualTo(authoredDroneVolume).Within(.001f),"Completed fade respects the author's Inspector volume");
+    }
     ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"09-reveal-from-cabin.png")); yield return null;
     // Reveal deliberately rejects input; recovery is accepted only once Grace starts.
     yield return Until(()=>Find("BeatStateMachine").GetType().GetField("currentState",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(Find("BeatStateMachine")).ToString()=="Grace","recovery input becomes available");
@@ -726,8 +735,8 @@ namespace GraduationProject.Tests
     float conservativeMargin=graceSeconds-thresholdToClose;
     float configuredSpeed=CampaignSaveTests.Field<float>(Find("PlayerLook"),wetLure?"moveSpeed":"sprintSpeed");
     string measured=FormattableString.Invariant(
-     $"Night 4, {(wetLure?"walk":"Left Shift sprint")}: configured {configuredSpeed:F2} m/s, measured {returnDistance:F2} m / {returnSeconds:F2} s = {returnDistance/returnSeconds:F2} m/s. Click to closed: {closeSeconds:F2} s. 803 trigger observed to closed: {thresholdToClose:F2} s. Grace: {graceSeconds:F2} s. Conservative margin (excluding reveal allowance): {conservativeMargin:F2} s.");
-    File.WriteAllText(Path.Combine(evidence,"803-recovery.txt"),measured);
+     $"Night 4, {(wetLure?"walk":"Left Shift sprint")}: configured {configuredSpeed:F2} m/s, measured {returnDistance:F2} m / {returnSeconds:F2} s = {returnDistance/returnSeconds:F2} m/s. Click to closed: {closeSeconds:F2} s. 802 trigger observed to closed: {thresholdToClose:F2} s. Grace: {graceSeconds:F2} s. Conservative margin (excluding reveal allowance): {conservativeMargin:F2} s.");
+    File.WriteAllText(Path.Combine(evidence,"802-recovery.txt"),measured);
     TestContext.WriteLine(measured);
     if(!wetLure) Assert.That(conservativeMargin,Is.GreaterThanOrEqualTo(1f));
     if (measureWithSmallSteps)

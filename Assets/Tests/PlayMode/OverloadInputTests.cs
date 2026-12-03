@@ -236,18 +236,19 @@ namespace GraduationProject.Tests
             yield return Until(() => !OverloadCue(), "wet overload clears during continuous hold", 5);
             Release(mouse.leftButton, queueEventOnly: true);
             yield return WaitState("Travelling");
+            yield return Until(() => Mathf.Approximately(farLamp.intensity, farOriginal), "the shaft covers the chained landing");
             Assert.That(farLamp.intensity, Is.EqualTo(farOriginal).Within(.001f));
         }
 
         [UnityTest, Category(SlowCategory)]
-        public IEnumerator Homecoming_OverloadChainExitPast803ReturnsToLureGrace()
+        public IEnumerator Homecoming_OverloadChainExitPast802ReturnsToLureGrace()
         {
             yield return StartThirdNightOverload(firstWetArrival: true);
             yield return CompleteOverloadHold("SideRightOpen");
             yield return StartWetOverloadChain();
             yield return WalkTo(new Vector3(0, .95f, 1.25f));
-            yield return WalkTo(new Vector3(0, .95f, -8.45f), true);
-            yield return Until(() => EncounterState() == "Grace", "passing 803 returns to lure grace");
+            yield return WalkTo(new Vector3(0, .95f, -5.65f), true);
+            yield return Until(() => EncounterState() == "Grace", "passing 802 returns to lure grace");
             Assert.That(OverloadCue(), Is.False);
             Assert.That(Find("LureAnomaly"), Is.Not.Null);
             yield return WalkTo(CabinStandingPoint, true);
@@ -264,8 +265,8 @@ namespace GraduationProject.Tests
             yield return Until(() => Find("LureAnomaly") != null && EncounterState() == "Diagnosis", "wet corridor arrival", 45);
             Assert.That(CampaignSaveTests.Field<bool>(story, "usedLureFollowUp"), Is.False);
             yield return WalkTo(new Vector3(0, .95f, 1.25f));
-            yield return WalkTo(new Vector3(0, .95f, -8.45f), true);
-            yield return Until(() => EncounterState() == "Grace", "passing 803 starts wet lure grace");
+            yield return WalkTo(new Vector3(0, .95f, -5.65f), true);
+            yield return Until(() => EncounterState() == "Grace", "passing 802 starts wet lure grace");
             yield return WalkTo(CabinStandingPoint, true);
             yield return ClickAt(Control("SideRightClose"));
             yield return WaitState("Travelling");

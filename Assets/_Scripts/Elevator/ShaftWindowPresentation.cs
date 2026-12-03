@@ -9,6 +9,8 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
     private const float WindowHeight = 1.46f;
     internal const float SillOffsetFloors = WindowHeight / Pitch;
     private const float BetweenFloors = (2.55f - WindowHeight) / Pitch;
+    // The paired panes are .74 m tall. Keep a margin for oblique views through the glass.
+    private const float LandingWindowClearance = 1.08f;
 
     [SerializeField] private ElevatorController elevator;
     [SerializeField] private NormalJourneyController journey;
@@ -36,6 +38,8 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
     private float brakeDistance, brakeTime;
     private GameObject insert;
     private float? overloadReturnRise;
+    private Action landingCleanup;
+    internal bool LandingInView { get; private set; } = true;
     internal bool HideEighthLanding { get; set; }
     internal bool HideRecoveryLandings { get; set; }
     internal float? ReleasedFloor => (float?)releasedCarFloor;
@@ -54,6 +58,12 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
         held = hold;
     }
     internal void SetOverloadReturnTravel(float? rise) => overloadReturnRise = rise;
+
+    internal void DeferLandingCleanup(Action cleanup)
+    {
+        if (LandingInView) landingCleanup += cleanup;
+        else cleanup();
+    }
 
     // A caller-owned, positioned view (for example a hand behind the car glass).
     // Its parent controls placement. Passing null restores the usual view.
@@ -189,7 +199,9 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
 
     private void Pose(bool showShaft, int clearLanding, bool hideLanding = false)
     {
-        if (HideRecoveryLandings || (HideEighthLanding && clearLanding == 8))
+        bool beyondWindows = Math.Abs(clearLanding - carFloor) * Pitch >= LandingWindowClearance;
+        bool retainingDeparture = landingCleanup != null && !beyondWindows;
+        if (HideRecoveryLandings || (HideEighthLanding && clearLanding == 8 && !retainingDeparture))
         {
             clearLanding = int.MinValue;
             showShaft = true;
@@ -228,10 +240,18 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
             Vector3 offset = showShaft ? Vector3.up * (float)((clearLanding - carFloor) * Pitch) : Vector3.zero;
             leaf.localPosition = landingOrigins[i] + leaf.parent.InverseTransformVector(offset);
         }
+        LandingInView = visible && (!showShaft || !beyondWindows);
+        if (!LandingInView && landingCleanup != null)
+        {
+            var cleanup = landingCleanup;
+            landingCleanup = null;
+            cleanup();
+        }
     }
 
     private void OnDisable()
     {
+        landingCleanup = null;
         // Scene unload can destroy the hall and its fittings before disabling this component.
         if (landingOrigins != null && indicator != null) Pose(false, indicator.CurrentDisplayedFloor);
         if (insert) insert.SetActive(false);

@@ -9,18 +9,23 @@ Shader "GraduationProject/Wet Floor"
         _Darkening("濡れた床の明るさ", Range(.2,1)) = .55
         _Smoothness("水面の滑らかさ", Range(.7,1)) = .97
         _Ripple("波紋の強さ", Range(0,.05)) = .008
+        [HideInInspector] _WetReflection("Corridor reflection", Cube) = "black" {}
     }
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="TransparentCutout" "Queue"="AlphaTest" "UniversalMaterialType"="Lit" }
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #define _ENVIRONMENTREFLECTIONS_OFF
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
         CBUFFER_START(UnityPerMaterial)
         float4 _BaseMap_ST, _BaseColor;
         float _WorldScale, _Coverage, _Darkening, _Smoothness, _Ripple;
+        float4 _WetReflectionOrigin, _WetReflectionMin, _WetReflectionMax;
+        float _WetReflectionStrength;
         CBUFFER_END
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
+        TEXTURECUBE(_WetReflection); SAMPLER(sampler_WetReflection);
         struct Attributes { float4 positionOS:POSITION; float3 normalOS:NORMAL; };
         struct Varyings { float4 positionCS:SV_POSITION; float3 positionWS:TEXCOORD0; float3 normalWS:TEXCOORD1; };
         Varyings Vert(Attributes i)
@@ -55,6 +60,14 @@ Shader "GraduationProject/Wet Floor"
             SurfaceData surface=(SurfaceData)0;
             surface.albedo=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,uv*_WorldScale).rgb*_BaseColor.rgb*_Darkening;
             surface.alpha=1; surface.metallic=0; surface.smoothness=_Smoothness; surface.occlusion=1; surface.normalTS=half3(0,0,1);
+            BRDFData brdf;
+            InitializeBRDFData(surface, brdf);
+            float3 reflection = reflect(-data.viewDirectionWS, n);
+            reflection = BoxProjectedCubemapDirection(reflection, i.positionWS, _WetReflectionOrigin, _WetReflectionMin, _WetReflectionMax);
+            half3 wet = SAMPLE_TEXTURECUBE_LOD(_WetReflection, sampler_WetReflection, reflection,
+                PerceptualRoughnessToMipmapLevel(brdf.perceptualRoughness)).rgb * _WetReflectionStrength;
+            half fresnel = Pow4(1.0 - saturate(dot(n, data.viewDirectionWS)));
+            surface.emission = (wet - _GlossyEnvironmentColor.rgb) * EnvironmentBRDFSpecular(brdf, fresnel);
             half4 c=UniversalFragmentPBR(data,surface);
             c.rgb=MixFog(c.rgb,ComputeFogFactor(TransformWorldToHClip(i.positionWS).z)); return c;
         }
@@ -83,9 +96,6 @@ Shader "GraduationProject/Wet Floor"
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
-            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
-            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
-            #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fog
             ENDHLSL

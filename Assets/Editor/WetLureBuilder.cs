@@ -30,7 +30,7 @@ namespace GraduationProject.EditorTools
             if (forwardQuality < 0) throw new InvalidOperationException("Missing Forward quality level.");
             try
             {
-                // Render the probe outside the Forward+ reflection atlas that will consume it.
+                // Render the floor's cubemap without allocating a Forward+ reflection atlas.
                 QualitySettings.SetQualityLevel(forwardQuality, true);
                 corridor.SetActive(true);
                 hall.SetActive(false);
@@ -66,12 +66,12 @@ namespace GraduationProject.EditorTools
             var root = PrefabUtility.LoadPrefabContents(PrefabPath);
             try
             {
-                var probe = root.GetComponentInChildren<ReflectionProbe>();
+                var probe = root.GetComponentInChildren<ReflectionProbe>(true);
                 probe.name = "廊下の反射_配置変更時はメニューで更新";
                 probe.mode = ReflectionProbeMode.Custom;
                 probe.customBakedTexture = texture;
-                // The floor is close to the bottom of the volume; a 1m blend leaks the sky.
                 probe.blendDistance = .05f;
+                probe.enabled = false; // WetFloor samples this texture directly.
                 PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }
@@ -143,11 +143,13 @@ namespace GraduationProject.EditorTools
                 var probeObject=new GameObject("廊下の反射_遭遇開始時のみ"); probeObject.transform.SetParent(root.transform,false);
                 probeObject.transform.localPosition=new Vector3(0,1.45f,-5);
                 var probe=probeObject.AddComponent<ReflectionProbe>(); probe.mode=ReflectionProbeMode.Custom;
+                probe.enabled=false;
                 probe.customBakedTexture=AssetDatabase.LoadAssetAtPath<Cubemap>(ReflectionPath); probe.blendDistance=.05f;
                 probe.refreshMode=ReflectionProbeRefreshMode.OnAwake; probe.timeSlicingMode=ReflectionProbeTimeSlicingMode.IndividualFaces;
                 probe.resolution=128; probe.size=new Vector3(3.5f,3.2f,14); probe.boxProjection=true; probe.intensity=1;
                 probe.clearFlags=ReflectionProbeClearFlags.SolidColor; probe.backgroundColor=Color.black;
                 var so=new SerializedObject(anomaly); so.FindProperty("hallwayRoot").objectReferenceValue=surface;
+                so.FindProperty("wetSurface").objectReferenceValue=renderer;
                 so.FindProperty("preserveDiagnosisSurface").boolValue=true;
                 var renderers=so.FindProperty("targetRenderers"); renderers.arraySize=1; renderers.GetArrayElementAtIndex(0).objectReferenceValue=renderer;
                 so.ApplyModifiedPropertiesWithoutUndo();

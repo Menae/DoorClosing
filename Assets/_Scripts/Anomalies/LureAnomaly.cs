@@ -10,6 +10,7 @@ public class LureAnomaly : AnomalyBehaviour
     [SerializeField] private Light hallwayLight;
     [SerializeField] private Color hallwayRevealColor = new Color(0.25f, 1f, 0.35f);
     [SerializeField] private AudioSource revealDrone;
+    [SerializeField] private Renderer wetSurface;
 
     private const float RevealedLightIntensityScale = 0.3f;
     private const string BrokenPlateString = "7#8";
@@ -19,6 +20,13 @@ public class LureAnomaly : AnomalyBehaviour
     private AudioClip generatedRevealClip;
     private bool usesGeneratedRevealLight;
     private LureCorridorPresentation presentation;
+    private ApartmentFootsteps footsteps;
+    private ReflectionProbe wetReflection;
+    private MaterialPropertyBlock wetProperties;
+    private AudioSource wetSplash;
+    private AudioClip splashClip;
+
+    internal bool IsWet => wetSurface != null;
 
     private BeatDefinition definition;
     internal void BindPresentation(LureCorridorPresentation value, BeatDefinition beat)
@@ -32,7 +40,13 @@ public class LureAnomaly : AnomalyBehaviour
     protected override void Awake()
     {
         base.Awake();
-        EnsurePrototypeRevealPresentation();
+        if (IsWet)
+        {
+            wetReflection = GetComponentInChildren<ReflectionProbe>(true);
+            if (wetReflection != null) wetReflection.enabled = false;
+            SetWetReflectionScale(1f);
+        }
+        else EnsurePrototypeRevealPresentation();
 
         if (hallwayRoot != null)
         {
@@ -50,6 +64,11 @@ public class LureAnomaly : AnomalyBehaviour
             return;
         }
         SetActiveIfPresent(hallwayRoot, nameof(hallwayRoot), true);
+        if (IsWet)
+        {
+            footsteps ??= FindFirstObjectByType<ApartmentFootsteps>();
+            if (footsteps != null) footsteps.SetWetFloor(this);
+        }
         if (plateText != null || presentation == null)
             SetTextOrLog(plateText, nameof(plateText), GameTextCollection.Get(this, "lure.plate", fakePlateString));
     }
@@ -65,6 +84,7 @@ public class LureAnomaly : AnomalyBehaviour
     public override void OnReveal()
     {
         if (presentation != null) { presentation.Reveal(this); return; }
+        if (IsWet) return;
         base.OnReveal();
 
         if (HasReference(hallwayLight, nameof(hallwayLight)))
@@ -109,7 +129,12 @@ public class LureAnomaly : AnomalyBehaviour
         if (presentation != null) presentation.Restore(this);
         base.OnCleanup();
         SetActiveIfPresent(hallwayRoot, nameof(hallwayRoot), false);
-        StopAudioIfPresent(revealDrone, nameof(revealDrone));
+        if (IsWet)
+        {
+            if (footsteps != null) footsteps.ClearWetFloor(this);
+            if (wetSplash != null) wetSplash.Stop();
+        }
+        else StopAudioIfPresent(revealDrone, nameof(revealDrone));
 
         if (generatedRevealClip != null)
         {
@@ -121,8 +146,74 @@ public class LureAnomaly : AnomalyBehaviour
     protected override void OnDestroy()
     {
         if (presentation != null) presentation.Restore(this);
+        if (footsteps != null) footsteps.ClearWetFloor(this);
+        if (splashClip != null) Destroy(splashClip);
         if (generatedRevealClip != null) Destroy(generatedRevealClip);
         base.OnDestroy();
+    }
+
+    internal void PlayWetBoundarySplash(Transform player)
+    {
+        if (!IsWet || player == null) return;
+        if (wetSplash == null)
+        {
+            var origin = new GameObject("Wet corridor bucket splash");
+            origin.transform.SetParent(transform, false);
+            wetSplash = origin.AddComponent<AudioSource>();
+            wetSplash.playOnAwake = false;
+            wetSplash.spatialBlend = 1f;
+            wetSplash.dopplerLevel = 0f;
+            wetSplash.volume = .62f;
+            wetSplash.minDistance = 1.35f;
+            wetSplash.maxDistance = 9f;
+            splashClip = GeneratedTone.CreateWaterSplash(bucket: true);
+            wetSplash.clip = splashClip;
+        }
+        wetSplash.transform.position = player.position - player.forward;
+        wetSplash.Play();
+    }
+
+    internal void SetWetReflectionScale(float scale)
+    {
+        if (wetReflection == null || wetReflection.customBakedTexture == null) return;
+        wetProperties ??= new MaterialPropertyBlock();
+        wetSurface.GetPropertyBlock(wetProperties);
+        Vector3 center = wetReflection.transform.TransformPoint(wetReflection.center);
+        Vector3 half = wetReflection.size * .5f;
+        Vector3 origin = wetReflection.transform.position;
+        wetProperties.SetTexture("_WetReflection", wetReflection.customBakedTexture);
+        wetProperties.SetVector("_WetReflectionOrigin", new Vector4(origin.x, origin.y, origin.z, 1f));
+        wetProperties.SetVector("_WetReflectionMin", center - half);
+        wetProperties.SetVector("_WetReflectionMax", center + half);
+        wetProperties.SetFloat("_WetReflectionStrength", wetReflection.intensity * scale);
+        wetSurface.SetPropertyBlock(wetProperties);
+    }
+
+    internal bool HasWaterAt(Vector3 feet)
+    {
+        if (!IsWet || !wetSurface.gameObject.activeInHierarchy) return false;
+        var bounds = wetSurface.bounds;
+        if (feet.x < bounds.min.x || feet.x > bounds.max.x || feet.z < bounds.min.z || feet.z > bounds.max.z ||
+            Mathf.Abs(feet.y - bounds.center.y) > .18f) return false;
+        // Use the same world-space mask as WetFloor.shader, including its dry patches.
+        var p = new Vector2(feet.x, feet.z);
+        float water = Noise(p * .95f + new Vector2(3.1f, 7.7f)) + Noise(p * 4.3f) * .13f;
+        float margin = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.18f, 1.55f, Mathf.Abs(p.x + .16f * Mathf.Sin(p.y * 1.2f))));
+        return (water - (1f - wetSurface.sharedMaterial.GetFloat("_Coverage"))) * margin >= .012f;
+    }
+
+    private static float Noise(Vector2 point)
+    {
+        Vector2 cell = new Vector2(Mathf.Floor(point.x), Mathf.Floor(point.y));
+        Vector2 f = point - cell;
+        f = new Vector2(Mathf.SmoothStep(0f, 1f, f.x), Mathf.SmoothStep(0f, 1f, f.y));
+        static float Hash(Vector2 p)
+        {
+            float value = Mathf.Sin(Vector2.Dot(p, new Vector2(127.1f, 311.7f))) * 43758.5453f;
+            return value - Mathf.Floor(value);
+        }
+        return Mathf.Lerp(Mathf.Lerp(Hash(cell), Hash(cell + Vector2.right), f.x),
+            Mathf.Lerp(Hash(cell + Vector2.up), Hash(cell + Vector2.one), f.x), f.y);
     }
 
     private void EnsurePrototypeRevealPresentation()

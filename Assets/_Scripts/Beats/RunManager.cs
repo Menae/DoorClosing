@@ -140,7 +140,7 @@ public class RunManager : MonoBehaviour
 
     internal void DiscardPreparedCampaignEncounter() => beatStateMachine?.DiscardPreparedAnomaly();
 
-    internal void PrepareShowcaseArrival(BeatDefinition definition) => beatStateMachine.PrepareShowcaseArrival(definition);
+    internal void PrepareLureArrival(BeatDefinition definition) => beatStateMachine.PrepareLureArrival(definition);
 
     internal void BeginCampaignEncounter(BeatDefinition definition, bool recoveredLanding = false)
     {

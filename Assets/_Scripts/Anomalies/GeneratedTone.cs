@@ -161,6 +161,29 @@ public static class GeneratedTone
         return CreateClip("Ceiling moving", samples);
     }
 
+    internal static AudioClip CreateWaterSplash(bool bucket)
+    {
+        float duration = bucket ? .76f : .28f;
+        var samples = new float[Mathf.RoundToInt(duration * SampleRate)];
+        var random = new System.Random(bucket ? 802 : 801);
+        float low = 0f, mid = 0f;
+        for (int i = 0; i < samples.Length; i++)
+        {
+            float time = i / (float)SampleRate;
+            float noise = 2f * (float)random.NextDouble() - 1f;
+            low = Mathf.Lerp(low, noise, .035f);
+            mid = Mathf.Lerp(mid, noise, .27f);
+            float strike = Mathf.Min(time, Mathf.Abs(time - (bucket ? .09f : .036f)) + .024f);
+            float rush = Mathf.Clamp01(time / .008f) * Mathf.Exp(-strike * (bucket ? 9f : 20f));
+            float drops = Mathf.Exp(-time * (bucket ? 5f : 13f)) * Mathf.Pow(Mathf.Abs(Mathf.Sin(time * 79f)), 5f);
+            float plop = Mathf.Sin(2f * Mathf.PI * (135f * time + 320f * time * time)) * Mathf.Exp(-time * 26f);
+            samples[i] = Mathf.Clamp01((duration - time) / .055f)
+                * (rush * ((bucket ? .95f : .70f) * (mid - low) + .32f * low)
+                    + .17f * drops * (noise - mid) + .16f * plop * Mathf.Clamp01(time / .008f));
+        }
+        return CreateClip(bucket ? "Wet corridor bucket splash" : "Wet corridor footstep", samples);
+    }
+
     private static AudioClip CreateClip(string name, float[] samples)
     {
         AudioClip clip = AudioClip.Create(name, samples.Length, 1, SampleRate, false);

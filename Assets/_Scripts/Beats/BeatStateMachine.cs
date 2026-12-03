@@ -27,6 +27,7 @@ public partial class BeatStateMachine : MonoBehaviour
     private GameObject currentAnomalyInstance;
     private AnomalyBehaviour currentAnomaly;
     private GameObject preparedPrefab, preparedInstance;
+    private BeatDefinition preparedLureArrival;
     private SubmittedAction pendingAction;
     private bool hasPendingAction;
     private bool acceptsPlayerAction;
@@ -35,6 +36,7 @@ public partial class BeatStateMachine : MonoBehaviour
     private HomecomingCampaign campaign;
     private NormalJourneyController encounterJourney;
     private WireCreakHatch wireCreakHatch;
+    private ShaftWindowPresentation shaft;
     internal bool HomeDoorDeathActive { get; private set; }
     internal Color DeathFadeColor { get; private set; } = Color.black;
 
@@ -54,6 +56,7 @@ public partial class BeatStateMachine : MonoBehaviour
 
     private void Awake()
     {
+        shaft = FindFirstObjectByType<ShaftWindowPresentation>();
         if (inspectionHatch != null) inspectionHatch.TryGetComponent(out wireCreakHatch);
         panelFeedback = GetComponent<CabinPowerPresentation>();
         if (responseEvaluator == null)
@@ -376,7 +379,7 @@ public partial class BeatStateMachine : MonoBehaviour
             elevatorController?.SetTravelling(true);
         }
 
-        CleanupCurrentAnomaly();
+        CleanupCurrentAnomaly(afterLandingDeparture: true);
         beatRoutine = null;
     }
 
@@ -454,7 +457,7 @@ public partial class BeatStateMachine : MonoBehaviour
                 if (currentAnomaly is HijackAnomaly { SpatialPresentation: null } runaway) runaway.BeginCabinPower();
                 if (def.HasHijackDeadline) hijackDeadline = Time.time + def.HijackDeadlineSeconds;
             }
-            if (def.Category == AnomalyCategory.Lure && cueReady && IsPastLureBoundary())
+            if (def.Category == AnomalyCategory.Lure && cueReady && TriggerLureBoundary())
             {
                 pendingAction = new SubmittedAction(PlayerAction.ExitCab, -1);
                 hasPendingAction = true;
@@ -499,6 +502,13 @@ public partial class BeatStateMachine : MonoBehaviour
     {
         if (currentBeat.IsOtherHome || passenger == null || cabin == null || lureSafetyBoundary == null) return false;
         return Vector3.Dot(passenger.bounds.center - lureSafetyBoundary.position, lureSafetyBoundary.forward) > 0f;
+    }
+
+    private bool TriggerLureBoundary()
+    {
+        if (!IsPastLureBoundary()) return false;
+        if (currentAnomaly is LureAnomaly lure) lure.PlayWetBoundarySplash(passenger.transform);
+        return true;
     }
 
     private IEnumerator WaitForGraceRecovery(BeatDefinition def, System.Action<bool, bool> onComplete)
@@ -606,6 +616,8 @@ public partial class BeatStateMachine : MonoBehaviour
 
     internal void DiscardPreparedAnomaly()
     {
+        if (preparedLureArrival != null && preparedLureArrival.IsOtherHome) otherHome.Restore();
+        preparedLureArrival = null;
         if (preparedInstance != null)
         {
             if (preparedInstance.GetComponentInChildren<LureAnomaly>(true) is { } lure) lurePresentation?.Restore(lure);
@@ -615,12 +627,21 @@ public partial class BeatStateMachine : MonoBehaviour
         preparedPrefab = null;
     }
 
-    internal void PrepareShowcaseArrival(BeatDefinition definition)
+    internal void PrepareLureArrival(BeatDefinition definition)
     {
+        if (definition.IsOtherHome)
+        {
+            otherHome.Prepare(definition);
+            preparedLureArrival = definition;
+            return;
+        }
         if (preparedInstance == null || preparedPrefab != definition.AnomalyPrefab ||
             preparedInstance.GetComponentInChildren<LureAnomaly>(true) is not { } lure) return;
+        ConfigureAnomalyTransform(preparedInstance, definition);
+        preparedInstance.SetActive(true);
         lure.BindPresentation(lurePresentation, definition);
         lure.PrepareArrival();
+        preparedLureArrival = definition;
     }
 
     private void SpawnAnomaly(BeatDefinition def)
@@ -629,6 +650,8 @@ public partial class BeatStateMachine : MonoBehaviour
 
         if (def.AnomalyPrefab == null)
         {
+            if (def.IsOtherHome && preparedLureArrival != null && preparedLureArrival.DisplayFloor == def.DisplayFloor)
+                preparedLureArrival = null;
             DiscardPreparedAnomaly();
             return;
         }
@@ -638,14 +661,14 @@ public partial class BeatStateMachine : MonoBehaviour
             currentAnomalyInstance = preparedInstance;
             preparedInstance = null;
             preparedPrefab = null;
+            preparedLureArrival = null;
         }
         else
         {
             DiscardPreparedAnomaly();
             currentAnomalyInstance = Instantiate(def.AnomalyPrefab, anomalyParent);
         }
-        currentAnomalyInstance.transform.SetLocalPositionAndRotation(def.PresentationLocalPosition, Quaternion.identity);
-        currentAnomalyInstance.transform.localScale = def.PresentationLocalScale;
+        ConfigureAnomalyTransform(currentAnomalyInstance, def);
         currentAnomalyInstance.SetActive(true);
         currentAnomaly = currentAnomalyInstance.GetComponentInChildren<AnomalyBehaviour>();
         if (currentAnomaly is WireCreakAnomaly wire) wire.BindHatch(wireCreakHatch);
@@ -659,22 +682,33 @@ public partial class BeatStateMachine : MonoBehaviour
         }
     }
 
-    private void CleanupCurrentAnomaly()
+    private static void ConfigureAnomalyTransform(GameObject instance, BeatDefinition def)
+    {
+        instance.transform.SetLocalPositionAndRotation(def.PresentationLocalPosition, Quaternion.identity);
+        instance.transform.localScale = def.PresentationLocalScale;
+    }
+
+    private void CleanupCurrentAnomaly(bool afterLandingDeparture = false)
     {
         panelFeedback?.SetBrakeBlackout(false);
-        if (otherHome != null) otherHome.Restore();
-        if (currentAnomaly != null)
-        {
-            currentAnomaly.OnCleanup();
-        }
-
-        if (currentAnomalyInstance != null)
-        {
-            Destroy(currentAnomalyInstance);
-        }
-
+        bool restoreOtherHome = otherHome != null && otherHome.Showing &&
+            (preparedLureArrival == null || !preparedLureArrival.IsOtherHome);
+        var anomaly = currentAnomaly;
+        var instance = currentAnomalyInstance;
         currentAnomaly = null;
         currentAnomalyInstance = null;
+
+        void RestorePresentation()
+        {
+            if (restoreOtherHome && otherHome != null) otherHome.Restore();
+            if (anomaly != null) anomaly.OnCleanup();
+            if (instance != null) Destroy(instance);
+        }
+
+        if (afterLandingDeparture && shaft != null && shaft.isActiveAndEnabled && campaign != null && campaign.FullStory &&
+            (anomaly is LureAnomaly || restoreOtherHome))
+            shaft.DeferLandingCleanup(RestorePresentation);
+        else RestorePresentation();
     }
 
     private void CleanupForDeathFade()

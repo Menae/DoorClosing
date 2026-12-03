@@ -260,7 +260,7 @@ public partial class BeatStateMachine
         float elapsed = 0f;
         while (true)
         {
-            if (atLure && (overloadAction == PlayerAction.TouchHomeDoor || IsPastLureBoundary()))
+            if (atLure && (overloadAction == PlayerAction.TouchHomeDoor || TriggerLureBoundary()))
             {
                 elevatorController.SetTravelling(false);
                 overloadPresentation?.EndReturnTravel();
@@ -315,7 +315,7 @@ public partial class BeatStateMachine
         elevatorController.CloseDoorsToOverloadCue(() => IsPassengerInsideCabin);
         while (elevatorController.IsDoorMoving)
         {
-            if (atLure && (overloadAction == PlayerAction.TouchHomeDoor || IsPastLureBoundary()))
+            if (atLure && (overloadAction == PlayerAction.TouchHomeDoor || TriggerLureBoundary()))
             {
                 elevatorController.OpenDoors();
                 onLureError();
@@ -341,7 +341,7 @@ public partial class BeatStateMachine
             GameEvents.RaiseBeatResolved(BeatOutcome.Death);
             return;
         }
-        CleanupCurrentAnomaly();
+        CleanupCurrentAnomaly(afterLandingDeparture: true);
         SetState(BeatState.Depart);
         GameEvents.RaiseBeatResolved(result == OverloadResult.Recovered ? BeatOutcome.GraceRecovered : BeatOutcome.Correct);
     }

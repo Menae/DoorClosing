@@ -16,9 +16,9 @@ namespace GraduationProject.Tests
         [UnityTest, Category(SlowCategory)] public IEnumerator Blackout_CloseFromCabin() => ShowcaseJourney("lure_blackout", false);
         [UnityTest, Category(SlowCategory)] public IEnumerator Daylight_CloseFromCabin() => ShowcaseJourney("lure_daylight", false);
         [UnityTest, Category(SlowCategory)] public IEnumerator Snow_CloseFromCabin() => ShowcaseJourney("lure_snow", false);
-        [UnityTest, Category(SlowCategory)] public IEnumerator Blackout_ReturnFrom803() => ShowcaseJourney("lure_blackout", true);
-        [UnityTest, Category(SlowCategory)] public IEnumerator Daylight_ReturnFrom803() => ShowcaseJourney("lure_daylight", true);
-        [UnityTest, Category(SlowCategory)] public IEnumerator Snow_ReturnFrom803() => ShowcaseJourney("lure_snow", true);
+        [UnityTest, Category(SlowCategory)] public IEnumerator Blackout_ReturnFrom802() => ShowcaseJourney("lure_blackout", true);
+        [UnityTest, Category(SlowCategory)] public IEnumerator Daylight_ReturnFrom802() => ShowcaseJourney("lure_daylight", true);
+        [UnityTest, Category(SlowCategory)] public IEnumerator Snow_ReturnFrom802() => ShowcaseJourney("lure_snow", true);
         [UnityTest, Category(SlowCategory)] public IEnumerator Blackout_DeathFadeAndRetry() => ShowcaseJourney("lure_blackout", true, dies: true);
         [UnityTest, Category(SlowCategory)] public IEnumerator Daylight_DeathFadeAndRetry() => ShowcaseJourney("lure_daylight", true, dies: true);
         [UnityTest, Category(SlowCategory)] public IEnumerator Snow_DeathFadeAndRetry() => ShowcaseJourney("lure_snow", true, dies: true);
@@ -29,6 +29,131 @@ namespace GraduationProject.Tests
         [UnityTest, Category(SlowCategory)] public IEnumerator Daylight_805DuringGrace() => ShowcaseJourney("lure_daylight", true, fatalDoor: true);
         [UnityTest, Category(SlowCategory)] public IEnumerator Daylight_805RetryClearsToBlack_UseInputSystem() =>
             ShowcaseJourney("lure_daylight", false, fatalDoor: true, retryToClear: true);
+
+        [UnityTest]
+        public IEnumerator WetLure_Cross802SplashesBehindAndRestoresWhenWindowsClear()
+        {
+            yield return BoardForDebugLure("lure_wet");
+            var shaft = Find("ShaftWindowPresentation");
+            var lure = Find("LureAnomaly");
+            var footsteps = Find("ApartmentFootsteps");
+            var wet = CampaignSaveTests.Field<Renderer>(lure, "wetSurface");
+            var drone = CampaignSaveTests.Field<AudioSource>(Find("LureCorridorPresentation"), "drone");
+            var lamps = GameObject.Find("HomeCorridor").GetComponentsInChildren<Light>();
+            var intensities = lamps.Select(l => l.intensity).ToArray();
+            Assert.That(lure.GetComponentInChildren<ReflectionProbe>().enabled, Is.False);
+            Assert.That(CampaignSaveTests.Field<AudioSource>(footsteps, "wetFoot"), Is.Null, "board on dry flooring");
+
+            yield return WalkTo(new Vector3(0f, .95f, -5.10f), true);
+            Assert.That(EncounterState(), Is.EqualTo("Diagnosis"), "before the 802 threshold");
+            var steps = CampaignSaveTests.Field<AudioSource>(footsteps, "wetFoot");
+            Assert.That(steps, Is.Not.Null, "a wet footstep source is played by walking the wet floor");
+            Assert.That(steps.clip.name, Is.EqualTo("Wet corridor footstep"));
+            Assert.That(CampaignSaveTests.Field<AudioSource>(lure, "wetSplash"), Is.Null);
+
+            yield return WalkTo(new Vector3(0f, .95f, -5.65f), true);
+            Assert.That(EncounterState(), Is.EqualTo("Reveal"), "past the 802 threshold");
+            var splash = CampaignSaveTests.Field<AudioSource>(lure, "wetSplash");
+            Assert.That(splash, Is.Not.Null);
+            Assert.That(splash.clip.name, Is.EqualTo("Wet corridor bucket splash"));
+            Assert.That(splash.isPlaying, Is.True);
+            Assert.That(splash.spatialBlend, Is.EqualTo(1f));
+            Assert.That(splash.transform.position.z, Is.EqualTo(-4.4f).Within(.15f));
+            Assert.That(lamps.Select(l => l.intensity), Is.EqualTo(intensities));
+            Assert.That(drone.isPlaying, Is.False);
+
+            yield return WalkTo(CabinStandingPoint, true);
+            yield return Until(() => EncounterState() == "Grace", "wet recovery is available");
+            yield return ClickAt(Control("SideRightClose"));
+            yield return WaitState("Travelling");
+            Assert.That(DoorOpen() || DoorMoving(), Is.False);
+            Assert.That((bool)CampaignSaveTests.Get(shaft, "LandingInView"), Is.True);
+            Assert.That(wet.gameObject.activeInHierarchy, Is.True, "the outgoing wet floor stays visible");
+            yield return Until(() =>
+            {
+                if (!(bool)CampaignSaveTests.Get(shaft, "LandingInView")) return true;
+                Assert.That(wet != null && wet.gameObject.activeInHierarchy, Is.True);
+                return false;
+            }, "the shaft covers the departing landing");
+            yield return Until(() => wet == null, "wet floor is restored while the landing is occluded");
+            yield return WaitState("Arrived");
+            Assert.That(DisplayedFloor(), Is.EqualTo(8));
+        }
+
+        [UnityTest]
+        public IEnumerator DaylightLure_DimsAcrossGraceAfterWalkingPast802()
+        {
+            yield return BoardForDebugLure("lure_daylight");
+            var corridor = GameObject.Find("HomeCorridor");
+            var material = corridor.transform.Find("NightView").GetComponent<Renderer>().sharedMaterial;
+            var fill = corridor.transform.Find("Exterior light 1").GetComponent<Light>();
+            var fullIntensity = fill.intensity;
+            yield return WalkTo(new Vector3(0f, .95f, -5.10f), true);
+            Assert.That(EncounterState(), Is.EqualTo("Diagnosis"));
+            Assert.That(material.GetFloat("_Escalation"), Is.Zero);
+            yield return WalkTo(new Vector3(0f, .95f, -5.65f), true);
+            Assert.That(EncounterState(), Is.EqualTo("Reveal"));
+            yield return Until(() => EncounterState() == "Grace", "daylight grace starts");
+            float early = fill.intensity;
+            Assert.That(early, Is.GreaterThan(fullIntensity * .45f).And.LessThan(fullIntensity));
+            yield return new WaitForSeconds(2f);
+            Assert.That(EncounterState(), Is.EqualTo("Grace"));
+            Assert.That(fill.intensity, Is.GreaterThan(0f).And.LessThan(early));
+            Assert.That(material.GetFloat("_Escalation"), Is.InRange(.25f, .75f));
+
+            var run = Find("RunManager");
+            yield return Until(() => (bool)CampaignSaveTests.Get(run, "Restarting"), "daylight grace expires");
+            Assert.That(fill.intensity, Is.LessThan(fullIntensity * .01f));
+            var fade = CampaignSaveTests.Field<Image>(run, "blackFadeImage");
+            yield return Until(() => fade.color.a >= .999f, "daylight death reaches opaque black");
+            Assert.That(fade.color, Is.EqualTo(Color.black));
+        }
+
+        [UnityTest]
+        public IEnumerator OtherHome_KeepsDepartureViewAndPreparesBlackoutBehindShaft()
+        {
+            yield return BoardForDebugLure("other_home_5");
+            Assert.That(DisplayedFloor(), Is.EqualTo(5));
+            var shaft = Find("ShaftWindowPresentation");
+            var corridor = GameObject.Find("HomeCorridor");
+            var skyline = corridor.transform.Find("NightView").GetComponent<Renderer>();
+            var normalMaterial = skyline.sharedMaterial;
+            var next = AssetDatabase.LoadMainAssetAtPath("Assets/Data/lure_blackout.asset");
+            var campaign = Find("HomecomingCampaign");
+            CampaignSaveTests.Call(CampaignSaveTests.Field<object>(campaign, "upcoming"), "Enqueue", next);
+
+            yield return ClickAt(Control("SideRightClose"));
+            yield return WaitState("Travelling");
+            Assert.That(DoorOpen() || DoorMoving(), Is.False);
+            bool LandingVisible() => (bool)CampaignSaveTests.Get(shaft, "LandingInView");
+            Assert.That(LandingVisible(), Is.True);
+            yield return Until(() =>
+            {
+                if (!LandingVisible()) return true;
+                Assert.That(OtherHomeShowing(), Is.True);
+                Assert.That(skyline.sharedMaterial, Is.SameAs(normalMaterial));
+                return false;
+            }, "the departing fifth-floor windows clear");
+            Assert.That(OtherHomeShowing(), Is.False);
+            yield return Until(() => skyline.sharedMaterial != normalMaterial, "blackout prepares while the wall is visible");
+            Assert.That(LandingVisible(), Is.False);
+            Assert.That(DoorOpen() || DoorMoving(), Is.False);
+            var showcase = corridor.transform.Find("805 Showcase");
+            Assert.That(showcase.Find("Blackout dark interior").gameObject.activeInHierarchy, Is.True);
+            Assert.That(showcase.Find("Void").GetComponent<Renderer>().enabled, Is.False);
+            yield return Until(() => LandingVisible(), "the prepared eighth-floor view reaches the windows");
+            Assert.That(skyline.sharedMaterial, Is.Not.SameAs(normalMaterial));
+        }
+
+        private IEnumerator BoardForDebugLure(string variant)
+        {
+            yield return LoadSavedNight(4);
+            var beat = AssetDatabase.LoadMainAssetAtPath("Assets/Data/" + variant + ".asset");
+            Assert.That(beat, Is.Not.Null);
+            CampaignSaveTests.Call(Find("HomecomingCampaign"), "ConfigureAnomalyDebug", beat, 4);
+            yield return BoardFromHall();
+            yield return Until(() => EncounterState() == "Diagnosis", "selected fake eighth floor opens", 45f);
+        }
 
         [UnityTest]
         public IEnumerator ShowcaseDraw_UsesTheScenePoolsAlongsideBothRequiredPairs()
@@ -206,14 +331,14 @@ namespace GraduationProject.Tests
             {
                 Time.fixedDeltaTime = Mathf.Min(Time.fixedDeltaTime, RecoveryMeasurementStep);
                 Time.maximumDeltaTime = Mathf.Min(Time.maximumDeltaTime, RecoveryMeasurementStep);
-                yield return WalkTo(new Vector3(0, .95f, -8.4f), true);
+                yield return WalkTo(new Vector3(0, .95f, -5.65f), true);
                 Assert.That(EncounterState(), Is.EqualTo("Reveal"));
                 Assert.That((bool)CampaignSaveTests.Get(presentation, "IsRevealing"), Is.True);
                 crossed = Time.time;
                 if (!dies)
                 {
                     yield return WalkTo(CabinStandingPoint, true);
-                    Assert.That(EncounterState(), Is.EqualTo("Grace"));
+                    yield return Until(() => EncounterState() == "Grace", "recovery becomes available");
                 }
                 Assert.That(grace, Is.EqualTo(7).Within(.001f));
             }
@@ -222,7 +347,7 @@ namespace GraduationProject.Tests
                 var run = Find("RunManager");
                 var fade = CampaignSaveTests.Field<Image>(run, "blackFadeImage");
                 bool Restarting() => CampaignSaveTests.Field<bool>(run, "deathRestartInProgress");
-                yield return Until(Restarting, "showcase grace expires after crossing 803");
+                yield return Until(Restarting, "showcase grace expires after crossing 802");
                 var intensitiesAtDeath = lamps.Select(l => l.intensity).ToArray();
                 var exterior = skyline.sharedMaterial;
                 float escalationAtDeath = exterior.GetFloat("_Escalation");
@@ -263,6 +388,7 @@ namespace GraduationProject.Tests
                 AssertShowcaseLighting();
                 Assert.That(CampaignSaveTests.Field<bool>(campaign, "usedLureFollowUp"), Is.True);
                 yield return CompleteOverloadHold("SideRightOpen");
+                yield return Until(() => skyline.sharedMaterial == originalSkylineMaterial, "closed windows clear the chain landing");
                 AssertRestoredLighting();
                 yield return WaitState("Arrived");
                 AssertRestoredLighting();
@@ -273,7 +399,7 @@ namespace GraduationProject.Tests
             if (crossBoundary)
             {
                 float margin = grace - (Time.time - crossed);
-                TestContext.WriteLine(FormattableString.Invariant($"{variant}: 803 to fully closed {Time.time - crossed:F2}s, margin {margin:F2}s."));
+                TestContext.WriteLine(FormattableString.Invariant($"{variant}: 802 to fully closed {Time.time - crossed:F2}s, margin {margin:F2}s."));
                 Assert.That(margin, Is.GreaterThanOrEqualTo(1f));
                 Time.maximumDeltaTime = stepLimit;
                 Time.fixedDeltaTime = fixedStep;
@@ -291,9 +417,17 @@ namespace GraduationProject.Tests
             Assert.That(replacement.gameObject.activeSelf, Is.EqualTo(!daylight));
             if (!daylight) Assert.That(Quaternion.Angle(hinge.localRotation, Quaternion.identity), Is.EqualTo(11).Within(.05f));
 
-            yield return WalkTo(new Vector3(0, .95f, -8.4f), true);
-            Assert.That(EncounterState(), Is.EqualTo("Reveal"), "Crossing 803 still starts the reveal");
-            if (grace) yield return Until(() => EncounterState() == "Grace", "803 still starts grace");
+            if (!grace)
+            {
+                // Give the synthetic input time to reach 805 from the earlier 802 threshold during Reveal.
+                var activeBeat = CampaignSaveTests.Field<Object>(Find("BeatStateMachine"), "currentBeat");
+                using var settings = new SerializedObject(activeBeat);
+                settings.FindProperty("revealSeconds").floatValue = 3f;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+            }
+            yield return WalkTo(new Vector3(0, .95f, -5.65f), true);
+            Assert.That(EncounterState(), Is.EqualTo("Reveal"), "Crossing 802 starts the reveal");
+            if (grace) yield return Until(() => EncounterState() == "Grace", "802 starts grace");
             yield return WalkTo(new Vector3(0, .95f, -10.7f), true);
             var target = daylight ? normalDoor : hinge.Find("MovingHomeDoor");
             if (daylight) yield return Aim(target.GetComponent<Collider>().bounds.center);

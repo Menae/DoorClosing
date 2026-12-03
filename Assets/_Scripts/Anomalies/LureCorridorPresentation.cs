@@ -32,6 +32,7 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     [SerializeField] private GameObject showcaseHomeFacade;
     [SerializeField] private Transform showcaseHomeHinge;
     [SerializeField] private Renderer showcaseHomeVoid;
+    [SerializeField] private GameObject blackoutHomeInterior;
     private MaterialPropertyBlock voidColor;
     private bool[] closedFacadeActive;
     private float homeDoorAngle;
@@ -48,8 +49,6 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     private float previousVolume;
     private float exteriorFillBlend;
     private bool exteriorFillOpening;
-    private ReflectionProbe wetReflection;
-    private float originalReflection;
     public bool IsRevealing => revealing;
     internal void PauseEscalation(bool paused) => escalationPaused = paused;
     internal void HoldForDeathFade() => heldForDeathFade = true;
@@ -86,9 +85,12 @@ public sealed class LureCorridorPresentation : MonoBehaviour
             closedFacadeActive[i] = part.activeSelf;
             part.SetActive(false);
         }
+        bool daylight = showcase.Showcase == ShowcaseWorld.Daylight;
+        if (blackoutHomeInterior != null) blackoutHomeInterior.SetActive(!daylight);
+        showcaseHomeVoid.enabled = daylight || blackoutHomeInterior == null;
         voidColor ??= new MaterialPropertyBlock();
-        voidColor.SetColor(BaseColor, showcase.Showcase == ShowcaseWorld.Daylight ? Color.white * 4f : Color.black);
-        if (showcaseHomeVoid != null) showcaseHomeVoid.SetPropertyBlock(voidColor);
+        voidColor.SetColor(BaseColor, daylight ? Color.white * 4f : Color.black);
+        showcaseHomeVoid.SetPropertyBlock(voidColor);
         if (showcaseHomeFacade == null)
         {
             RestoreHomeFacade();
@@ -107,6 +109,8 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     private void RestoreHomeFacade()
     {
         if (showcaseHomeFacade != null) showcaseHomeFacade.SetActive(false);
+        if (blackoutHomeInterior != null) blackoutHomeInterior.SetActive(false);
+        if (showcaseHomeVoid != null) showcaseHomeVoid.enabled = true;
         SetHomeDoorAngle(0f);
         if (closedFacadeActive == null || closedHomeFacade == null) return;
         int count = Mathf.Min(closedFacadeActive.Length, closedHomeFacade.Length);
@@ -125,11 +129,14 @@ public sealed class LureCorridorPresentation : MonoBehaviour
 
     internal void Begin(LureAnomaly source, BeatDefinition world = null)
     {
-        if (hasSnapshot && owner == source && world != null && showcase != null && showcase.Showcase == world.Showcase) return;
+        if (hasSnapshot && owner == source && world != null && showcase != null && showcase.Showcase == world.Showcase)
+        {
+            // The prepared exterior uses the asset. The encounter supplies its night-adjusted timing.
+            showcase = world;
+            return;
+        }
         RestoreState();
         owner = source; hasSnapshot = true; revealing = false;
-        wetReflection = source != null ? source.GetComponentInChildren<ReflectionProbe>(true) : null;
-        if (wetReflection != null) originalReflection = wetReflection.intensity;
         foreach (var lamp in lamps)
         {
             if (lamp == null) continue;
@@ -168,7 +175,10 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     private void ApplyWorld(float progress)
     {
         lightingRig.Apply(showcase.Showcase, progress, showcase.ExteriorIntensity, exteriorFillBlend);
-        scenery.Apply(showcase.Showcase, progress, showcase.ExteriorIntensity, showcase.ExteriorIntensity);
+        float exterior = showcase.ExteriorIntensity;
+        // The exterior shader applies its existing dusk curve. Bring its residual night light to zero.
+        if (showcase.Showcase == ShowcaseWorld.Daylight) exterior *= 1f - Mathf.SmoothStep(0f, 1f, progress);
+        scenery.Apply(showcase.Showcase, progress, exterior, showcase.ExteriorIntensity);
     }
 
     internal void BeginDoorOpening()
@@ -186,7 +196,7 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         Begin(null, world);
         if (elapsedFraction > 0)
         {
-            elapsed = elapsedFraction * world.EscalationSeconds;
+            elapsed = elapsedFraction * EscalationDuration;
             UpdateLighting();
         }
     }
@@ -199,6 +209,7 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         if (!overloadEscalation) elapsed = 0;
         overloadEscalation = false;
         soundElapsed = 0;
+        if (owner.IsWet) return;
         if (drone != null && drone.clip != null) { drone.volume = 0; drone.Play(); }
     }
 
@@ -208,9 +219,10 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         {
             exteriorFillBlend = Mathf.MoveTowards(exteriorFillBlend, 1f, Time.deltaTime / .8f);
             exteriorFillOpening = exteriorFillBlend < 1f;
-            lightingRig.Apply(showcase.Showcase, 0f, showcase.ExteriorIntensity, exteriorFillBlend);
+            ApplyWorld(WorldProgress);
         }
         if ((!revealing && !overloadEscalation) || escalationPaused || heldForDeathFade) return;
+        if (revealing && owner != null && owner.IsWet) return;
         elapsed += Time.deltaTime;
         UpdateLighting();
         if (revealing)
@@ -220,12 +232,17 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         }
     }
 
+    private float EscalationDuration => showcase.Showcase == ShowcaseWorld.Daylight
+        ? showcase.RevealSeconds + showcase.GraceSeconds : showcase.EscalationSeconds;
+
+    private float WorldProgress => Mathf.Clamp01(elapsed / Mathf.Max(.001f, EscalationDuration));
+
     private void UpdateLighting()
     {
         float lampTime = elapsed;
         if (showcase != null)
         {
-            float progress = Mathf.Clamp01(elapsed / showcase.EscalationSeconds);
+            float progress = WorldProgress;
             ApplyWorld(progress);
             if (showcase.Showcase == ShowcaseWorld.Daylight) return;
             lampTime = progress * (Mathf.Max(0, lamps.Length - 1) * lampInterval + fadeSeconds);
@@ -251,8 +268,8 @@ public sealed class LureCorridorPresentation : MonoBehaviour
             }
         }
         // The puddle's authored cubemap contains bright images of the overhead tubes.
-        if (wetReflection != null && originalOutput > 0)
-            wetReflection.intensity = originalReflection * currentOutput / originalOutput;
+        if (owner != null && owner.IsWet && originalOutput > 0)
+            owner.SetWetReflectionScale(currentOutput / originalOutput);
     }
 
     private static float Progress(float elapsed, float seconds) => elapsed < 0 ? 0 :
@@ -283,8 +300,7 @@ public sealed class LureCorridorPresentation : MonoBehaviour
             if (lamp.diffuser != null) lamp.diffuser.SetPropertyBlock(lamp.original);
         }
         if (drone != null) { drone.Stop(); drone.volume = previousVolume; }
-        if (wetReflection != null) wetReflection.intensity = originalReflection;
-        wetReflection = null;
+        if (owner != null && owner.IsWet) owner.SetWetReflectionScale(1f);
         hasSnapshot = false; owner = null;
     }
     private void OnDisable() => RestoreState();

@@ -30,7 +30,7 @@ namespace GraduationProject.EditorTools
             var presentation = UnityEngine.Object.FindFirstObjectByType<HomecomingPresentation>();
             var panel = s.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Transform>(true)).Single(t => t.name == "EntrancePanel");
             var home = s.GetRootGameObjects().Single(g => g.name == "HomeCorridor");
-            var room803 = home.GetComponentsInChildren<TMP_Text>(true).Single(t => t.text == "803");
+            var room802 = home.GetComponentsInChildren<TMP_Text>(true).Single(t => t.text == "802");
             var homeDoor = home.GetComponentsInChildren<Interactable>(true).Single(t => t.ActionType == PlayerAction.TouchHomeDoor);
             var copy = UnityEngine.Object.FindFirstObjectByType<DemoSession>().GetComponent<GameTextCollection>();
             if (copy == null) copy = UnityEngine.Object.FindObjectsByType<GameTextCollection>(FindObjectsInactive.Include, FindObjectsSortMode.None)
@@ -71,15 +71,16 @@ namespace GraduationProject.EditorTools
                 }
             }
 
-            var boundary = home.transform.Find("Lure boundary at 803");
+            var boundary = home.transform.Find("Lure boundary at 802") ?? home.transform.Find("Lure boundary at 803");
             if (boundary == null)
             {
-                boundary = new GameObject("Lure boundary at 803").transform;
+                boundary = new GameObject("Lure boundary at 802").transform;
                 boundary.SetParent(home.transform, false);
-                Vector3 towardHome = Vector3.ProjectOnPlane(homeDoor.transform.position - panel.position, Vector3.up);
-                towardHome.x = 0; // Homecoming's straight corridor runs along the world Z axis.
-                boundary.SetPositionAndRotation(room803.transform.position, Quaternion.LookRotation(towardHome));
             }
+            boundary.name = "Lure boundary at 802";
+            Vector3 towardHome = Vector3.ProjectOnPlane(homeDoor.transform.position - panel.position, Vector3.up);
+            towardHome.x = 0; // Homecoming's straight corridor runs along the world Z axis.
+            boundary.SetPositionAndRotation(room802.transform.position, Quaternion.LookRotation(towardHome));
 
             Reference(machine, "lureSafetyBoundary", boundary);
             Reference(journey, "panelFeedback", feedback);

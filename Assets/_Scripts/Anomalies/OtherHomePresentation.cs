@@ -27,6 +27,11 @@ public sealed class OtherHomePresentation : MonoBehaviour
 
     internal void Prepare(BeatDefinition definition)
     {
+        if (showing && beat.DisplayFloor == definition.DisplayFloor)
+        {
+            beat = definition;
+            return;
+        }
         beat = definition;
         showing = true;
         originalLandingText = landingSign.text;

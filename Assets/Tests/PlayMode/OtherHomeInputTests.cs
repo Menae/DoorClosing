@@ -155,13 +155,13 @@ namespace GraduationProject.Tests
         {
             yield return ReachOtherHome(5, 4);
             yield return WalkTo(new Vector3(0, .95f, -11.2f));
-            Assert.That(EncounterState(), Is.EqualTo("Diagnosis"), "Walking past 803 to 805 is safe");
+            Assert.That(EncounterState(), Is.EqualTo("Diagnosis"), "Walking past 802 to 805 is safe");
             var beat = CampaignSaveTests.Field<object>(Find("BeatStateMachine"), "currentBeat");
             float grace = (float)CampaignSaveTests.Get(beat, "GraceSeconds");
             Assert.That(grace, Is.EqualTo(7.7f).Within(.001f));
             var number = CampaignSaveTests.Field<TMP_Text>(Find("OtherHomePresentation"), "number");
             Assert.That(number.text, Is.EqualTo("805"));
-            // Use the 803 test's step bound and count everything from the initiating input to fully closed.
+            // Use the 802 test's step bound and count everything from the initiating input to fully closed.
             Time.fixedDeltaTime = Mathf.Min(Time.fixedDeltaTime, RecoveryMeasurementStep);
             Time.maximumDeltaTime = Mathf.Min(Time.maximumDeltaTime, RecoveryMeasurementStep);
             yield return Aim(Control("MovingHomeDoor"));
@@ -197,14 +197,14 @@ namespace GraduationProject.Tests
         }
 
         [UnityTest, Category(SlowCategory)]
-        public IEnumerator OtherHome_WalkingPast803IsSafeAndSecond805ClickIsFatal()
+        public IEnumerator OtherHome_WalkingPast802IsSafeAndSecond805ClickIsFatal()
         {
             yield return ReachOtherHome(3);
             var set = Find("OtherHomePresentation");
             Assert.That(CampaignSaveTests.Field<GameObject>(set, "umbrella").activeInHierarchy, Is.True);
             Assert.That(CampaignSaveTests.Field<AudioSource>(set, "domesticSound").clip.name, Is.EqualTo("OtherHomeKitchen"));
             yield return WalkTo(new Vector3(0, .95f, -8.5f));
-            Assert.That(EncounterState(), Is.EqualTo("Diagnosis"), "Crossing 803 is safe");
+            Assert.That(EncounterState(), Is.EqualTo("Diagnosis"), "Crossing 802 is safe");
             yield return WalkTo(new Vector3(0, .95f, -10.7f));
             Assert.That(EncounterState(), Is.EqualTo("Diagnosis"));
             yield return VerifyHomeDoorMarker("MovingHomeDoor");

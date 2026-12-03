@@ -104,8 +104,9 @@ internal sealed class ShowcaseCorridorLighting
         bool day = world == ShowcaseWorld.Daylight;
         Color tint = dark ? new Color(.83f, .89f, .91f) :
             day ? new Color(1f, .94f, .83f) : new Color(.76f, .86f, 1f);
-        float dusk = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.12f, .62f, progression));
-        float bounce = dark ? .055f : (day ? Mathf.Lerp(.68f, .024f, dusk) : .48f) * intensity;
+        float dusk = Mathf.Clamp01(progression);
+        float remainingDaylight = (1f - dusk) * (1f - dusk);
+        float bounce = dark ? .055f : (day ? .68f * remainingDaylight : .48f) * intensity;
         Color sky = new Color(tint.r * bounce, tint.g * bounce, tint.b * bounce, 1);
         if (sky != previousSky)
         {
@@ -116,7 +117,7 @@ internal sealed class ShowcaseCorridorLighting
         for (int i = 0; i < fill.Length; i++)
         {
             float strength = dark ? .45f : (day ? 13f : 9f) * intensity;
-            if (day) strength *= Mathf.Lerp(1, .016f, dusk);
+            if (day) strength *= remainingDaylight;
             if (dark && i > 0) strength *= 1 - Mathf.SmoothStep(0, 1, progression * 2 - (2 - i) * .55f);
             fill[i].color = tint;
             fill[i].intensity = strength * Mathf.SmoothStep(0f, 1f, fillBlend);

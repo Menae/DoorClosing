@@ -38,7 +38,7 @@ public class NormalJourneyController : MonoBehaviour
     private bool movingBetweenFloors => travelStartFloor != travelEndFloor;
     private float wireCreakLeadSeconds;
     private bool preparedEncounter;
-    private bool preparedEnvironment, preparedShowcase;
+    private bool preparedEnvironment;
     internal bool EncounterInMotion { get; private set; }
     internal bool EncounterMotionComplete => travelRemaining <= 0f;
     private int travelStartFloor, travelEndFloor;
@@ -164,16 +164,18 @@ public class NormalJourneyController : MonoBehaviour
             preparedEncounter = true;
             encounterRun.PrepareCampaignEncounter(next);
         }
-        if (next.Category == AnomalyCategory.Lure && !preparedEnvironment && travelRemaining <= activeTravelSeconds * .45f)
+        if (next.Category == AnomalyCategory.Lure && !preparedEnvironment &&
+            (shaft != null ? !shaft.LandingInView : travelRemaining <= activeTravelSeconds * .3f))
         {
             // Swap the floor while the car is still between landings.
             preparedEnvironment = true;
             PrepareEncounterEnvironment();
-        }
-        if (next.Showcase != ShowcaseWorld.None && !preparedShowcase && travelRemaining <= activeTravelSeconds * .3f)
-        {
-            preparedShowcase = true;
-            encounterRun.PrepareShowcaseArrival(next);
+            if (!preparedEncounter)
+            {
+                preparedEncounter = true;
+                encounterRun.PrepareCampaignEncounter(next);
+            }
+            encounterRun.PrepareLureArrival(next);
         }
     }
 
@@ -448,7 +450,6 @@ public class NormalJourneyController : MonoBehaviour
         EncounterInMotion = false;
         preparedEncounter = false;
         preparedEnvironment = false;
-        preparedShowcase = false;
         var wire = FullStory ? campaign.NextWireCreak : null;
         wireCreakLeadSeconds = wire != null ? wire.Duration : 0f;
         travelStartPosition = resumedPosition ?? travelStartFloor;

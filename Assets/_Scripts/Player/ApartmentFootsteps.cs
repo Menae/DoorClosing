@@ -10,9 +10,17 @@ public sealed class ApartmentFootsteps : MonoBehaviour
     private CharacterController body;
     private PlayerLook movement;
     private AudioSource foot, room;
+    private AudioSource wetFoot;
+    private LureAnomaly wetFloor;
     private Vector3 previous;
     private float distance;
     private int index;
+
+    internal void SetWetFloor(LureAnomaly lure) => wetFloor = lure;
+    internal void ClearWetFloor(LureAnomaly lure)
+    {
+        if (wetFloor == lure) wetFloor = null;
+    }
 
     private void Awake()
     {
@@ -39,8 +47,26 @@ public sealed class ApartmentFootsteps : MonoBehaviour
         distance+=moved;
         if(distance<1.1f || steps==null || steps.Length==0)return;
         distance%=1.1f;
+        if (wetFloor != null && wetFloor.HasWaterAt(new Vector3(transform.position.x, body.bounds.min.y, transform.position.z)))
+        {
+            if (wetFoot == null)
+            {
+                wetFoot = gameObject.AddComponent<AudioSource>();
+                wetFoot.playOnAwake = false;
+                wetFoot.clip = GeneratedTone.CreateWaterSplash(bucket: false);
+            }
+            wetFoot.volume = foot.volume;
+            wetFoot.pitch = (index++ % 2 == 0) ? .975f : 1.025f;
+            wetFoot.PlayOneShot(wetFoot.clip);
+            return;
+        }
         var clip=steps[index%steps.Length];index++;
         foot.pitch=(index%2==0)?1.025f:.975f;
         if(clip!=null)foot.PlayOneShot(clip);
+    }
+
+    private void OnDestroy()
+    {
+        if (wetFoot != null && wetFoot.clip != null) Destroy(wetFoot.clip);
     }
 }
