@@ -28,7 +28,7 @@ public partial class BeatStateMachine
         }
 
         panelFeedback?.ClearFeedback();
-            elevatorController?.StopDriveImmediately();
+        elevatorController?.StopDriveImmediately();
         floorIndicator?.SetEntrapmentDisplay(false);
         entrapmentPresentation?.Begin();
         SetEntrapmentLight(settings.emergencyLightLevels, 0f, introductionScale);

@@ -43,7 +43,7 @@ public class NormalJourneyController : MonoBehaviour
     internal bool EncounterMotionComplete => travelRemaining <= 0f;
     private int travelStartFloor, travelEndFloor;
     private float stopRemaining;
-    private bool specialEmergencyStop, emergencyBlackout;
+    private bool specialEmergencyStop, emergencyBlackout, emergencyStopPenaltyPending;
     private bool hijackBlackout;
     internal bool EmergencyBlackout => emergencyBlackout || hijackBlackout;
     internal bool EmergencyStopSilent { get; private set; }
@@ -106,7 +106,14 @@ public class NormalJourneyController : MonoBehaviour
                 SetEmergencyStopSilence(stopRemaining <= StopSilenceSeconds + StopRestartDelay && stopRemaining > StopRestartDelay);
             float revealAt = specialEmergencyStop ? StopRestartDelay : Mathf.Max(0f, (elevator.Tuning?.EmergencyStopSeconds ?? 1f) - .18f);
             if (stopRemaining <= revealAt)
+            {
                 SetEmergencyBlackout(false);
+                if (emergencyStopPenaltyPending)
+                {
+                    emergencyStopPenaltyPending = false;
+                    panelFeedback?.PlayPenalty(1);
+                }
+            }
             if (stopRemaining <= 0f)
             {
                 elevator.ResumeTravelAfterStop();
@@ -197,7 +204,14 @@ public class NormalJourneyController : MonoBehaviour
             ApplyPanelResponse(response);
             return;
         }
-        if (State == JourneyState.Closing || elevator.IsDoorMoving) return;
+        if (State == JourneyState.Closing)
+        {
+            if (action == PlayerAction.PressClose && elevator.DestinationSelected &&
+                elevator.IsDoorMoving && !elevator.LastCloseObstructed)
+                elevator.LightCloseButton(button);
+            return;
+        }
+        if (elevator.IsDoorMoving) return;
 
         if (State == JourneyState.Arrived)
         {
@@ -245,6 +259,7 @@ public class NormalJourneyController : MonoBehaviour
         {
             AcceptedEmergencyStops++;
             specialEmergencyStop = AcceptedEmergencyStops == 4;
+            emergencyStopPenaltyPending = response == ResponseEvaluator.Response.StopAndExtend;
             SetEmergencyBlackout(true);
             if (specialEmergencyStop)
             {
@@ -375,6 +390,7 @@ public class NormalJourneyController : MonoBehaviour
     public void RestartNightAtEntrance()
     {
         StopAllCoroutines();
+        emergencyStopPenaltyPending = false;
         SetEmergencyStopSilence(false);
         SetEmergencyBlackout(false);
         SetHijackBlackout(false);

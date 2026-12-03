@@ -38,10 +38,10 @@ namespace GraduationProject.Tests
             Assert.That(VisibleIntroductionHint, Is.EqualTo("None"));
             Assert.That(HintLight("exhibitionCallLight").enabled, Is.False);
             Assert.That(HintLight("exhibitionHomeLight").enabled, Is.False);
-            yield return VerifyEntrancePanel();
+            yield return VerifyEntrancePanel(expectHint: false);
         }
 
-        private IEnumerator VerifyEntrancePanel()
+        private IEnumerator VerifyEntrancePanel(bool expectHint)
         {
             var access = Find("EntranceAccessController");
             var leftDoor = CampaignSaveTests.Field<Transform>(access, "leftDoor");
@@ -51,8 +51,17 @@ namespace GraduationProject.Tests
             CampaignSaveTests.Set(demo, "hintElapsed", 19.65f);
             yield return null;
             Assert.That(HasExhibitionText("触れる"), Is.False);
-            yield return Until(() => HasExhibitionText("触れる"), "panel is the first hint after 20 seconds", 2f);
-            Assert.That(VisibleIntroductionHint, Is.EqualTo("Panel"));
+            if (expectHint)
+            {
+                yield return Until(() => HasExhibitionText("触れる"), "panel is the first hint after 20 seconds", 2f);
+                Assert.That(VisibleIntroductionHint, Is.EqualTo("Panel"));
+            }
+            else
+            {
+                yield return new WaitForSeconds(.6f);
+                Assert.That(HasExhibitionText("触れる"), Is.False);
+                Assert.That(VisibleIntroductionHint, Is.EqualTo("None"));
+            }
             Assert.That(CampaignSaveTests.Get(access, "MailboxInspected"), Is.False);
             yield return WalkTo(new Vector3(1.48f, .95f, -6.2f));
             yield return Aim(Control("パネル"));

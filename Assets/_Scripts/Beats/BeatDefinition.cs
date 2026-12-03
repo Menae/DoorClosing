@@ -68,6 +68,8 @@ public class BeatDefinition : ScriptableObject
     public bool DoorsStayClosed => doorsStayClosed;
     public int DisplayFloor => displayFloor;
     internal bool IsOtherHome => category == AnomalyCategory.Lure && displayFloor >= 2 && displayFloor <= 7;
+    internal bool IsLockedOtherHome => IsOtherHome && displayFloor == 5;
+    internal bool IsFatalOtherHome => IsOtherHome && displayFloor == 3;
     internal OtherHomeSettings OtherHome => otherHome;
 
     [System.Serializable]

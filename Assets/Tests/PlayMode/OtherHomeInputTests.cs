@@ -56,7 +56,8 @@ namespace GraduationProject.Tests
             Assert.That(StoryInt(story, "HomeRide"), Is.EqualTo(homeRide));
             yield return Until(() => (float)CampaignSaveTests.Get(motor, "TravelSample") >= .95f, "last part of descent");
             Assert.That(CampaignSaveTests.Field<float>(motor, "driveTarget"), Is.LessThan(.55f));
-            yield return Until(OtherHomeShowing, "the second ride arrives at the other home", 25);
+            yield return Until(() => OtherHomeShowing() && EncounterState() == "Arrive",
+                "the second ride arrives at the other home", 25);
             Assert.That(DisplayedFloor(), Is.EqualTo(floor));
             yield return Until(DoorMoving, "car doors start opening");
             Assert.That(EncounterState(), Is.EqualTo("Arrive"));
@@ -131,16 +132,15 @@ namespace GraduationProject.Tests
         }
 
         [UnityTest, Category(SlowCategory)]
-        public IEnumerator OtherHome_WaitForInvitationThenClose()
+        public IEnumerator OtherHome_FifthFloorWaitsWithDoorClosedThenDeparts()
         {
             yield return ReachOtherHome(5);
             yield return CaptureOtherHome("01-arrival-floor-5.png");
             var set = Find("OtherHomePresentation");
             var audio = CampaignSaveTests.Field<AudioSource>(set, "domesticSound");
-            yield return Until(() => CampaignSaveTests.Field<float>(set, "angle") >= 42.9f, "half-open 805", 20);
-            Assert.That(audio.clip.name, Is.EqualTo("OtherHomeTV"));
-            Assert.That(audio.isPlaying, Is.True);
-            yield return new WaitForSeconds(4);
+            yield return new WaitForSeconds(12);
+            Assert.That(CampaignSaveTests.Field<float>(set, "angle"), Is.Zero);
+            Assert.That(audio.isPlaying, Is.False);
             Assert.That(EncounterState(), Is.EqualTo("Diagnosis"));
             Assert.That(DoorOpen(), Is.True);
             yield return ClickAt(Control("SideRightClose"));
@@ -192,27 +192,90 @@ namespace GraduationProject.Tests
             TestContext.WriteLine(System.FormattableString.Invariant(
                 $"Night 4, Left Shift sprint: {distance:F2} m / {sprintTime:F2} s. Click to closed: {Time.time - closeAt:F2} s. 805 click to closed: {elapsed:F2} s. Grace: {grace:F2} s. Conservative margin (excluding reveal allowance): {margin:F2} s."));
             Assert.That(margin, Is.GreaterThanOrEqualTo(1f));
+            var shaft = Find("ShaftWindowPresentation");
+            var plaque = CampaignSaveTests.Field<GameObject>(Find("OtherHomePresentation"), "abnormalNameplate");
+            yield return Until(() =>
+            {
+                if (!(bool)CampaignSaveTests.Get(shaft, "LandingInView")) return true;
+                Assert.That(number.text, Is.EqualTo("505"));
+                Assert.That(plaque.activeSelf, Is.True);
+                return false;
+            }, "departure hides the changed number and plaque from the windows");
             yield return Until(() => !OtherHomeShowing(), "recovered behind closed doors");
+            AssertRestoredEntrance(Find("OtherHomePresentation"));
             Assert.That(State, Is.EqualTo("Travelling"));
         }
 
         [UnityTest, Category(SlowCategory)]
-        public IEnumerator OtherHome_WalkingPast802IsSafeAndSecond805ClickIsFatal()
+        public IEnumerator OtherHome_ThirdFloorInvitationIsQuietAndFirst805ClickIsFatal()
         {
-            yield return ReachOtherHome(3);
+            yield return BoardForDebugLure("other_home_3");
             var set = Find("OtherHomePresentation");
+            var voice = CampaignSaveTests.Field<AudioSource>(set, "domesticSound");
             Assert.That(CampaignSaveTests.Field<GameObject>(set, "umbrella").activeInHierarchy, Is.True);
-            Assert.That(CampaignSaveTests.Field<AudioSource>(set, "domesticSound").clip.name, Is.EqualTo("OtherHomeKitchen"));
+            Assert.That(voice.clip.name, Is.EqualTo("OtherHomeKitchen"));
             yield return WalkTo(new Vector3(0, .95f, -8.5f));
             Assert.That(EncounterState(), Is.EqualTo("Diagnosis"), "Crossing 802 is safe");
             yield return WalkTo(new Vector3(0, .95f, -10.7f));
             Assert.That(EncounterState(), Is.EqualTo("Diagnosis"));
+            yield return Until(() => CampaignSaveTests.Field<float>(set, "angle") >= 42.9f, "805 reaches the invitation angle", 16f);
+            Assert.That(voice.isPlaying && voice.spatialBlend == 1f, Is.True);
+            Assert.That(voice.volume, Is.EqualTo(.14f).Within(.002f));
             yield return VerifyHomeDoorMarker("MovingHomeDoor");
             yield return ClickAt(Control("MovingHomeDoor"));
-            yield return Until(() => EncounterState() == "Grace", "only touching 805 starts grace");
-            Assert.That(CampaignSaveTests.Field<TMP_Text>(set, "number").text, Is.EqualTo("305"));
+            var impact = CampaignSaveTests.Field<AudioSource>(set, "doorImpact");
+            Assert.That(impact.clip.name, Is.EqualTo("805 sharp slam"));
+            var run = Find("RunManager");
+            yield return Until(() =>
+            {
+                Assert.That(EncounterState(), Is.EqualTo("Committed"), "The door kill skips reveal and grace");
+                return (bool)CampaignSaveTests.Get(run, "SilencesDeathAudio");
+            }, "the first click starts the death fade", 1f);
+            Assert.That(CampaignSaveTests.Field<float>(set, "angle"), Is.EqualTo(88f));
+            Assert.That(CampaignSaveTests.Field<TMP_Text>(set, "number").text, Is.EqualTo("805"));
+            yield return Until(() => State == "WaitingForCall" && !OtherHomeShowing(), "death restarts the night");
+            AssertRestoredEntrance(set);
+        }
+
+        [UnityTest, Category(SlowCategory)]
+        public IEnumerator OtherHome_FifthFloorWarnsAt804ThenSecond805ClickSlamsAndTurnsView()
+        {
+            yield return BoardForDebugLure("other_home_5");
+            var set = Find("OtherHomePresentation");
+            var plaque = CampaignSaveTests.Field<GameObject>(set, "abnormalNameplate");
+            var impact = CampaignSaveTests.Field<AudioSource>(set, "doorImpact");
+            var number = CampaignSaveTests.Field<TMP_Text>(set, "number");
+            yield return WalkTo(new Vector3(0, .95f, -10.3f));
+            Assert.That(plaque.activeSelf, Is.False);
+            yield return WalkTo(new Vector3(0, .95f, -10.86f));
+            Assert.That(plaque.activeInHierarchy, Is.True);
+            Assert.That(plaque.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("尹淘"));
+            Assert.That(impact.clip.name, Is.EqualTo("805 warning knock"));
+            Assert.That(number.text, Is.EqualTo("805"));
+            Assert.That(EncounterState(), Is.EqualTo("Diagnosis"));
+            Assert.That(CampaignSaveTests.Field<float>(set, "angle"), Is.Zero);
+
             yield return ClickAt(Control("MovingHomeDoor"));
-            yield return Until(() => State == "WaitingForCall" && !OtherHomeShowing(), "second mistake restarts the night");
+            yield return Until(() => EncounterState() == "Grace", "the first 805 click gives grace");
+            Assert.That(impact.clip.name, Is.EqualTo("805 locked latch"));
+            AssertOtherHomeReveal(set, 5);
+            var aimedPoint = Control("MovingHomeDoor") + new Vector3(-.24f, -.20f, 0);
+            yield return Aim(aimedPoint);
+            Vector3 before = camera.transform.forward;
+            Press(mouse.leftButton, queueEventOnly: true);
+            Release(mouse.leftButton, queueEventOnly: true);
+            var run = Find("RunManager");
+            yield return Until(() => (bool)CampaignSaveTests.Get(run, "LocksGameplayForDeath"), "the second click locks the view");
+            Assert.That(impact.clip.name, Is.EqualTo("805 heavy slam"));
+            Assert.That(Vector3.Angle(before, camera.transform.forward), Is.GreaterThan(10));
+            var entrance = CampaignSaveTests.Field<GameObject>(set, "entrance");
+            Vector3 direction = entrance.transform.position + Vector3.up * 1.45f - camera.transform.position;
+            Assert.That(Vector3.Angle(direction, camera.transform.forward), Is.LessThan(.5f));
+            yield return Until(() => (bool)CampaignSaveTests.Get(run, "SilencesDeathAudio"), "the slam gives way to the death fade", 1f);
+            Assert.That(CampaignSaveTests.Field<float>(set, "angle"), Is.EqualTo(88f));
+            Assert.That(plaque.activeInHierarchy, Is.True);
+            yield return Until(() => State == "WaitingForCall" && !OtherHomeShowing(), "death restores the landing");
+            AssertRestoredEntrance(set);
         }
 
         [UnityTest]
@@ -231,18 +294,11 @@ namespace GraduationProject.Tests
             yield return ReachOtherHome(5, 4, lastEncounter: true);
             var set = Find("OtherHomePresentation");
             var sign = CampaignSaveTests.Field<TMP_Text>(set, "landingSign");
-            var sound = CampaignSaveTests.Field<AudioSource>(set, "domesticSound");
-            var warm = CampaignSaveTests.Field<Light>(set, "warmLight");
-            yield return Until(() => sound.isPlaying && warm.intensity > 0 &&
-                CampaignSaveTests.Field<float>(set, "angle") > 22f, "lit entrance at a wider opening");
             yield return Aim(Control("SideRightEmergency"));
             Press(mouse.leftButton, queueEventOnly: true);
             Release(mouse.leftButton, queueEventOnly: true);
             yield return Until(() => sign.text == "５階", "the reveal identifies the fifth floor");
-            float revealAt = CampaignSaveTests.Field<float>(set, "revealAt");
-            Assert.That(CampaignSaveTests.Field<float>(set, "angle"), Is.GreaterThan(12f), "The hinge does not snap on reveal");
-            yield return Until(() => CampaignSaveTests.Field<float>(set, "angle") == 12f, "the hinge settles at its reveal angle");
-            Assert.That(Time.time - revealAt, Is.InRange(.37f, .65f));
+            Assert.That(CampaignSaveTests.Field<float>(set, "angle"), Is.Zero, "The locked door remains shut during reveal");
             yield return Until(() => EncounterState() == "Grace", "a physical emergency-stop click starts grace");
             AssertOtherHomeReveal(set, 5);
             yield return Aim(sign.transform.position);
@@ -283,7 +339,7 @@ namespace GraduationProject.Tests
         {
             Assert.That(CampaignSaveTests.Field<TMP_Text>(set, "landingSign").text, Is.EqualTo($"{(char)('０' + floor)}階"));
             Assert.That(CampaignSaveTests.Field<TMP_Text>(set, "number").text, Is.EqualTo(floor + "05"));
-            Assert.That(CampaignSaveTests.Field<float>(set, "angle"), Is.EqualTo(12f));
+            Assert.That(CampaignSaveTests.Field<float>(set, "angle"), Is.EqualTo(floor == 5 ? 0f : 12f));
             Assert.That(CampaignSaveTests.Field<Light>(set, "warmLight").intensity, Is.Zero);
             Assert.That(CampaignSaveTests.Field<Light>(set, "thresholdLight").intensity, Is.Zero);
             Assert.That(CampaignSaveTests.Field<AudioSource>(set, "domesticSound").isPlaying, Is.False);
@@ -294,6 +350,7 @@ namespace GraduationProject.Tests
             Assert.That(CampaignSaveTests.Field<TMP_Text>(set, "landingSign").text, Is.EqualTo("８階"));
             Assert.That(CampaignSaveTests.Field<TMP_Text>(set, "number").text, Is.EqualTo("805"));
             Assert.That(CampaignSaveTests.Field<GameObject>(set, "entrance").activeSelf, Is.False);
+            Assert.That(CampaignSaveTests.Field<GameObject>(set, "abnormalNameplate").activeSelf, Is.False);
             Assert.That(CampaignSaveTests.Field<GameObject[]>(set, "closedFacade").All(part => part.activeSelf), Is.True);
             Assert.That(CampaignSaveTests.Field<Renderer>(set, "lampDiffuser").HasPropertyBlock(), Is.False);
         }

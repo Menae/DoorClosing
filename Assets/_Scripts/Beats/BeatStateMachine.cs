@@ -202,7 +202,7 @@ public partial class BeatStateMachine : MonoBehaviour
                     ceiling.Begin(def.HijackDeadlineSeconds);
                 else currentAnomaly?.OnDiagnosisStart();
             }
-            if (reArrive && def.IsOtherHome) otherHome.StartInvitation();
+            if (reArrive && def.IsOtherHome) otherHome.StartInvitation(passenger != null ? passenger.transform : null);
             reArrive = true;
             bool completedPassively = false;
             yield return WaitForDiagnosisCommit(def, value => completedPassively = value);
@@ -216,6 +216,15 @@ public partial class BeatStateMachine : MonoBehaviour
 
             SetState(BeatState.Committed);
             GameEvents.RaisePlayerCommitted(pendingAction.Action);
+
+            if (def.IsFatalOtherHome && pendingAction.Action == PlayerAction.TouchHomeDoor)
+            {
+                yield return PresentOtherHomeDeath();
+                CleanupForDeathFade();
+                beatRoutine = null;
+                GameEvents.RaiseBeatResolved(BeatOutcome.Death);
+                yield break;
+            }
 
             BeatOutcome diagnosisOutcome = Evaluate(pendingAction);
             if (diagnosisOutcome == BeatOutcome.Correct)
@@ -262,7 +271,12 @@ public partial class BeatStateMachine : MonoBehaviour
             GameEvents.RaiseBeatResolved(BeatOutcome.WrongRevealed);
 
             SetState(BeatState.Reveal);
-            if (def.IsOtherHome) otherHome.Reveal();
+            if (def.IsOtherHome)
+            {
+                if (def.IsLockedOtherHome && pendingAction.Action == PlayerAction.TouchHomeDoor)
+                    otherHome.PlayLockedClank();
+                otherHome.Reveal();
+            }
             var spatial = (currentAnomaly as HijackAnomaly)?.SpatialPresentation;
             if (spatial != null) spatial.Reveal(def.RevealSeconds);
             else currentAnomaly?.OnReveal();
@@ -558,6 +572,8 @@ public partial class BeatStateMachine : MonoBehaviour
                 }
 
                 acceptsPlayerAction = false;
+                if ((def.IsLockedOtherHome || def.IsFatalOtherHome) && pendingAction.Action == PlayerAction.TouchHomeDoor)
+                    yield return PresentOtherHomeDeath();
                 onComplete?.Invoke(false, false);
                 yield break;
             }
@@ -567,6 +583,12 @@ public partial class BeatStateMachine : MonoBehaviour
 
         acceptsPlayerAction = false;
         onComplete?.Invoke(def.HasPassiveSuccess, false);
+    }
+
+    private IEnumerator PresentOtherHomeDeath()
+    {
+        HomeDoorDeathActive = true;
+        yield return otherHome.OpenFatalDoor(passenger != null ? passenger.GetComponent<PlayerLook>() : null);
     }
 
     private IEnumerator TryCloseLureDoors(System.Action<bool> onComplete, float deadline = float.PositiveInfinity, bool forOverload = false)

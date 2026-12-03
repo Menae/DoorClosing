@@ -241,7 +241,7 @@ public sealed partial class DemoSession
     private IntroductionHint FindIntroductionHint()
     {
         if (!exhibitionEntrance.Unlocked) return IntroductionHint.Panel;
-        if (!exhibitionEntrance.DoorOpen || exhibition == null) return IntroductionHint.None;
+        if (!exhibitionEntrance.DoorOpen) return IntroductionHint.None;
         if (journey.State == NormalJourneyController.JourneyState.WaitingForCall) return IntroductionHint.Call;
         if (journey.State == NormalJourneyController.JourneyState.Arrived && exhibitionHomeLight != null &&
             Vector2.Distance(new Vector2(player.transform.position.x, player.transform.position.z),
@@ -252,7 +252,8 @@ public sealed partial class DemoSession
 
     private void TickIntroductionHint()
     {
-        if (!introduction || campaign == null || campaign.CurrentNight != 0 || transition || menuOpen || exhibitionEntrance == null) return;
+        if (exhibition == null || !introduction || campaign == null || campaign.CurrentNight != 0 ||
+            transition || menuOpen || exhibitionEntrance == null) return;
         var next = FindIntroductionHint();
         if (next != pendingHint)
         {
@@ -262,7 +263,7 @@ public sealed partial class DemoSession
         }
         if (next == IntroductionHint.None) return;
         hintElapsed += Time.deltaTime;
-        float hintSeconds = exhibition != null ? exhibition.IntroductionHintSeconds : 20f;
+        float hintSeconds = exhibition.IntroductionHintSeconds;
         if (hintElapsed < hintSeconds) return;
         SetIntroductionHint(next);
         if (hintLight != null)

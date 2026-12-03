@@ -112,10 +112,10 @@
 
 Computer Useを使わずに、Windows Playerを確かめるための道具。PowerShellから `& tools\leader\<名前>` で呼ぶ。
 
-- **`audio_outputs.ps1`**: PCの出力機器（18個）のミュートを扱う。ユーザーはPCの近くで寝るので、音が出うる作業の前に必ずミュートする。
-  - 使い方は `-Mode status|mute|restore|unmute`。
+- **音のミュートはUnityだけ**（2026-12-04、ユーザーの指示）: 音が出うる作業（PlayModeテスト、Play、Playerの起動）の前に、Editorは `EditorUtility.audioMasterMute = true`、Playerは `-mute` にする。作業が終わったらEditorのミュートを外す。**PCの出力には触らない**（12/4に作業中のSolがPC全体をミュートし、ユーザーが困った）。
+- **`audio_outputs.ps1`**: PCの出力機器（18個）のミュートを扱う。**ユーザーが頼んだときだけ使う**。
+  - 使い方は `-Mode status|mute|restore|unmute`。PCが無音になっていたら `unmute` で全部戻す。
   - 既定の出力はVoicemeeter Inputで、その先の実機も別にミュートされる。タスクバーのスピーカーだけでは音は戻らない。
-  - ユーザーが戻ったら、すぐに `restore`（状態が無い・怪しいときは `unmute`）で戻す。2026-12-01に、戻し忘れで帰宅後に音が出なかった。
 - **`player_registry.ps1`**: Playerの起動がレジストリに残す画面の設定（Window Position・Resolution・Fullscreen modeなど）を片付ける。
   - 起動前に `-Mode save`、Playerの終了後に `-Mode clean`。saveの後に増えた値だけを消す。
   - 既定は展示版のキー。展示版は、テストの起動前の時点で14個の値があった。

@@ -230,6 +230,25 @@ namespace GraduationProject.Tests
         }
 
         [UnityTest]
+        public IEnumerator Boarding_ClosePressedAfterFloor8StaysLitUntilDeparture()
+        {
+            GameAccess.Set(tuning, "doorSlideSeconds", .35f);
+            yield return Board();
+            yield return Click("PressFloor", 8);
+            Assert.That(State, Is.EqualTo("Closing"));
+            Assert.That(CloseLit, Is.False);
+            yield return Click("PressClose");
+            Assert.That(CloseLit, Is.True);
+            yield return Until(() =>
+            {
+                if (State == "Travelling") return true;
+                Assert.That(CloseLit, Is.True);
+                return false;
+            }, "the first departure clears the close lamp");
+            Assert.That(CloseLit, Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator TrueEighthFloor_CloseLampStaysLitAfterReleaseUntilActualDeparture()
         {
             var campaign = ConfigureCampaign();
@@ -279,6 +298,7 @@ namespace GraduationProject.Tests
             var campaign = ConfigureCampaign();
             var feedback = root.AddComponent(GameAccess.Type("CabinPowerPresentation"));
             var lamp = root.AddComponent<Light>();
+            float baseline = lamp.intensity;
             var motor = root.AddComponent<AudioSource>();
             motor.playOnAwake = false;
             GameAccess.Set(elevator, "doorAudioSource", motor);
@@ -295,6 +315,7 @@ namespace GraduationProject.Tests
                 Assert.That(CampaignSaveTests.Get(campaign, "HomeRide"), Is.EqualTo(1));
                 Assert.That(CampaignSaveTests.Field<AudioClip>(elevator, "rejectedPress").name, Is.EqualTo("Rejected button"));
                 Assert.That(CampaignSaveTests.Field<AudioClip>(elevator, "unnecessaryStopImpact"), Is.Null);
+                Assert.That(CampaignSaveTests.Field<bool>(feedback, "pulsing"), Is.False);
                 yield return Until(() => State == "Travelling", "ordinary stop resumes");
                 yield return null;
             }
@@ -309,6 +330,7 @@ namespace GraduationProject.Tests
             Assert.That(Stops, Is.EqualTo(4));
             Assert.That(State, Is.EqualTo("EmergencyStopped"));
             Assert.That(lamp.enabled, Is.False);
+            Assert.That(CampaignSaveTests.Field<bool>(feedback, "pulsing"), Is.False);
             Assert.That(CampaignSaveTests.Get(campaign, "HomeRide"), Is.EqualTo(2));
             Assert.That(CampaignSaveTests.Field<AudioClip>(elevator, "unnecessaryStopImpact").name, Is.EqualTo("Abrupt drive stop"));
             bool Silent() => (bool)CampaignSaveTests.Get(journey, "EmergencyStopSilent");
@@ -318,6 +340,8 @@ namespace GraduationProject.Tests
             Assert.That(Time.time - silentAt, Is.EqualTo(2f).Within(.2f));
             float restoredAt = Time.time;
             Assert.That(lamp.enabled, Is.True);
+            Assert.That(CampaignSaveTests.Field<bool>(feedback, "pulsing"), Is.True);
+            yield return Until(() => lamp.enabled && lamp.intensity < baseline, "the fourth stop's +1 cue is visible");
             Assert.That(State, Is.EqualTo("EmergencyStopped"));
             Assert.That(CampaignSaveTests.Get(elevator, "TravelPosition"), Is.EqualTo(position));
             yield return Until(() => State == "Travelling", "long stop resumes");

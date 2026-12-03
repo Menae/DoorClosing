@@ -1,3 +1,4 @@
+using System.Collections;
 using TMPro;
 using UnityEngine;
 
@@ -6,6 +7,8 @@ public sealed class OtherHomePresentation : MonoBehaviour
     internal const string RevealFloorTextKey = "other_home.reveal_floor";
     internal const string DefaultRevealFloorText = "{0}階";
     private const float RevealDoorSeconds = .4f;
+    private const float FatalOpeningSeconds = .12f;
+    private const float FatalViewSeconds = .10f;
     [SerializeField] private GameObject[] closedFacade;
     [SerializeField] private GameObject entrance, umbrella;
     [SerializeField] private Transform hinge;
@@ -15,6 +18,9 @@ public sealed class OtherHomePresentation : MonoBehaviour
     [SerializeField] private Light warmLight;
     [SerializeField] private Light thresholdLight;
     [SerializeField] private AudioSource domesticSound;
+    [SerializeField] private Transform room804;
+    [SerializeField] private GameObject abnormalNameplate;
+    [SerializeField] private AudioSource doorImpact;
     private BeatDefinition beat;
     private float invitationStarted, angle;
     private bool inviting;
@@ -22,6 +28,9 @@ public sealed class OtherHomePresentation : MonoBehaviour
     private string originalLandingText;
     private MaterialPropertyBlock lampBeforeReveal, darkLamp;
     private bool revealed;
+    private bool holdingDoor;
+    private Transform approachingPassenger;
+    private AudioClip warningKnock, lockedClank, lockedSlam, invitationSlam;
     private float revealAt, revealFromAngle;
     internal bool Showing => showing;
 
@@ -44,10 +53,55 @@ public sealed class OtherHomePresentation : MonoBehaviour
         ApplyOpening();
     }
 
-    internal void StartInvitation()
+    internal void StartInvitation(Transform passenger)
     {
+        if (beat.IsLockedOtherHome)
+        {
+            approachingPassenger = passenger;
+            return;
+        }
         invitationStarted = Time.time;
         inviting = true;
+    }
+
+    internal void PlayLockedClank()
+    {
+        lockedClank ??= GeneratedTone.CreateEntrapmentImpact("805 locked latch", .24f, .003f, 214f, .055f);
+        PlayImpact(lockedClank);
+    }
+
+    internal IEnumerator OpenFatalDoor(PlayerLook playerLook)
+    {
+        HoldForDeathFade();
+        if (beat.IsLockedOtherHome)
+        {
+            lockedSlam ??= GeneratedTone.CreateEntrapmentImpact("805 heavy slam", .25f, .003f, 73f, .042f);
+            PlayImpact(lockedSlam);
+            if (playerLook != null)
+                playerLook.FocusOn(entrance.transform.position + Vector3.up * 1.45f);
+        }
+        else
+        {
+            invitationSlam ??= GeneratedTone.CreateEntrapmentImpact("805 sharp slam", .21f, .002f, 137f);
+            PlayImpact(invitationSlam);
+        }
+
+        float startAngle = angle;
+        float started = Time.time;
+        while (Time.time - started < FatalOpeningSeconds)
+        {
+            SetDoorAngle(Mathf.SmoothStep(startAngle, 88f, (Time.time - started) / FatalOpeningSeconds));
+            yield return null;
+        }
+        SetDoorAngle(88f);
+        yield return new WaitForSeconds(FatalViewSeconds);
+    }
+
+    private void PlayImpact(AudioClip clip)
+    {
+        if (doorImpact == null) return;
+        doorImpact.clip = clip;
+        doorImpact.Play();
     }
 
     internal void Reveal()
@@ -70,7 +124,12 @@ public sealed class OtherHomePresentation : MonoBehaviour
         lampDiffuser.SetPropertyBlock(darkLamp);
     }
 
-    internal void HoldForDeathFade() => inviting = false;
+    internal void HoldForDeathFade()
+    {
+        inviting = false;
+        approachingPassenger = null;
+        holdingDoor = true;
+    }
 
 #if VIS_BENCHMARK || UNITY_EDITOR
     internal void PreviewOpen(BeatDefinition definition)
@@ -83,10 +142,18 @@ public sealed class OtherHomePresentation : MonoBehaviour
 
     private void Update()
     {
-        if (revealed)
+        if (holdingDoor) return;
+        if (approachingPassenger != null && room804 != null && abnormalNameplate != null &&
+            Vector3.Dot(approachingPassenger.position - room804.position, entrance.transform.forward) <= 0f)
         {
-            angle = Mathf.SmoothStep(revealFromAngle, beat.OtherHome.ajarDegrees, (Time.time - revealAt) / RevealDoorSeconds);
-            hinge.localRotation = Quaternion.Euler(0, -angle, 0);
+            approachingPassenger = null;
+            abnormalNameplate.SetActive(true);
+            warningKnock ??= GeneratedTone.CreateEntrapmentImpact("805 warning knock", .28f, .006f, 60f);
+            PlayImpact(warningKnock);
+        }
+        if (revealed && !beat.IsLockedOtherHome)
+        {
+            SetDoorAngle(Mathf.SmoothStep(revealFromAngle, beat.OtherHome.ajarDegrees, (Time.time - revealAt) / RevealDoorSeconds));
             return;
         }
         if (!inviting) return;
@@ -102,10 +169,17 @@ public sealed class OtherHomePresentation : MonoBehaviour
     private void ApplyOpening()
     {
         float fraction = Mathf.Clamp01(angle / Mathf.Max(1, beat.OtherHome.finalDegrees));
-        hinge.localRotation = Quaternion.Euler(0, -angle, 0);
+        SetDoorAngle(angle);
         warmLight.intensity = 1.6f * fraction;
         thresholdLight.intensity = 1.6f * Mathf.Sqrt(fraction);
-        domesticSound.volume = Mathf.Lerp(0, .58f, Mathf.Sqrt(fraction));
+        float volume = beat.IsFatalOtherHome ? .14f : .58f;
+        domesticSound.volume = volume * Mathf.Sqrt(fraction);
+    }
+
+    private void SetDoorAngle(float degrees)
+    {
+        angle = degrees;
+        hinge.localRotation = Quaternion.Euler(0, -angle, 0);
     }
 
     internal void Restore()
@@ -113,6 +187,10 @@ public sealed class OtherHomePresentation : MonoBehaviour
         if (!showing) return;
         showing = false;
         inviting = false;
+        approachingPassenger = null;
+        holdingDoor = false;
+        if (abnormalNameplate != null) abnormalNameplate.SetActive(false);
+        if (doorImpact != null) doorImpact.Stop();
         domesticSound.Stop();
         domesticSound.clip = null;
         angle = 0;
@@ -124,5 +202,13 @@ public sealed class OtherHomePresentation : MonoBehaviour
         entrance.SetActive(false);
         foreach (var part in closedFacade) part.SetActive(true);
         beat = null;
+    }
+
+    private void OnDestroy()
+    {
+        if (warningKnock != null) Destroy(warningKnock);
+        if (lockedClank != null) Destroy(lockedClank);
+        if (lockedSlam != null) Destroy(lockedSlam);
+        if (invitationSlam != null) Destroy(invitationSlam);
     }
 }

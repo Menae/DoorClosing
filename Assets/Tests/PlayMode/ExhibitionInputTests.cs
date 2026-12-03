@@ -258,7 +258,7 @@ namespace GraduationProject.Tests
                 float baseline = lamp.intensity;
                 yield return ClickAt(Control("SideRightEmergency"));
                 Assert.That(State, Is.EqualTo("EmergencyStopped"));
-                yield return Until(() => lamp.intensity < baseline, "unneeded stop pulses the light");
+                yield return Until(() => lamp.enabled && lamp.intensity < baseline, "unneeded stop pulses the light after blackout");
                 Assert.That(tone.isPlaying, Is.True);
                 Assert.That(StoryInt(story, "HomeRide"), Is.EqualTo(2));
                 yield return WaitState("Arrived");
@@ -397,7 +397,7 @@ namespace GraduationProject.Tests
                 yield return LoadPersistentScene();
                 yield return Ui("はじめる");
                 yield return Until(() => !Flag("IsTransitioning"), "exhibition introduction opens");
-                yield return VerifyEntrancePanel();
+                yield return VerifyEntrancePanel(expectHint: true);
             }
             finally { ResetExhibitionFixture(); }
         }

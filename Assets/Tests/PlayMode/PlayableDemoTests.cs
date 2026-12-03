@@ -1164,6 +1164,7 @@ namespace GraduationProject.Tests
    yield return ClickAt(Control("SideRightEmergency"));
    Assert.That(State,Is.EqualTo("EmergencyStopped"));
    Assert.That(StoryInt(story,"HomeRide"),Is.EqualTo(planned+(zeroNight?0:1)));
+   Assert.That(lamp.enabled,Is.False);
    Assert.That(sound.isPlaying,Is.False);
    Assert.That(CampaignSaveTests.Field<AudioClip>(Find("ElevatorController"),"rejectedPress"),Is.Not.Null);
    if(!zeroNight)
@@ -1179,8 +1180,18 @@ namespace GraduationProject.Tests
    Assert.That(State,Is.EqualTo("EmergencyStopped"));
    Assert.That(CampaignSaveTests.Field<float>(journey,"stopRemaining"),Is.EqualTo(remaining).Within(.0001f));
    yield return Ui("再開");
+   if(!zeroNight)
+   {
+    yield return Until(()=>lamp.enabled && lamp.intensity<baseline,"the +1 cue follows the blackout");
+    Assert.That(sound.isPlaying,Is.True);
+   }
    yield return WaitState("Travelling");
-   Assert.That(lamp.intensity,Is.EqualTo(baseline).Within(.001f));
+   if(zeroNight)
+   {
+    Assert.That(sound.isPlaying,Is.False);
+    Assert.That(CampaignSaveTests.Field<AudioClip>(feedback,"penaltyTone"),Is.Null);
+   }
+   yield return Until(()=>Mathf.Abs(lamp.intensity-baseline)<.001f,"the cabin returns to its baseline light");
   }
 
   private IEnumerator VerifyClosePenalty(Component story)

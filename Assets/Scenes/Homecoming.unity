@@ -2031,7 +2031,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4292931046
+    rgba: 4279705380
   m_fontColor: {r: 0.14, g: 0.12, b: 0.09, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -80261,6 +80261,16 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1023298552}
   m_Mesh: {fileID: 8981774710848828213, guid: 0684ea9e14220b94c91aaefc33bd1302, type: 2}
+--- !u!1 &1024323296 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2535042556943035729, guid: 17cad0b00722e67408d8eab302c79b83, type: 3}
+  m_PrefabInstance: {fileID: 1260214666540544725}
+  m_PrefabAsset: {fileID: 0}
+--- !u!82 &1024323297 stripped
+AudioSource:
+  m_CorrespondingSourceObject: {fileID: 7981729435455048575, guid: 17cad0b00722e67408d8eab302c79b83, type: 3}
+  m_PrefabInstance: {fileID: 1260214666540544725}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1025039406
 GameObject:
   m_ObjectHideFlags: 0
@@ -106880,6 +106890,9 @@ MonoBehaviour:
   warmLight: {fileID: 1260214666540544728}
   thresholdLight: {fileID: 1393670614}
   domesticSound: {fileID: 1260214666540544727}
+  room804: {fileID: 842409289}
+  abnormalNameplate: {fileID: 1024323296}
+  doorImpact: {fileID: 1024323297}
 --- !u!1 &1397162818
 GameObject:
   m_ObjectHideFlags: 0

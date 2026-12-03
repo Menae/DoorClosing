@@ -211,8 +211,8 @@ public sealed partial class DemoSession : MonoBehaviour
 
     internal static void RefreshEmergencyStopAudio(NormalJourneyController owner)
     {
-        if (instance == null || instance.journey != owner) return;
-        AudioListener.pause = (instance.menuOpen && !instance.reloading) || instance.oldAudioPause ||
+        if (instance == null || instance.journey != owner || instance.reloading) return;
+        AudioListener.pause = instance.menuOpen || instance.oldAudioPause ||
             instance.run.SilencesDeathAudio || owner.EmergencyStopSilent;
     }
     private void Begin()

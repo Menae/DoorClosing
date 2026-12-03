@@ -1,0 +1,6 @@
+PLAY-002-otherhome 805扉の効果音
+
+Assets/_Scripts/Anomalies/OtherHomePresentation.cs から GeneratedTone.CreateEntrapmentImpact で合成。
+44.1 kHz、モノラル。減衰する正弦波と固定シードのフィルタ済みノイズを重ねる。
+ドンは60 Hzの単打、ガタンは214 Hzの短い二打。5階のバタンは73 Hzの二打、3階のバンは137 Hzの単打。
+プロジェクト内の手続き生成音。外部素材、外部サービス、追加ライセンスなし。

@@ -140,6 +140,17 @@ public class PlayerLook : MonoBehaviour
         }
     }
 
+    internal void FocusOn(Vector3 target)
+    {
+        if (cameraTransform == null) return;
+        Vector3 direction = target - cameraTransform.position;
+        Vector3 horizontal = Vector3.ProjectOnPlane(direction, Vector3.up);
+        if (horizontal.sqrMagnitude > .0001f)
+            transform.rotation = Quaternion.LookRotation(horizontal);
+        pitch = Mathf.Clamp(-Mathf.Atan2(direction.y, horizontal.magnitude) * Mathf.Rad2Deg, -pitchLimit, pitchLimit);
+        cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+    }
+
     private static void LockCursor()
     {
         Cursor.lockState = CursorLockMode.Locked;
