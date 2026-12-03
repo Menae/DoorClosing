@@ -57,7 +57,7 @@ namespace GraduationProject.Tests
     {
      nameof(Homecoming_LureDarkeningAndRecovery_UseInputSystem) => 1.25f,
      nameof(Homecoming_ContinueFinalNightToResults_UseInputSystem) or
-      nameof(Homecoming_ExitAndStairLoopsPreserveInputAndRoomTone) => 2f,
+      nameof(Homecoming_ClosedEntranceAndStairLoopPreserveInputAndRoomTone) => 2f,
      _ => FastForward
     };
     Time.timeScale = gameSpeed;
@@ -424,9 +424,16 @@ namespace GraduationProject.Tests
    yield return BoardFromHall();
    var elevator = Find("ElevatorController");
    float Envelope() => CampaignSaveTests.Field<float>(elevator, "driveEnvelope");
+   var wall = GameObject.Find("Building/RightLaminate").GetComponent<MeshRenderer>();
+   uint normalLayer = wall.renderingLayerMask;
+   var normalProbe = wall.lightProbeUsage;
    yield return Until(() => Envelope() >= .99f, "normal motor reaches cruise");
-   yield return ClickAt(Control("SideRightEmergency"));
+   yield return ClickAt(Control(CaptureVisualsRequested ? "Emergency" : "SideRightEmergency"));
    Assert.That(State, Is.EqualTo("EmergencyStopped"));
+   Assert.That(CampaignSaveTests.Field<Image>(journey, "fade").gameObject.activeSelf, Is.False);
+   Assert.That(CampaignSaveTests.Field<Light>(Find("CabinPowerPresentation"), "cabinLight").enabled, Is.False);
+   Assert.That(wall.renderingLayerMask, Is.Not.EqualTo(normalLayer));
+   CaptureVisual("05-emergency-stop.png");
    float beforeResume = Envelope();
    yield return Until(() =>
    {
@@ -435,6 +442,8 @@ namespace GraduationProject.Tests
     return false;
    }, "the emergency stop releases");
    Assert.That(State, Is.EqualTo("Travelling"));
+   Assert.That(wall.renderingLayerMask, Is.EqualTo(normalLayer));
+   Assert.That(wall.lightProbeUsage, Is.EqualTo(normalProbe));
    Assert.That(beforeResume, Is.InRange(.15f, .55f));
    float previous = beforeResume;
    for (int frame = 0; frame < 5; frame++)
@@ -1086,6 +1095,12 @@ namespace GraduationProject.Tests
    float stopped = Time.time;
    Assert.That(CampaignSaveTests.Get(elevator, "IsTravelling"), Is.False);
    Assert.That(CampaignSaveTests.Get(journey, "EmergencyBlackout"), Is.True);
+   Assert.That(CampaignSaveTests.Field<Image>(journey, "fade").gameObject.activeSelf, Is.False);
+   if (!falseArrival && CaptureVisualsRequested)
+   {
+    yield return Aim(Control("Emergency") + Vector3.up * .10f);
+    CaptureVisual("06-runaway-stop.png");
+   }
    yield return Until(() => lamp.enabled, "cabin lights come back");
    Assert.That(Time.time - stopped, Is.InRange(1.90f, 2.12f));
    Assert.That(lamp.intensity, Is.EqualTo(baseline).Within(.001f));

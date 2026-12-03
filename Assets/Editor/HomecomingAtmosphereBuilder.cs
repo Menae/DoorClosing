@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -24,31 +23,27 @@ namespace GraduationProject.EditorTools
             var vestibule = hall.Find("入口_集合ポストとオートロック");
             var player = roots.SelectMany(r => r.GetComponentsInChildren<PlayerLook>(true))
                 .Single().GetComponent<CharacterController>();
-            var text = new GameObject("12_退出・階段の案内", typeof(GameTextCollection));
-            text.transform.SetParent(roots.Single(r => r.name == "テキスト編集").transform, false);
-            var copy = text.GetComponent<GameTextCollection>();
 
             // Original wall objects remain available for author inspection / reversibility.
             vestibule.Find("入口背面").gameObject.SetActive(false);
             Opening(vestibule, "退出口", new Vector3(0, 0, -10.1f), Quaternion.Euler(0, 180, 0), 7, Mat("GreenStone"));
-            Passage(vestibule, "退出通路_同じ入口へ", new Vector3(0, 0, -10.1f), Quaternion.Euler(0, 180, 0), player, "出口", copy, "exit");
             hall.Find("RightWall").gameObject.SetActive(false);
             // Existing side wall spans z=-5..2. A 1.8 m access opening is centred at -2.8.
             Box(hall, "階段側壁_手前", new Vector3(3.5f, 1.5f, .05f), new Vector3(.2f, 3, 3.9f), Mat("WarmPlaster"), true);
             Box(hall, "階段側壁_奥", new Vector3(3.5f, 1.5f, -4.35f), new Vector3(.2f, 3, 1.3f), Mat("WarmPlaster"), true);
             Box(hall, "階段側壁_開口上", new Vector3(3.5f, 2.8f, -2.8f), new Vector3(.2f, .4f, 1.8f), Mat("WarmPlaster"), true);
-            Passage(hall, "階段通路_同じホールへ", new Vector3(3.5f, 0, -2.8f), Quaternion.Euler(0, 90, 0), player, "階段", copy, "stairs");
+            Passage(hall, "階段通路_同じホールへ", new Vector3(3.5f, 0, -2.8f), Quaternion.Euler(0, 90, 0), player);
             // The old skirting must not run across the new passage entrance.
             foreach (var renderer in hall.Find("InteriorVisuals").GetComponentsInChildren<Renderer>(true))
                 if (renderer.bounds.center.x > 3.3f && renderer.bounds.size.z > 5 && renderer.bounds.center.y < .3f)
                     renderer.gameObject.SetActive(false);
             RoomTone(roots, player.transform);
-            copy.Apply(); EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene);
-            Selection.activeGameObject = text;
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
         }
 
         private static void Passage(Transform parent, string name, Vector3 position, Quaternion rotation,
-            CharacterController player, string caption, GameTextCollection copy, string key)
+            CharacterController player)
         {
             var root = new GameObject(name).transform; root.SetParent(parent, false); root.SetPositionAndRotation(position, rotation);
             var plaster = Mat("WarmPlaster"); var floor = Mat("StoneFloor"); var steel = Mat("SatinSteel");
@@ -80,12 +75,6 @@ namespace GraduationProject.EditorTools
             var source = new GameObject("接続面_進入").transform; source.SetParent(root, false); source.localPosition = new Vector3(2, 0, 3); source.localRotation = Quaternion.Euler(0, 90, 0);
             var target = new GameObject("接続面_帰還").transform; target.SetParent(root, false); target.localPosition = source.localPosition; target.localRotation = Quaternion.Euler(0, 270, 0);
             var loop = root.gameObject.AddComponent<HallwayLoop>(); Set(loop, "entrancePlane", source); Set(loop, "returnPlane", target); Set(loop, "player", player);
-            Box(root, "案内金属枠", new Vector3(0, 2.52f, -.10f), new Vector3(.60f, .22f, .04f), steel);
-            Box(root, "案内面", new Vector3(0, 2.52f, -.125f), new Vector3(.56f, .18f, .012f), Mat("Charcoal"));
-            var label = new GameObject("案内文_" + caption, typeof(TextMeshPro)).GetComponent<TextMeshPro>(); label.transform.SetParent(root, false);
-            label.transform.localPosition = new Vector3(0, 2.52f, -.135f); label.font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Font/NotoSansJP-Regular SDF.asset");
-            label.fontSize = .45f; label.alignment = TextAlignmentOptions.Center; label.color = new Color(.9f, .96f, .9f); label.rectTransform.sizeDelta = new Vector2(.52f, .16f); label.text = caption;
-            copy.Add("passage." + key, caption + "の案内", caption, label);
         }
 
         private static void Opening(Transform parent, string name, Vector3 position, Quaternion rotation, float width, Material material)

@@ -15,6 +15,7 @@ public sealed class SpatialCabinPresentation : MonoBehaviour
     [SerializeField, Min(.1f)] private float revealSeconds = 1.4f;
 
     private Renderer[] originals;
+    private CabinIndirectLight raisedSurfaces;
     private bool[] originalEnabled;
     private Light[] cabinLights;
     private float[] cabinLightIntensities;
@@ -31,6 +32,7 @@ public sealed class SpatialCabinPresentation : MonoBehaviour
     private void Awake()
     {
         upperFill = visualRoot.GetComponentInChildren<Light>(true);
+        raisedSurfaces = new CabinIndirectLight(visualRoot.GetComponentsInChildren<MeshRenderer>(true), ceiling: true);
         if (upperFill != null) upperFillIntensity = upperFill.intensity;
         visualRoot.SetActive(false);
     }
@@ -156,10 +158,12 @@ public sealed class SpatialCabinPresentation : MonoBehaviour
     internal void SetBrakeBlackout(bool dark)
     {
         if (upperFill != null) upperFill.enabled = !dark;
+        raisedSurfaces.SetBlackout(dark);
     }
 
     public void Restore()
     {
+        if (raisedSurfaces != null) SetBrakeBlackout(false);
         if (motion != null) StopCoroutine(motion);
         motion = null;
         if (ownsCeiling)

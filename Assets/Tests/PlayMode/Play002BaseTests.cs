@@ -136,6 +136,8 @@ namespace GraduationProject.Tests
             yield return Until(() => EncounterState() == "Diagnosis", "closed eighth-floor arrival");
             var ceiling = Find("SpatialCabinPresentation");
             float arrived = Time.time;
+            if (CaptureVisualsRequested)
+                yield return Aim(Control("Emergency") + new Vector3(-.15f, .75f, 0));
             while (EncounterState() != "Grace")
             {
                 Assert.That(Time.time - arrived, Is.LessThan(8.5f));
@@ -146,6 +148,8 @@ namespace GraduationProject.Tests
             Assert.That(Time.time - arrived, Is.InRange(7.90f, 8.35f));
             Assert.That(light.enabled, Is.False);
             Assert.That(CampaignSaveTests.Get(journey, "EmergencyBlackout"), Is.False);
+            Assert.That(CampaignSaveTests.Field<UnityEngine.UI.Image>(journey, "fade").gameObject.activeSelf, Is.False);
+            CaptureVisual("07-raised-ceiling.png");
             float grace = Time.time;
             yield return Until(() => AudioListener.pause, "ignored ceiling times out and silences the death fade", 4);
             Assert.That(Time.time - grace, Is.InRange(2.9f, 3.2f));

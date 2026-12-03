@@ -41,7 +41,7 @@ namespace GraduationProject.Tests
         }
 
         [UnityTest, Category(SlowCategory), Timeout(180000)]
-        public IEnumerator Homecoming_ExitAndStairLoopsPreserveInputAndRoomTone()
+        public IEnumerator Homecoming_ClosedEntranceAndStairLoopPreserveInputAndRoomTone()
         {
             const string path = "Assets/Scenes/Homecoming.unity";
             yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(path, new LoadSceneParameters(LoadSceneMode.Single));
@@ -56,19 +56,50 @@ namespace GraduationProject.Tests
             Assert.That(player.GetComponents<AudioSource>().Where(s => s.loop).All(s => !s.isPlaying), Is.True, "No duplicated listener-following ventilation");
 
             var loops = fixtureScene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren(GameAccess.Type("HallwayLoop"), true)).Cast<Component>().ToArray();
-            var exit = loops.Single(l => l.name.StartsWith("退出通路"));
-            yield return TraversePassage(exit, false, evidence);
-            yield return TraversePassage(exit, true, evidence);
-            Assert.That(State, Is.EqualTo("WaitingForCall"), "An exit loop must not start or clear the journey");
+            var hall = fixtureScene.GetRootGameObjects().Single(r => r.name == "EntranceHall");
+            var stairs = loops.Single();
+            Assert.That(stairs.name, Is.EqualTo("階段通路_同じホールへ"));
+            var vestibule = hall.transform.Find("入口_集合ポストとオートロック");
+            var exterior = vestibule.Find("風除室の外扉");
+            Assert.That(exterior.GetComponentsInChildren(GameAccess.Type("Interactable"), true), Is.Empty);
+            Assert.That(hall.GetComponentsInChildren<TMPro.TMP_Text>(true).Any(t => t.text.Contains("階段")), Is.False);
+            var bank = vestibule.Find("集合郵便受け_45戸_201-1005");
+            Assert.That(bank.Find("805内部番号"), Is.Null);
+            Assert.That(bank.Find("805_扉ヒンジ/部屋番号_805").GetComponent<TMPro.TMP_Text>().text, Is.EqualTo("805"));
+            var entranceView = exterior.TransformPoint(new Vector3(0, 1.34f, 0));
+            yield return WalkTo(new Vector3(.65f, .95f, -6.1f));
+            yield return Aim(entranceView);
+            CaptureVisual("01-entrance.png");
+            yield return WalkTo(new Vector3(.25f, .95f, -8.55f));
+            yield return Aim(entranceView);
+            CaptureVisual("02-entrance-close.png");
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+            yield return new WaitForSeconds(1.2f);
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            yield return null;
+            Assert.That(player.position.z, Is.InRange(exterior.position.z + .05f, exterior.position.z + .6f),
+                "Walking into the closed glass stops the body inside the vestibule");
+            Assert.That(State, Is.EqualTo("WaitingForCall"));
             Assert.That(Flag("IsIntroduction"), Is.True);
 
             var mailbox = Control("805_郵便受け");
             yield return WalkTo(new Vector3(-2.05f, .95f, -9.0f)); yield return WalkTo(new Vector3(-2.05f, .95f, mailbox.z));
-            yield return ClickAt(mailbox); yield return WalkTo(new Vector3(1.48f, .95f, -6.2f));
+            yield return ClickAt(mailbox);
+            yield return new WaitForSeconds(.5f);
+            Assert.That(CampaignSaveTests.Get(Find("EntranceAccessController"), "MailboxInspected"), Is.True);
+            if (CaptureVisualsRequested)
+            {
+                yield return WalkTo(mailbox + new Vector3(.54f, 0, .44f));
+                yield return Aim(mailbox + Vector3.left * .12f);
+                CaptureVisual("04-mailbox-open.png");
+            }
+            yield return WalkTo(new Vector3(1.48f, .95f, -6.2f));
             yield return ClickAt(Control("パネル"));
             yield return Until(() => (bool)Find("EntranceAccessController").GetType().GetProperty("DoorOpen").GetValue(Find("EntranceAccessController")), "autolock opens");
             yield return WalkTo(new Vector3(0, .95f, -6.2f)); yield return WalkTo(new Vector3(0, .95f, -2.8f));
-            var stairs = loops.Single(l => l.name.StartsWith("階段通路")); yield return TraversePassage(stairs, true, evidence);
+            yield return Aim(stairs.transform.TransformPoint(new Vector3(0, 1.65f, 0)));
+            CaptureVisual("03-first-floor-hall.png");
+            yield return TraverseStairs(stairs, evidence);
             yield return WalkTo(new Vector3(0, .95f, -2.8f));
             yield return Aim(Control("Call"));
             ScreenCapture.CaptureScreenshot(Path.Combine(evidence, "returned-hall.png")); yield return null;
@@ -84,10 +115,10 @@ namespace GraduationProject.Tests
             ScreenCapture.CaptureScreenshot(Path.Combine(evidence, "normal-corridor.png")); yield return null;
             yield return WalkTo(new Vector3(0, .95f, -10.7f)); yield return ClickAt(new Vector3(0, 1.35f, -11.85f));
             yield return Until(() => !Flag("IsIntroduction") && State == "WaitingForCall", "following night", 20);
-            File.WriteAllText(Path.Combine(evidence, "context.txt"), "Homecoming; Input System keyboard/mouse, world raycast clicks, real CharacterController movement. Exit twice (walk/sprint), stair access once, pause, view pitch continuity, fixed room audio, normal return and next night. " + Screen.width + "x" + Screen.height);
+            File.WriteAllText(Path.Combine(evidence, "context.txt"), "Homecoming. Input System keyboard/mouse, raycast clicks and CharacterController movement. Closed exterior door, mailbox, stair loop, pause, pitch continuity, room tone and next night. " + Screen.width + "x" + Screen.height);
         }
 
-        private IEnumerator TraversePassage(Component loop, bool sprint, string evidence)
+        private IEnumerator TraverseStairs(Component loop, string evidence)
         {
             var root = loop.transform;
             int Count() => (int)loop.GetType().GetProperty("Traversals").GetValue(loop);
@@ -104,7 +135,7 @@ namespace GraduationProject.Tests
             Release(keyboard.wKey, queueEventOnly: true); yield return null;
             Assert.That(player.position, Is.EqualTo(pausedAt)); Assert.That(Count(), Is.EqualTo(initial));
             yield return Ui("再開");
-            InputSystem.QueueStateEvent(keyboard, sprint ? new KeyboardState(Key.LeftShift, Key.W) : new KeyboardState(Key.W));
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftShift, Key.W));
             yield return Until(() => Count() == initial + 1, "passage crossing", 5);
             InputSystem.QueueStateEvent(keyboard, new KeyboardState());
             yield return null;

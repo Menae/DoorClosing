@@ -5,6 +5,9 @@ using UnityEngine;
 public sealed class CabinPowerPresentation : MonoBehaviour
 {
     [SerializeField] private Light cabinLight;
+    [Tooltip("消灯中に外部の照明を受けない、かご内の仕上げと操作盤")]
+    [SerializeField] private Transform[] cabinFinishRoots;
+    [SerializeField] private MeshRenderer unlitCapacityLegend;
     [SerializeField, Range(.35f, 1)] private float diagnosisBrightness = .85f;
     [SerializeField, Range(0, 1)] private float revealedBrightness = .65f;
     [SerializeField, Min(.1f)] private float fadeSeconds = 1.1f;
@@ -29,11 +32,22 @@ public sealed class CabinPowerPresentation : MonoBehaviour
     private bool[] brakeLightEnabled;
     private bool brakeBlackout;
     private bool holdForDeathFade;
+    private CabinIndirectLight cabinSurfaces;
+
+    private void Awake()
+    {
+        var surfaces = new List<MeshRenderer>();
+        if (cabinFinishRoots != null)
+            foreach (var root in cabinFinishRoots)
+                if (root != null) surfaces.AddRange(root.GetComponentsInChildren<MeshRenderer>(true));
+        cabinSurfaces = new CabinIndirectLight(surfaces.ToArray(), unlitCapacityLegend);
+    }
 
     internal void SetBrakeBlackout(bool dark)
     {
         if (dark == brakeBlackout || cabinLight == null) return;
         brakeBlackout = dark;
+        cabinSurfaces.SetBlackout(dark);
         brakeLights ??= cabinLight.GetComponentsInChildren<Light>(true);
         brakeLightEnabled ??= new bool[brakeLights.Length];
         for (int i = 0; i < brakeLights.Length; i++)

@@ -298,9 +298,7 @@ namespace GraduationProject.EditorTools
         public static void MatchPassageArmsAfterBake(Scene scene)
         {
             var entrance = scene.GetRootGameObjects().Single(r => r.name == "EntranceHall");
-            var wall = entrance.transform.Find("入口_集合ポストとオートロック/退出通路_同じ入口へ/対称通路_1/外壁_塗り壁");
-            if (!wall || AssetDatabase.GetAssetPath(wall.GetComponent<MeshRenderer>().sharedMaterial) !=
-                "Assets/Material/VIS006Surfaces/PassagePlaster.mat") return;
+            if (!entrance.transform.Find("階段通路_同じホールへ/対称通路_1")) return;
             var maps = Maps();
             var paths = maps.Select(AssetDatabase.GetAssetPath).ToArray();
             var charts = ReadCharts(scene, maps.Length, secondArmsOnly: true);

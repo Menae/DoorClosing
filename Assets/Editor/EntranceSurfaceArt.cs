@@ -21,12 +21,6 @@ public static class EntranceSurfaceArt
         public readonly Material Material;
         public readonly Vector2 Metres;
 
-        public Finish(Material material, Vector2 metres)
-        {
-            Material = material;
-            Metres = metres;
-        }
-
         public Finish(string name, float width, float height)
         {
             Metres = new Vector2(width, height);
@@ -70,7 +64,6 @@ public static class EntranceSurfaceArt
         foreach (Transform wall in opening)
             if (wall.name == "袖壁" || wall.name == "上壁")
                 CoverBox(wall, brick, Matrix4x4.identity, cache);
-        FinishPassage(Require(entrance, "退出通路_同じ入口へ"), floor, brick, cache);
         FinishPassage(Require(hall, "階段通路_同じホールへ"), floor, ivory, cache);
         foreach (Transform child in Require(hall, "InteriorVisuals"))
             if (child.name.StartsWith("FloorJoint", StringComparison.Ordinal) && child.gameObject.activeSelf)
@@ -78,35 +71,12 @@ public static class EntranceSurfaceArt
 
         LandingFace(hall, ivory, cache);
         ExteriorStains(entrance, opening);
-        FinishExitPassage(entrance);
+        FinishStreetAndStairs(entrance);
         AssetDatabase.SaveAssets();
     }
 
-    public static void FinishExitPassage(Transform entrance)
+    private static void FinishStreetAndStairs(Transform entrance)
     {
-        var passage = Require(entrance, "退出通路_同じ入口へ");
-        var first = Require(passage, "対称通路_0");
-        var original = AssetDatabase.LoadAssetAtPath<Material>("Assets/ApartmentVisuals/WarmPlaster.mat");
-        string path = Materials + "/PassagePlaster.mat";
-        var plaster = AssetDatabase.LoadAssetAtPath<Material>(path);
-        if (!plaster)
-        {
-            plaster = new Material(original) { name = "PassagePlaster" };
-            plaster.SetFloat("_UseMetricUV", 1f);
-            AssetDatabase.CreateAsset(plaster, path);
-        }
-        var finish = new Finish(plaster, Vector2.one);
-        var cache = new MeshLibrary(AssetDatabase.LoadAllAssetsAtPath(MeshPath).OfType<Mesh>()
-            .ToDictionary(mesh => mesh.name, StringComparer.Ordinal));
-        foreach (var arm in new[] { first, Require(passage, "対称通路_1") })
-        {
-            var frame = first.localToWorldMatrix * arm.worldToLocalMatrix;
-            CoverBox(Require(arm, "外壁_塗り壁"), finish, frame, cache, preserveLightmapUV: true);
-            CoverBox(Require(arm, "突き当り_塗り壁"), finish, frame, cache, preserveLightmapUV: true);
-        }
-
-        // Keep the existing cone on the pavement and glazed entrance. The opaque return
-        // passage and stairs receive their own paired lights on the default layer.
         const uint streetLayer = 1u << 1;
         var street = Require(entrance, "外灯と歩道");
         var light = Require(street, "門灯/街路への配光").GetComponent<Light>();
@@ -120,49 +90,28 @@ public static class EntranceSurfaceArt
                 renderer.renderingLayerMask |= streetLayer;
                 EditorUtility.SetDirty(renderer);
             }
-        // The two short curb runs end at the outside faces of the return wall.
-        // Their former indoor ends protruded above the terrazzo on just one arm.
-        var rear = Require(passage, "対称通路_1");
-        float minX = street.InverseTransformPoint(Require(rear, "外壁").position).x;
-        float maxX = street.InverseTransformPoint(Require(rear, "角の内壁").position).x;
-        foreach (Transform curb in street)
-        {
-            if (curb.name != "縁石") continue;
-            var pos = curb.localPosition;
-            var size = curb.localScale;
-            float from = pos.x - size.x / 2, to = pos.x + size.x / 2;
-            if (from < minX && to > minX) to = minX;
-            else if (from < maxX && to > maxX) from = maxX;
-            else continue;
-            pos.x = (from + to) / 2;
-            size.x = to - from;
-            curb.localPosition = pos;
-            curb.localScale = size;
-        }
-
-        // The building's directional cubemap has an opening on just one side. In
-        // these enclosed arms keep the fluorescent specular highlights on both sides.
+        const string path = Materials + "/PassagePlaster.mat";
         var localFinishes = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Material>()
             .ToDictionary(m => m.name, StringComparer.Ordinal);
-        foreach (var loop in new[] { passage, Require(entrance.parent, "階段通路_同じホールへ") })
-            foreach (var arm in new[] { Require(loop, "対称通路_0"), Require(loop, "対称通路_1") })
-                foreach (var renderer in arm.GetComponentsInChildren<MeshRenderer>())
-                {
-                    var source = renderer.sharedMaterial;
-                    if (!renderer.enabled || !source || source.shader.name != "Universal Render Pipeline/Lit" ||
-                        source.IsKeywordEnabled("_ENVIRONMENTREFLECTIONS_OFF")) continue;
-                    string key = source.name + "_通路";
-                    if (!localFinishes.TryGetValue(key, out var local))
-                    {
-                        local = new Material(source) { name = key };
-                        local.SetFloat("_EnvironmentReflections", 0);
-                        local.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
-                        AssetDatabase.AddObjectToAsset(local, path);
-                        localFinishes.Add(key, local);
-                    }
-                    renderer.sharedMaterial = local;
-                    EditorUtility.SetDirty(renderer);
-                }
+        var stairs = Require(entrance.parent, "階段通路_同じホールへ");
+        foreach (var arm in new[] { Require(stairs, "対称通路_0"), Require(stairs, "対称通路_1") })
+        foreach (var renderer in arm.GetComponentsInChildren<MeshRenderer>())
+        {
+            var source = renderer.sharedMaterial;
+            if (!renderer.enabled || !source || source.shader.name != "Universal Render Pipeline/Lit" ||
+                source.IsKeywordEnabled("_ENVIRONMENTREFLECTIONS_OFF")) continue;
+            string key = source.name + "_通路";
+            if (!localFinishes.TryGetValue(key, out var local))
+            {
+                local = new Material(source) { name = key };
+                local.SetFloat("_EnvironmentReflections", 0);
+                local.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+                AssetDatabase.AddObjectToAsset(local, path);
+                localFinishes.Add(key, local);
+            }
+            renderer.sharedMaterial = local;
+            EditorUtility.SetDirty(renderer);
+        }
         EditorSceneManager.MarkSceneDirty(entrance.gameObject.scene);
     }
 
@@ -275,8 +224,7 @@ public static class EntranceSurfaceArt
         return new Vector2(uv.x / metres.x, uv.y / metres.y);
     }
 
-    private static void CoverBox(Transform target, Finish finish, Matrix4x4 frame, MeshLibrary cache,
-        bool preserveLightmapUV = false)
+    private static void CoverBox(Transform target, Finish finish, Matrix4x4 frame, MeshLibrary cache)
     {
         var projection = frame * target.localToWorldMatrix;
         var normalsMatrix = projection.inverse.transpose;
@@ -317,11 +265,6 @@ public static class EntranceSurfaceArt
                     uv[i] = Project(projection.MultiplyPoint3x4(vertices[i]),
                         normalsMatrix.MultiplyVector(normals[i]).normalized, finish.Metres);
                 mesh.uv = uv;
-                if (preserveLightmapUV)
-                {
-                    mesh.RecalculateTangents();
-                    return mesh;
-                }
                 // Unwrap the physical proportions before restoring the mesh's local units.
                 var scale = target.lossyScale;
                 mesh.vertices = vertices.Select(p => Vector3.Scale(p, scale)).ToArray();

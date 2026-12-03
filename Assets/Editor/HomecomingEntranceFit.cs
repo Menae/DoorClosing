@@ -2,7 +2,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -32,7 +31,7 @@ namespace GraduationProject.EditorTools
             InstallOuterDoors(entrance);
             InstallStreet(entrance);
             FinishStreetLighting(entrance);
-            ApplyExitAndMoths(entrance);
+            FinishDoorAndMoths(entrance);
             EntranceSurfaceArt.Install(hall, entrance);
             EntranceFixtureArt.Install(hall, entrance);
             global::EntranceSurfaceArt.ApplyPalette(hall, entrance);
@@ -82,9 +81,6 @@ namespace GraduationProject.EditorTools
                 FitFixture(interior, "LampHousing" + i, "LampDiffuser" + i, "FixtureLight" + i, diffuse);
                 FitFixture(entrance, "照明枠" + i, "乳白カバー" + i, "入口照明" + i, diffuse);
             }
-            foreach (var loop in hall.GetComponentsInChildren<HallwayLoop>(true))
-                foreach (Transform child in loop.transform)
-                    if (child.name.StartsWith("案内", StringComparison.Ordinal)) child.localPosition -= Vector3.up * .15f;
         }
 
         private static void FitFixture(Transform parent, string bodyName, string diffuserName, string lightName,
@@ -131,12 +127,9 @@ namespace GraduationProject.EditorTools
             {
                 foreach (float x in new[] { 1.02f, 2.06f })
                     Shape(root, "方立", new Vector3(sign * x, 1.12f, 0), new Vector3(.052f, 2.25f, .09f), metal, true);
-                // Fixed side lights frame the street. Two glass leaves stand open in the return reveals.
                 Shape(root, "袖ガラス", new Vector3(sign * 1.54f, 1.14f, 0), new Vector3(1.01f, 2.18f, .018f), glass, true);
                 Shape(root, "袖の腰框", new Vector3(sign * 1.54f, .13f, 0), new Vector3(1.01f, .20f, .045f), metal, true);
                 var leaf = Group(root, "開き戸_" + (sign < 0 ? "左" : "右"), new Vector3(sign * 1.0f, 0, .068f));
-                // These inward-opening leaves fold back into the vestibule.
-                leaf.localRotation = Quaternion.Euler(0, sign * 163, 0);
                 float middle = -sign * .486f;
                 Shape(leaf, "ガラス", new Vector3(middle, 1.17f, 0), new Vector3(.918f, 2.06f, .018f), glass, true);
                 foreach (float edge in new[] { 0f, -.973f * sign })
@@ -194,32 +187,10 @@ namespace GraduationProject.EditorTools
             renderer.receiveShadows = false;
             renderer.lightProbeUsage = LightProbeUsage.Off;
             renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
-
-            // Retain the fitted sill and upper collision profiles through the symmetric return.
-            var loop = entrance.Find("退出通路_同じ入口へ");
-            foreach (Transform arm in loop)
-            {
-                if (!arm.name.StartsWith("対称通路_", StringComparison.Ordinal)) continue;
-                foreach (string name in new[] { "外壁", "突き当り" })
-                {
-                    var wall = arm.Find(name);
-                    Vector3 size = wall.localScale, pos = wall.localPosition;
-                    float sill = .91f;
-                    wall.localScale = new Vector3(size.x, sill, size.z);
-                    wall.localPosition = new Vector3(pos.x, sill / 2, pos.z);
-                    bool alongZ = size.z > size.x;
-                    var glazing = new Vector3(alongZ ? .025f : size.x, 2.8f - sill, alongZ ? size.z : .025f);
-                    Shape(arm, "防風ガラス", new Vector3(pos.x, (2.8f + sill) / 2, pos.z), glazing, Finish("EntranceGlass"), true);
-                    Shape(arm, "笠木", new Vector3(pos.x, sill, pos.z), new Vector3(size.x + .015f, .05f, size.z + .015f), Finish("SatinSteel"));
-                }
-                var lamp = arm.Find("通路照明").GetComponent<Light>();
-                lamp.color = new Color(1f, .85f, .48f);
-                lamp.intensity = 1.05f;
-            }
         }
 
         // Also applies to an already-fitted scene. The caller saves and bakes the scene.
-        public static void ApplyExitAndMoths(Transform entrance)
+        private static void FinishDoorAndMoths(Transform entrance)
         {
             if (!entrance || entrance.gameObject.scene.path != "Assets/Scenes/Homecoming.unity" ||
                 entrance.gameObject.scene != SceneManager.GetActiveScene() ||
@@ -227,55 +198,12 @@ namespace GraduationProject.EditorTools
                 entrance.name != "入口_集合ポストとオートロック" || EditorApplication.isPlayingOrWillChangePlaymode)
                 throw new InvalidOperationException("Requires the fitted Homecoming vestibule in Edit Mode.");
 
-            var loop = entrance.Find("退出通路_同じ入口へ");
             var door = entrance.Find("風除室の外扉");
             var metal = Finish("SatinSteel");
-            var plaster = Finish("WarmPlaster");
-            if (!loop || !door || !metal || !plaster)
-                throw new InvalidOperationException("Missing the fitted exit or its materials.");
-
-            // Its nearest facades must lie beyond both arms of the return passage.
-            entrance.Find("外扉越しの住宅街").localPosition = new Vector3(0, 20.74f, -19f);
-
-            foreach (string armName in new[] { "対称通路_0", "対称通路_1" })
-            {
-                var arm = loop.Find(armName);
-                arm.Find("通路照明").GetComponent<Light>().color = new Color(1f, .85f, .48f);
-                var ceiling = arm.Find("縦天井");
-                float top = ceiling.localPosition.y + ceiling.localScale.y * .5f;
-                foreach (string wallName in new[] { "外壁", "突き当り" })
-                {
-                    var sill = arm.Find(wallName);
-                    float bottom = sill.localPosition.y + sill.localScale.y * .5f;
-                    var center = sill.localPosition;
-                    center.y = (top + bottom) * .5f;
-                    var size = sill.localScale;
-                    size.y = top - bottom;
-                    var panel = FitShape(arm, wallName + "_塗り壁", center, size, plaster);
-                    BakeWall(panel);
-                }
-                // The rectangular floor/ceiling slabs leave the 10 cm return at the inner
-                // corner open. A continuous corner guard overlaps both wall ends by 4 mm.
-                var corner = FitShape(arm, "曲がり角の見切り", new Vector3(.95f, 1.4f, 2.05f),
-                    new Vector3(.108f, 3.2f, .108f), metal);
-                BakeWall(corner);
-                // The old panes carry BoxColliders. Only turn off their geometry and the mullions.
-                foreach (Transform part in arm)
-                    if (part.name == "防風ガラス" || part.name == "支柱")
-                        part.GetComponent<MeshRenderer>().enabled = false;
-            }
-
-            // Close the junction of the two different ceiling heights directly above the transom.
             var fascia = FitShape(door, "欄間上の塞ぎ板", new Vector3(0, 2.77f, -.027f),
                 new Vector3(4.195f, .46f, .172f), metal);
             BakeWall(fascia);
 
-            // The loop's local -Z faces the vestibule. The sign sits flush on the near face of the header.
-            loop.Find("案内金属枠").localPosition = new Vector3(0, 2.31f, -.160f);
-            loop.Find("案内面").localPosition = new Vector3(0, 2.31f, -.185f);
-            var label = loop.Find("案内文_出口").GetComponent<TextMeshPro>();
-            label.rectTransform.anchoredPosition3D = new Vector3(0, 2.31f, -.195f);
-            label.fontSize = 1.24f;
 
             foreach (int side in new[] { -1, 1 })
             {
@@ -284,7 +212,6 @@ namespace GraduationProject.EditorTools
                 {
                     if (fitting.name != "押し棒" && fitting.name != "ブラケット") continue;
                     var p = fitting.localPosition;
-                    // Door coordinates are for the closed position. The passage is on its -Z side.
                     p.z = fitting.name == "押し棒" ? -.072f : -.041f;
                     fitting.localPosition = p;
                 }
@@ -382,13 +309,15 @@ namespace GraduationProject.EditorTools
             for (int side = -1; side <= 1; side += 2)
                 for (int i = 0; i < 4; i++)
                 {
-                    // Outside the solid glazed returns. The walkable passage owns its own floor.
                     float x = side * (1.71f + i * 1.42f);
                     Shape(street, "舗装平板", new Vector3(x, -.091f, -2.15f),
                         new Vector3(1.416f, .14f, 4.3f), pavement);
                     Shape(street, "縁石", new Vector3(x, -.045f, -4.29f),
                         new Vector3(1.415f, .17f, .14f), steel);
                 }
+            Shape(street, "正面の舗装平板", new Vector3(0, -.091f, -2.15f), new Vector3(1.996f, .14f, 4.3f), pavement);
+            Shape(street, "正面の縁石", new Vector3(0, -.045f, -4.29f), new Vector3(1.995f, .17f, .14f), steel);
+            Shape(street, "前面道路", new Vector3(0, -.18f, -4.65f), new Vector3(36f, .12f, 9.3f), Finish("Charcoal"));
             var post = Group(street, "門灯", new Vector3(2.28f, 0, -2.2f));
             Shape(post, "根巻", new Vector3(0, .13f, 0), new Vector3(.22f, .13f, .22f), pavement,
                 primitive: PrimitiveType.Cylinder);

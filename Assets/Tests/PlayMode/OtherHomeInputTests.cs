@@ -410,12 +410,26 @@ namespace GraduationProject.Tests
 
         private static IEnumerator CaptureGameViewEvidence(string file)
         {
+            CaptureGameView(file, TestShots.Folder);
+            yield return null;
+        }
+
+        private const string VisualCaptureKey = "PLAY-003-visual.CaptureFolder";
+        private static bool CaptureVisualsRequested => SessionState.GetString(VisualCaptureKey, "").Length > 0;
+
+        private static void CaptureVisual(string file)
+        {
+            string folder = SessionState.GetString(VisualCaptureKey, "");
+            if (folder.Length > 0) CaptureGameView(file, folder);
+        }
+
+        private static void CaptureGameView(string file, string folder)
+        {
             // MCP's asynchronous Game View backend keeps the Editor in the background.
             var capture = System.AppDomain.CurrentDomain.GetAssemblies()
                 .Select(a => a.GetType("MCPForUnity.Runtime.Helpers.ScreenshotUtility"))
                 .First(t => t != null).GetMethod("CaptureToProjectFolder");
-            capture.Invoke(null, new object[] { file, 1, false, TestShots.Folder });
-            yield return null;
+            capture.Invoke(null, new object[] { file, 1, false, folder });
         }
     }
 }

@@ -297,20 +297,12 @@ public class NormalJourneyController : MonoBehaviour
         if (dark == emergencyBlackout) return;
         emergencyBlackout = dark;
         panelFeedback?.SetBrakeBlackout(dark);
-        UpdateBlackout();
     }
 
+    // A runaway stop also suppresses panel markers during the two-second recovery.
     internal void SetHijackBlackout(bool dark)
     {
         hijackBlackout = dark;
-        UpdateBlackout();
-    }
-
-    private void UpdateBlackout()
-    {
-        if (fade == null) return;
-        fade.color = Color.black;
-        fade.gameObject.SetActive(EmergencyBlackout);
     }
 
     internal void HideEighthLanding(bool hide)
