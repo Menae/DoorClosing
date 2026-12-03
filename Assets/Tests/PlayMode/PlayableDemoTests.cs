@@ -342,8 +342,10 @@ namespace GraduationProject.Tests
   private IEnumerator VerifyAnnouncementCue(bool subtitlesEnabled)
   {
    yield return LoadSavedNight(2);
-   // Select the cabin announcement variant for this play instance.
-   using (var settings = new UnityEditor.SerializedObject(Find("HomecomingCampaign")))
+   // Draw the short order, which needs two consecutive provocation encounters.
+   var story = Find("HomecomingCampaign");
+   CampaignSaveTests.Set(story, "random", new System.Random(1));
+   using (var settings = new UnityEditor.SerializedObject(story))
    {
     var announcement = UnityEditor.AssetDatabase.LoadMainAssetAtPath("Assets/Data/provocation.asset");
     Assert.That(announcement, Is.Not.Null);
@@ -359,6 +361,7 @@ namespace GraduationProject.Tests
     settings.ApplyModifiedPropertiesWithoutUndo();
    }
    yield return BoardFromHall();
+   Assert.That(StoryInt(story, "HomeRide"), Is.EqualTo(4));
    var machine = Find("BeatStateMachine");
    var subtitle = CampaignSaveTests.Field<TMPro.TMP_Text>(machine, "announcementSubtitle");
    Assert.That(subtitle.GetComponentInParent<Canvas>().renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay));

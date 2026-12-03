@@ -209,6 +209,8 @@ public sealed class HomecomingCampaign : MonoBehaviour
             mixedThisRound.Clear();
             lastPlanned = null;
         }
+        HomeRide = upcoming.Count + 1;
+        baseEncounterCount = upcoming.Count;
         PlaceShowcase();
         OrderRecoveryLandings(night);
     }
@@ -563,11 +565,17 @@ public sealed class HomecomingCampaign : MonoBehaviour
         // newly inserted rides strictly before the next true arrival get encounters.
         int desired = returnOffered ? HomeRide - CurrentRide - 1 : upcoming.Count + rides;
         var night = nights[CurrentNight];
-        int newEncounters = desired - upcoming.Count;
+        int previousCount = upcoming.Count;
         bool keepNext = CurrentRide > 0 && !returnOffered && upcoming.Count > 0;
         while (upcoming.Count < desired)
-            Enqueue(night, null, avoidAdjacentCategories: night.firstEntrapment != null || lastPlanned?.IsOtherHome == true);
-        OrderRecoveryLandings(night, keepNext, newEncounters);
+        {
+            if (!Enqueue(night, null, avoidAdjacentCategories: night.firstEntrapment != null || lastPlanned?.IsOtherHome == true))
+            {
+                HomeRide -= desired - upcoming.Count;
+                break;
+            }
+        }
+        OrderRecoveryLandings(night, keepNext, upcoming.Count - previousCount);
     }
 
     internal void OfferReturn() => returnOffered = true;
@@ -586,19 +594,21 @@ public sealed class HomecomingCampaign : MonoBehaviour
         CurrentRide = HomeRide = 0;
     }
 
-    private void Enqueue(Night night, AnomalyCategory? category, bool preferOpeningCue = false,
+    private bool Enqueue(Night night, AnomalyCategory? category, bool preferOpeningCue = false,
         bool avoidOpeningCue = false, bool avoidLure = false, bool avoidAdjacentCategories = false,
         AnomalyCategory? nextFixedCategory = null)
     {
         var candidates = new List<BeatDefinition>();
-        foreach (var bank in new[] { firstNight, secondNight })
-        foreach (var definition in bank)
+        var banks = new[] { firstNight, secondNight };
+        AddCandidates(category, allowRepeat: false);
+        if (candidates.Count == 0) AddCandidates(category, allowRepeat: true);
+        if (candidates.Count == 0)
         {
-            if (definition == null || definition == lastPlanned || candidates.Contains(definition) ||
-                confusableVariants.Contains(definition)) continue;
-            if (category.HasValue ? definition.Category == category :
-                Array.IndexOf(night.extensionPool, definition.Category) >= 0)
-                candidates.Add(definition);
+            Debug.LogWarning($"Night {CurrentNight}: no available variants for {category?.ToString() ?? "the extension pool"}. Checking the night banks.", this);
+            AddCandidates(category, allowRepeat: true, allowConfusable: true);
+            if (candidates.Count == 0 && category.HasValue)
+                AddCandidates(null, allowRepeat: true, allowConfusable: true);
+            if (candidates.Count == 0) return false;
         }
         if (avoidAdjacentCategories && !category.HasValue)
         {
@@ -620,10 +630,26 @@ public sealed class HomecomingCampaign : MonoBehaviour
             if (!avoidAdjacentCategories && lastPlanned != null && candidates.Exists(b => b.Category != lastPlanned.Category))
                 candidates.RemoveAll(b => b.Category == lastPlanned.Category);
         }
-        if (candidates.Count == 0) throw new InvalidOperationException("No encounter variants match the night plan.");
         lastPlanned = candidates[random.Next(candidates.Count)];
         if (!category.HasValue) mixedThisRound.Add(lastPlanned.Category);
         upcoming.Enqueue(lastPlanned);
+        return true;
+
+        void AddCandidates(AnomalyCategory? family, bool allowRepeat, bool allowConfusable = false)
+        {
+            foreach (var bank in banks)
+            {
+                if (bank == null) continue;
+                foreach (var definition in bank)
+                {
+                    if (definition == null || !allowRepeat && definition == lastPlanned || candidates.Contains(definition) ||
+                        !allowConfusable && confusableVariants.Contains(definition)) continue;
+                    if (family.HasValue ? definition.Category == family :
+                        night.extensionPool != null && Array.IndexOf(night.extensionPool, definition.Category) >= 0)
+                        candidates.Add(definition);
+                }
+            }
+        }
     }
 
     private void OnDestroy() => ResetAttempt();

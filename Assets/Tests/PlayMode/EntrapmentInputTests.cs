@@ -128,14 +128,16 @@ namespace GraduationProject.Tests
         [UnityTest, Category(SlowCategory)]
         public IEnumerator Homecoming_EntrapmentSlowStopIgnoresEarlyPressesAndShowsWallDuringRingback()
         {
-            yield return StartFourthNightEntrapment();
+            // Reproduce a runaway, its immediate false landing, then the slow stop.
+            yield return StartFourthNightEntrapment(seed: 9);
             yield return ResolveEntrapmentByIntercom();
             var story = Find("HomecomingCampaign");
             int planned = StoryInt(story, "HomeRide");
             bool reachedSlow = false;
             for (int ride = 2; ride < planned; ride++)
             {
-                if ((bool)CampaignSaveTests.Get(story, "NextEncounterStopsDuringTravel"))
+                // A recovery can start the next false arrival immediately, consuming its queue entry.
+                if (State == "Travelling" && (bool)CampaignSaveTests.Get(story, "NextEncounterStopsDuringTravel"))
                 {
                     yield return Aim(Control("SideRightEmergency"));
                     yield return Until(() => EncounterState() == "Travel" && State == "Closing", "slow stop begins braking");
@@ -179,6 +181,7 @@ namespace GraduationProject.Tests
                     break;
                 }
                 yield return FinishEncounter();
+                yield return Until(() => StoryInt(story, "CurrentRide") > ride, "the next ride begins");
             }
             Assert.That(reachedSlow, Is.True, "the later closure must be drawn");
         }
@@ -186,9 +189,10 @@ namespace GraduationProject.Tests
         private bool DisplayVisible() => (bool)CampaignSaveTests.Get(Find("FloorIndicator"), "IsShowingFloor");
         private int DisplayedFloor() => StoryInt(Find("FloorIndicator"), "CurrentDisplayedFloor");
 
-        private IEnumerator StartFourthNightEntrapment()
+        private IEnumerator StartFourthNightEntrapment(int? seed = null)
         {
             yield return LoadSavedNight(4);
+            if (seed.HasValue) CampaignSaveTests.Set(Find("HomecomingCampaign"), "random", new System.Random(seed.Value));
             yield return BoardFromHall();
             yield return Until(EntrapmentCue, "fourth night's first decisive cue");
         }
