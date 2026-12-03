@@ -19,10 +19,10 @@ namespace GraduationProject.Tests
     public partial class PlayableDemoTests
     {
         private const string ExhibitionObjective = "自宅がある8階に辿り着き、無事に帰宅してください。";
-        private const string ExhibitionCaptureFolder = "EXH-003.CaptureFolder";
+        private const string ExhibitionCaptureKey = "EXH-003.CaptureFolder";
         private LogType? enduranceLogFilter;
         private static bool IsOrientationCaptureRequested =>
-            !string.IsNullOrEmpty(SessionState.GetString(ExhibitionCaptureFolder, ""));
+            !string.IsNullOrEmpty(SessionState.GetString(ExhibitionCaptureKey, ""));
         private string VisibleIntroductionHint => CampaignSaveTests.Field<object>(demo, "visibleHint").ToString();
         private Light HintLight(string field) => CampaignSaveTests.Field<Light>(demo, field);
 
@@ -102,10 +102,9 @@ namespace GraduationProject.Tests
         public IEnumerator Exhibition_ThirtyClearAndIdleReturns_UseInputSystem()
         {
             const int repeats = 30;
-            string folder = "artifacts/EXH-003/endurance-" +
-                DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture);
+            string folder = Path.Combine("artifacts", "test-results", "endurance");
             Directory.CreateDirectory(folder);
-            var csv = Path.Combine(folder, "endurance.csv");
+            var csv = Path.Combine(folder, "latest.csv");
             TestContext.WriteLine("Endurance measurements: " + csv);
             File.WriteAllText(csv, "cycle,return,elapsed_seconds,unity_allocated_bytes,managed_live_bytes,scene_objects,materials,audioclips,render_textures\n");
             var clear = new List<EnduranceSample>();
@@ -346,8 +345,7 @@ namespace GraduationProject.Tests
 
         private static IEnumerator CaptureOrientation(string file)
         {
-            string folder = SessionState.GetString(ExhibitionCaptureFolder, "");
-            if (folder.Length > 0) yield return CaptureGameViewEvidence(file, folder);
+            if (IsOrientationCaptureRequested) yield return CaptureGameViewEvidence(file);
         }
     }
 }

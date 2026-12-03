@@ -13,7 +13,8 @@ namespace GraduationProject.Tests
     {
         private const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         private string directory;
-        [SetUp] public void Setup() => directory = Path.GetFullPath("artifacts/m4-01/storage/" + Guid.NewGuid().ToString("N"));
+        [SetUp] public void Setup() => directory = TestArtifactPaths.Reset("test-temp");
+        [TearDown] public void TearDown() => TestArtifactPaths.RemoveTempOnSuccess(directory);
         private object Store() => Activator.CreateInstance(GameAccess.Type("CampaignSaveStore"), Flags, null, new object[] { directory, 65f }, null);
         internal static object Get(object instance, string property) => instance.GetType().GetProperty(property, Flags).GetValue(instance);
         internal static object Call(object instance, string method, params object[] args) => instance.GetType().GetMethod(method, Flags).Invoke(instance, args);

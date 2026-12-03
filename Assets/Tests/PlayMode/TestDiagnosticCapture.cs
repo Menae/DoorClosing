@@ -12,8 +12,7 @@ namespace GraduationProject.Tests
             Texture2D screenshot = null;
             try
             {
-                string directory = Path.Combine(Application.dataPath, "..", "artifacts", "captures", "test-diagnostics");
-                Directory.CreateDirectory(directory);
+                string path = Path.Combine(TestShots.Folder, filename);
 
                 // The test does not wait for rendering if the Game View stops rendering.
                 int requestedFrame = Time.frameCount;
@@ -21,7 +20,7 @@ namespace GraduationProject.Tests
                 if (Time.frameCount != requestedFrame) return;
 
                 screenshot = ScreenCapture.CaptureScreenshotAsTexture();
-                File.WriteAllBytes(Path.Combine(directory, filename), screenshot.EncodeToPNG());
+                File.WriteAllBytes(path, screenshot.EncodeToPNG());
             }
             catch (OperationCanceledException)
             {

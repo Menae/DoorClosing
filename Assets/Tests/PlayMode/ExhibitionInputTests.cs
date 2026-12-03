@@ -111,7 +111,7 @@ namespace GraduationProject.Tests
                 var old = demo;
                 double clearStarted = CampaignSaveTests.Field<double>(demo, "clearStarted");
                 if (SessionState.GetBool("EXH-001.Fix1.Capture", false))
-                    yield return CaptureGameViewEvidence("clear-fix1.png", "artifacts/captures/EXH-001");
+                    yield return CaptureGameViewEvidence("clear-fix1.png");
                 Press(mouse.leftButton, queueEventOnly: true);
                 yield return null;
                 Release(mouse.leftButton, queueEventOnly: true);

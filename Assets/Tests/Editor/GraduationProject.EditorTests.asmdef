@@ -1,1 +1,1 @@
-{"name":"GraduationProject.EditorTests","optionalUnityReferences":["TestAssemblies"],"includePlatforms":["Editor"],"autoReferenced":false}
+{"name":"GraduationProject.EditorTests","references":["GraduationProject.PlayModeTests"],"optionalUnityReferences":["TestAssemblies"],"includePlatforms":["Editor"],"autoReferenced":false}

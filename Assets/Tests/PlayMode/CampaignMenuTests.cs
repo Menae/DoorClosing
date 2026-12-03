@@ -72,13 +72,13 @@ namespace GraduationProject.Tests
    Assert.That(AudioListener.volume,Is.EqualTo(volume).Within(.001));
    Assert.That(CampaignSaveTests.Field<int>(Progress,"deaths"),Is.EqualTo(3));
    yield return SkipTitleForMenu();
-   ScreenCapture.CaptureScreenshot(Path.Combine(saveDirectory,"continue-title.png")); yield return null;
+   ScreenCapture.CaptureScreenshot(Path.Combine(TestShots.Folder,"continue-title.png")); yield return null;
    yield return Ui("続きから"); yield return Until(()=>!Flag("IsTransitioning"),"second resume");
    Assert.That(StoryInt(Find("HomecomingCampaign"),"CurrentNight"),Is.EqualTo(2));
    var restoredMail=Find("MailOverflowPresentation").transform;
    for(int night=0;night<=4;night++)
     Assert.That(restoredMail.Find("他戸の郵便物_追加"+night).gameObject.activeSelf,Is.EqualTo(night<=2),"Restored paper layer "+night);
-   yield return Escape(); ScreenCapture.CaptureScreenshot(Path.Combine(saveDirectory,"resumed-hall.png")); yield return null;
+   yield return Escape(); ScreenCapture.CaptureScreenshot(Path.Combine(TestShots.Folder,"resumed-hall.png")); yield return null;
   }
 
   [UnityTest] public IEnumerator Homecoming_CorruptProgress_OffersNewGameWithoutContinue()
@@ -91,7 +91,7 @@ namespace GraduationProject.Tests
    Assert.That(buttons.Any(b=>b.name=="続きから"),Is.False);
    yield return Ui("設定"); yield return Ui("戻る"); yield return SkipTitleForMenu();
    Assert.That(File.ReadAllText(path),Is.EqualTo("unknown saved data"));
-   ScreenCapture.CaptureScreenshot(Path.Combine(saveDirectory,"unreadable-title.png")); yield return null;
+   ScreenCapture.CaptureScreenshot(Path.Combine(TestShots.Folder,"unreadable-title.png")); yield return null;
   }
 
   [UnityTest] public IEnumerator Homecoming_ClearedProfile_SkipIntroAndOverwriteKeepBests_UseInputSystem()
@@ -104,7 +104,7 @@ namespace GraduationProject.Tests
    yield return LoadPersistentScene(); double shotStarted=TitleShotStarted;
    yield return Ui("はじめる"); yield return Ui("戻る"); AssertTitleStillClosed(shotStarted);
    yield return Ui("はじめる");
-   ScreenCapture.CaptureScreenshot(Path.Combine(saveDirectory,"skip-choice.png")); yield return null;
+   ScreenCapture.CaptureScreenshot(Path.Combine(TestShots.Folder,"skip-choice.png")); yield return null;
    yield return Ui("導入を省略する"); yield return Until(()=>!Flag("IsTransitioning"),"skip intro reveal");
    Assert.That(Flag("IsIntroduction"),Is.False); Assert.That(StoryInt(Find("HomecomingCampaign"),"CurrentNight"),Is.EqualTo(1));
    Assert.That(CampaignSaveTests.Field<int>(Progress,"deaths"),Is.Zero); Assert.That(Elapsed,Is.LessThan(2));
@@ -137,7 +137,7 @@ namespace GraduationProject.Tests
    yield return Ui("スタッフロール"); yield return WaitUnscaled(.6f);
    Assert.That(UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t=>t.text.Contains("VOICEVOX:白上虎太郎")),Is.True);
    double atCredits=Elapsed; yield return WaitUnscaled(.2f); Assert.That(Elapsed,Is.EqualTo(atCredits));
-   ScreenCapture.CaptureScreenshot(Path.Combine(saveDirectory,"credits-first-page.png")); yield return null;
+   ScreenCapture.CaptureScreenshot(Path.Combine(TestShots.Folder,"credits-first-page.png")); yield return null;
    var old=demo; yield return Ui("タイトルへ"); yield return Until(()=>old==null,"skip credits to title"); RebindPersistentScene();
    Assert.That(Flag("IsComplete"),Is.False); Assert.That(Flag("IsPaused"),Is.True);
    Assert.That(CampaignSaveTests.Field<bool>(Progress,"completed"),Is.True,"Credits retain the completed run");

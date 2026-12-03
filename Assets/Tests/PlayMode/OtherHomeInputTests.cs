@@ -249,7 +249,7 @@ namespace GraduationProject.Tests
             Assert.That(CampaignSaveTests.Get(journey, "IsBodyInside"), Is.True);
             yield return CaptureOtherHome("07-reveal-floor-5-from-cabin.png");
             if (SessionState.GetBool("SYS-005.Capture", false))
-                yield return CaptureGameViewEvidence("05-other-home-reveal.png", "artifacts/captures/SYS-005");
+                yield return CaptureGameViewEvidence("05-other-home-reveal.png");
             yield return ClickAt(Control("SideRightClose"));
             yield return Until(() => !OtherHomeShowing(), "closed car recovers");
             AssertRestoredEntrance(set);
@@ -301,16 +301,16 @@ namespace GraduationProject.Tests
         private static IEnumerator CaptureOtherHome(string file)
         {
             if (!SessionState.GetBool("SYS-004.Capture", false)) yield break;
-            yield return CaptureGameViewEvidence(file, "artifacts/captures/SYS-004");
+            yield return CaptureGameViewEvidence(file);
         }
 
-        private static IEnumerator CaptureGameViewEvidence(string file, string folder)
+        private static IEnumerator CaptureGameViewEvidence(string file)
         {
             // MCP's asynchronous Game View backend keeps the Editor in the background.
             var capture = System.AppDomain.CurrentDomain.GetAssemblies()
                 .Select(a => a.GetType("MCPForUnity.Runtime.Helpers.ScreenshotUtility"))
                 .First(t => t != null).GetMethod("CaptureToProjectFolder");
-            capture.Invoke(null, new object[] { file, 1, false, folder });
+            capture.Invoke(null, new object[] { file, 1, false, TestShots.Folder });
             yield return null;
         }
     }

@@ -22,8 +22,6 @@ namespace GraduationProject.Tests
   // At Homecoming's 4 m/s sprint speed, each step stays inside the 0.24 m waypoint diameter.
   private const float MaxFastForwardStep = .05f;
   private const float RecoveryMeasurementStep = .008f;
-  private const string Play001UICaptureFolder = "artifacts/captures/PLAY-001/ui";
-  private const string PolishCaptureFolder = "artifacts/captures/PLAY-001/polish";
   private const string PolishCaptureKey = "PLAY-001.polish.Capture";
   private static bool CapturePlay001UIEnabled => UnityEditor.SessionState.GetBool("PLAY-001.ui.Capture", false);
   private static readonly Vector3 CabinStandingPoint = new Vector3(0, .95f, 2.89f);
@@ -67,7 +65,8 @@ namespace GraduationProject.Tests
     Time.maximumDeltaTime = Mathf.Min(previousMaximumDeltaTime, stepLimit);
    }
    DemoTestField("UnscaledTimeMultiplierForTests").SetValue(null, gameSpeed);
-   saveDirectory=Path.GetFullPath("artifacts/m4-01/tests/"+Guid.NewGuid().ToString("N"));
+   TestShots.Prepare();
+   saveDirectory = TestArtifactPaths.Reset("test-temp");
    DemoTestField("TestSaveDirectory").SetValue(null, saveDirectory);
    DemoTestField("IgnoreFocusForTests").SetValue(null, true);
   }
@@ -91,6 +90,7 @@ namespace GraduationProject.Tests
     DemoTestField("IgnoreFocusForTests").SetValue(null, false);
     DemoTestField("TestSaveDirectory").SetValue(null, null);
    }
+   TestArtifactPaths.RemoveTempOnSuccess(saveDirectory);
   }
   private double GameplayDeadlineClock => gameSpeed > 1f ? Time.timeAsDouble : Time.realtimeSinceStartupAsDouble;
   private WaitForSecondsRealtime WaitUnscaled(float seconds) => new WaitForSecondsRealtime(seconds / gameSpeed);
@@ -217,13 +217,13 @@ namespace GraduationProject.Tests
 
   private static IEnumerator CapturePlay001UI(string file)
   {
-   if (CapturePlay001UIEnabled) yield return CaptureGameViewEvidence(file, Play001UICaptureFolder);
+   if (CapturePlay001UIEnabled) yield return CaptureGameViewEvidence(file);
   }
 
   private static IEnumerator CapturePolish(string file)
   {
    if (UnityEditor.SessionState.GetBool(PolishCaptureKey, false))
-    yield return CaptureGameViewEvidence(file, PolishCaptureFolder);
+    yield return CaptureGameViewEvidence(file);
   }
 
   private IEnumerator CaptureCabinTravel()
@@ -499,7 +499,7 @@ namespace GraduationProject.Tests
     list.GetArrayElementAtIndex(6).objectReferenceValue=UnityEditor.AssetDatabase.LoadMainAssetAtPath("Assets/Data/hijack.asset");
     setup.ApplyModifiedPropertiesWithoutUndo();
    }
-   string evidence=Path.GetFullPath((closeWithoutFloor?"artifacts/door-01/":fullStory?"artifacts/sys-001/":spatialHijacks?"artifacts/m3-03/":outsideVoices?"artifacts/m3-02/":wetLure?"artifacts/m3-01/":"artifacts/opening-03/")+(recoverLure?"recovery-":"safe-")+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss")); Directory.CreateDirectory(evidence);
+   string evidence = TestShots.Folder;
    var presentation=Find("LureCorridorPresentation");
    Assert.That(presentation,Is.Not.Null);
    bool Revealing() => (bool)presentation.GetType().GetProperty("IsRevealing").GetValue(presentation);
@@ -663,7 +663,7 @@ namespace GraduationProject.Tests
     yield return Aim(new Vector3(0,.05f,-4)); yield return new WaitForSeconds(.4f);
     ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"08b-water-from-cabin.png")); yield return null;
     string wetCapture = UnityEditor.SessionState.GetString("PLAY-001.polish.WetCapture", "");
-    if (wetCapture.Length > 0) yield return CaptureGameViewEvidence(wetCapture, PolishCaptureFolder);
+    if (wetCapture.Length > 0) yield return CaptureGameViewEvidence(wetCapture);
    }
    yield return new WaitForSeconds(6);
    Assert.That(Revealing(),Is.False,"Observation from inside must not start the danger cue or deadline");

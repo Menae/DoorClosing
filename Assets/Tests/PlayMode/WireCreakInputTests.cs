@@ -28,7 +28,7 @@ namespace GraduationProject.Tests
             if (SessionState.GetBool("SYS-005.Capture", false))
             {
                 yield return Aim(GameObject.Find("FloorPlate").transform.position);
-                yield return CaptureGameViewEvidence("08-eighth-floor-baked.png", "artifacts/captures/SYS-005");
+                yield return CaptureGameViewEvidence("08-eighth-floor-baked.png");
             }
         }
 
@@ -61,7 +61,7 @@ namespace GraduationProject.Tests
             if (SessionState.GetBool("SYS-005.fix1.Capture", false))
             {
                 yield return Aim(hatch.transform.position);
-                yield return CaptureGameViewEvidence("01-closed.png", "artifacts/captures/SYS-005-fix1");
+                yield return CaptureGameViewEvidence("01-closed.png");
             }
             yield return ClickAt(Control("SideRightEmergency"));
             yield return Until(() => EncounterState() == "Reveal", "the physical stop command reveals the anomaly");
@@ -72,7 +72,7 @@ namespace GraduationProject.Tests
             if (SessionState.GetBool("SYS-005.fix1.Capture", false))
             {
                 yield return Aim(hatch.transform.position);
-                yield return CaptureGameViewEvidence("02-reveal.png", "artifacts/captures/SYS-005-fix1");
+                yield return CaptureGameViewEvidence("02-reveal.png");
             }
             yield return Until(() => EncounterState() == "Grace", "the physical stop command was a mistake");
             Assert.That(StoryInt(story, "HomeRide"), Is.EqualTo(homeRide));
@@ -187,7 +187,7 @@ namespace GraduationProject.Tests
             if (captureHall)
             {
                 yield return Aim(new Vector3(0, 1.7f, 1.85f));
-                yield return CaptureGameViewEvidence("01-first-floor-baked.png", "artifacts/captures/SYS-005");
+                yield return CaptureGameViewEvidence("01-first-floor-baked.png");
             }
             var story = Find("HomecomingCampaign");
             SelectWireCreakPair(story, allowOtherHome: false);

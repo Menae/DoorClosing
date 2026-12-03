@@ -15,7 +15,6 @@ namespace GraduationProject.Tests
         private const string TitleSkipControl = "タイトル演出をスキップ";
         private const string TitleCopy = "ドアが閉まります";
         private const string TitleCredit = "音声: VOICEVOX:冥鳴ひまり、VOICEVOX:白上虎太郎";
-        private const string TitleCaptureFolder = "artifacts/captures/PLAY-001/ui";
         private bool TitleOpening => CampaignSaveTests.Field<bool>(demo, "titleOpening");
         private Component TitleShot => CampaignSaveTests.Field<Component>(demo, "titleShot");
         private static bool CaptureTitleEvidence => SessionState.GetBool("TITLE-001.Capture", false);
@@ -53,7 +52,7 @@ namespace GraduationProject.Tests
             yield return ClickUi("戻る");
             AssertTitleStillClosed(started);
             if (SessionState.GetBool("TITLE-001.Fix2.Capture", false))
-                yield return CaptureGameViewEvidence(screenshot, TitleCaptureFolder + "/fix2");
+                yield return CaptureGameViewEvidence(screenshot);
         }
 
         private void AssertTitleStillClosed(double started)
@@ -89,12 +88,12 @@ namespace GraduationProject.Tests
             Assert.That(copy.localPosition, Is.EqualTo(pose));
             Assert.That(TitleShot.GetComponent<AudioSource>(), Is.Null);
             Assert.That(TitleCard.alpha, Is.EqualTo(1f));
-            if (CaptureTitleEvidence) yield return CaptureGameViewEvidence("03-main-menu.png", TitleCaptureFolder);
+            if (CaptureTitleEvidence) yield return CaptureGameViewEvidence("03-main-menu.png");
             yield return AssertTitleStartsZero();
             Assert.That(original.localPosition, Is.EqualTo(pose));
             Assert.That(renderer.forceRenderingOff, Is.False);
             Assert.That(copy.gameObject.activeInHierarchy, Is.False);
-            if (CaptureTitleEvidence) yield return CaptureGameViewEvidence("05-zero-entry.png", TitleCaptureFolder);
+            if (CaptureTitleEvidence) yield return CaptureGameViewEvidence("05-zero-entry.png");
         }
 
         [UnityTest]
@@ -134,7 +133,7 @@ namespace GraduationProject.Tests
                 Assert.That(HasExhibitionText(TitleCopy), Is.True);
                 Assert.That(TitleCard.alpha, Is.EqualTo(1f));
                 AssertExhibitionTitle();
-                if (CaptureTitleEvidence) yield return CaptureGameViewEvidence("04-exhibition-menu.png", TitleCaptureFolder);
+                if (CaptureTitleEvidence) yield return CaptureGameViewEvidence("04-exhibition-menu.png");
                 yield return AssertTitleStartsZero();
                 Assert.That(Save, Is.Null);
             }
@@ -160,7 +159,7 @@ namespace GraduationProject.Tests
             Assert.That(TitleCard.alpha, Is.LessThan(1f));
             Assert.That(TitleOpening && copy.localPosition.x < closed.x, Is.True);
             Assert.That(original.localPosition, Is.EqualTo(closed));
-            if (CaptureTitleEvidence) yield return CaptureGameViewEvidence("title-fading.png", TitleCaptureFolder);
+            if (CaptureTitleEvidence) yield return CaptureGameViewEvidence("title-fading.png");
             yield return Until(() => TitleCard.alpha == 1f, "the card reaches full opacity", 3);
             Assert.That(Time.unscaledTimeAsDouble - start, Is.InRange(2.49, 2.85));
             Assert.That(copy.localPosition.x, Is.LessThan(closed.x), "The doors continue closing after the fade");
@@ -178,7 +177,7 @@ namespace GraduationProject.Tests
                 .Select(button => button.name), Does.Contain("はじめる"));
             Assert.That(StoryInt(Find("HomecomingCampaign"), "CurrentNight"), Is.Zero);
             Assert.That(State, Is.EqualTo("WaitingForCall"));
-            if (CaptureTitleEvidence) yield return CaptureGameViewEvidence("02-doors-closed.png", TitleCaptureFolder);
+            if (CaptureTitleEvidence) yield return CaptureGameViewEvidence("02-doors-closed.png");
         }
 
         private void AssertTitleOpening()

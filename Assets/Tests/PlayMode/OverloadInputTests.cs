@@ -403,7 +403,7 @@ namespace GraduationProject.Tests
             const string utility = "MCPForUnity.Runtime.Helpers.ScreenshotUtility";
             var capture = System.AppDomain.CurrentDomain.GetAssemblies().Select(assembly => assembly.GetType(utility))
                 .First(type => type != null).GetMethod("CaptureToProjectFolder");
-            capture.Invoke(null, new object[] { file, 1, true, "artifacts/captures/SYS-002" });
+            capture.Invoke(null, new object[] { file, 1, true, TestShots.Folder });
             yield return null;
         }
 

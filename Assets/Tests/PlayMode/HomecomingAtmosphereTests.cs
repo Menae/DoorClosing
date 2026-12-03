@@ -48,7 +48,7 @@ namespace GraduationProject.Tests
             fixtureScene = SceneManager.GetSceneByPath(path); SceneManager.SetActiveScene(fixtureScene);
             player = fixtureScene.GetRootGameObjects().Single(r => r.name == "Player").transform;
             camera = player.GetComponentInChildren<Camera>(); journey = Find("NormalJourneyController"); demo = Find("DemoSession");
-            string evidence = Path.GetFullPath("artifacts/m5-01/input-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss")); Directory.CreateDirectory(evidence);
+            string evidence = TestShots.Folder;
             yield return Ui("はじめる");
             yield return Until(() => !Flag("IsPaused") && !Flag("IsTransitioning"), "zero-night card and opening fade complete");
             var tone = Find("ApartmentRoomTone"); Assert.That(tone, Is.Not.Null);

@@ -60,13 +60,14 @@
   - **Run Fast PlayMode Tests**: `Slow`・`Endurance` 以外（2026-12-01で65件）。約2分。作業ごとに回す。
   - **Run Slow PlayMode Tests**: 遊びを通すテスト（`Slow`、`RealTime`は除く。2026-12-01で63件）。テストの間だけゲームを早送り（1.25〜4倍）にする。約19分。区切りで回す。
   - **Run RealTime PlayMode Test**: 本物の速さで通す2本（本編の5夜と展示版、`RealTime`）。約10分。ビルドの前に回す。
-  - **Run Exhibition Endurance Test**: 展示の流れ（クリア→タイトル、放置→タイトル）を各30回くり返し、メモリとオブジェクトの数が増え続けないかを見る1本（`Endurance`）。約15分。普段は回さず、展示の流れ・タイトル・放置に触ったときだけ回す。数字は回すたびに `artifacts/EXH-003/endurance-<UTC>/endurance.csv` に残る。
+  - **Run Exhibition Endurance Test**: 展示の流れ（クリア→タイトル、放置→タイトル）を各30回くり返し、メモリとオブジェクトの数が増え続けないかを見る1本（`Endurance`）。約15分。普段は回さず、展示の流れ・タイトル・放置に触ったときだけ回す。測定値は `artifacts/test-results/endurance/latest.csv` に上書きする。
   - **Run Input Regression Tests**: `Endurance` 以外の全件。普段は回さない。
   - **名前で絞る**: MCPの `execute_code` から、テストの完全名を渡して呼ぶ。
     - 例: `GraduationProject.EditorTools.UnityAgentMenu.RunInputTests(new[] { "GraduationProject.Tests.PlayableDemoTests.<テスト名>" })`
     - カテゴリで絞るときは `RunPlayModeTests(null, new[] { "Slow", "!RealTime" })`。
   - **早送りのしくみ**: `PlayableDemoTests` のSetUpで、`Time.timeScale` と、Editor限定の `DemoSession.UnscaledTimeMultiplierForTests` を上げる。TearDownで戻す。テストを足すときは、本物の速さで10秒を超えるなら `[Category("Slow")]` を付ける。
 - **Run Serialization Checks**: EditModeを `editmode.xml` に保存する。
+- **テストの一時セーブ**: `artifacts/test-temp/<クラス名>/<テスト名>/` を各テストの開始時に空にする。成功時は終了処理で消す。失敗時は同じテストの次回実行まで残す。
 - **Capture Game View**: Play中のGame ViewをPNG＋JSONで `artifacts/captures/` に保存する。ファイルができたことを確かめてから開く。
 - **Build Homecoming Windows**:
   - 本編HomecomingのWindows64ビルド（Development Buildではない）を作り、`artifacts/builds/<UTC>/build.json` に結果を書く。プラットフォームは自動では変えない。
@@ -85,6 +86,7 @@
 
 ## 画面の確認
 
+- **テストの撮影**: `artifacts/test-shots/<クラス名>/<テスト名>/` に置く。同じテストの開始時に前回分を消し、今回の画像は合否にかかわらず次回まで残す。
 - **MCPの撮影**:
   - `capture_source=game_view`、`include_image=true`、`output_folder=artifacts/captures` を指定する。
   - 最終的な合成画面を撮るときは、cameraを指定しない。Scene ViewやCamera単体の画像は補助にとどめる。
@@ -130,7 +132,7 @@ Computer Useを使わずに、Windows Playerを確かめるための道具。Pow
   - Editorを前面にして待つか、MCPの `execute_code` で `EditorApplication` の内部メソッド `Internal_CallDelayFunctions` をリフレクションで呼ぶ（Unityが予約を流すときと同じ処理）。後者はユーザーのフォーカスを奪わない。
   - 開始を確認する前に、同じ要求を重ねない。
 - **PlayModeテストとフォーカス**: ゲームは、フォーカスを失うと一時停止メニューを開き、クレジットはフォーカス中だけ進む（`DemoSession`）。テストでは、PlayableDemoTestsがSetUpでEditor限定の `DemoSession.IgnoreFocusForTests` を入れ、TearDownで戻すので、Editorは背面のままでよい（TEST-001）。製品のこの挙動を確かめる自動テストはないので、Windows Playerで手で確かめる。
-- **テストの補助撮影**: `artifacts/captures/test-diagnostics/` に保存する。
+- **テストの補助撮影**: タイムアウト時の画像も、そのテストの `artifacts/test-shots/<クラス名>/<テスト名>/` に保存し、同じテストの次回実行まで残す。
 - **状態がstale**: 最後のスナップショットの時刻を見て、Console・読み取りの応答と照合する。staleだけからcompile完了を断定しない。
 - **Startがバージョン違いを報告する**: 8080番の既存プロセスを勝手に終了せず、起動元を調べる。
 - **Playerが見つからない**: 起動APIが「windowなし」を返しても、後の列挙で見つかることがある。重複して起動しない。
