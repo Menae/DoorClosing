@@ -7,7 +7,8 @@ public sealed partial class DemoSession
 {
     [SerializeField] private HomecomingTitle titleShot;
     private bool titleOpening;
-    private bool titleSkipReady;
+    private int titleOpeningFrame;
+    private bool titleMousePressed;
     private bool titleDoorsCycling;
     private double titleActivity;
     private GameObject titleSkip;
@@ -33,7 +34,8 @@ public sealed partial class DemoSession
         titleShot.BeginShot(view);
         ShowTitleMenu();
         titleOpening = true;
-        titleSkipReady = false;
+        titleOpeningFrame = Time.frameCount;
+        titleMousePressed = false;
         titleCard.interactable = false;
         titleCard.blocksRaycasts = false;
         SetTitleFade(0f);
@@ -76,7 +78,7 @@ public sealed partial class DemoSession
         var button = titleSkip.GetComponent<Button>();
         button.transition = Selectable.Transition.None;
         button.navigation = new Navigation { mode = Navigation.Mode.None };
-        button.onClick.AddListener(() => { if (titleSkipReady) FinishTitleOpening(); });
+        button.onClick.AddListener(() => { if (titleMousePressed) FinishTitleOpening(); });
 
         var hint = Text(hitArea, W("menu.ShowTitle.skip", TitleSkipHint), 21);
         hint.alignment = TextAlignmentOptions.BottomRight;
@@ -90,17 +92,15 @@ public sealed partial class DemoSession
 
     private void TickTitleOpening()
     {
-        var keyboard = Keyboard.current;
-        if (!titleSkipReady)
+        // A held key has no new press edge. Ignore the frame that opened the shot.
+        if (Time.frameCount > titleOpeningFrame)
         {
-            // The input used on the preceding screen may still be held after a load.
-            titleSkipReady = keyboard?.anyKey.isPressed != true && Mouse.current?.leftButton.isPressed != true &&
-                !AnyKeyPressed(keyboard);
-        }
-        else if (!titleCard.interactable && AnyKeyPressed(keyboard))
-        {
-            FinishTitleOpening();
-            return;
+            if (Mouse.current?.leftButton.wasPressedThisFrame == true) titleMousePressed = true;
+            if (!titleCard.interactable && AnyKeyPressed(Keyboard.current))
+            {
+                FinishTitleOpening();
+                return;
+            }
         }
 
         if (titleShot.AdvanceShot())

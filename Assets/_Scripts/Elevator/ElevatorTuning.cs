@@ -74,23 +74,25 @@ public sealed class ElevatorTuning : MonoBehaviour
 
     public float TravelSeconds(float floors) => Travel(floors).Seconds;
 
-    internal TravelProfile Travel(float floors) => new TravelProfile(
-        floors, speedMetresPerMinute, rampSeconds);
+    internal TravelProfile Travel(float floors, bool stopAtDestination = true) => new TravelProfile(
+        floors, speedMetresPerMinute, rampSeconds, stopAtDestination);
 
     internal readonly struct TravelProfile
     {
         private readonly float distance, speed, ramp, peak;
+        private readonly bool stopAtDestination;
         public float Seconds { get; }
 
-        internal TravelProfile(float floors, float metresPerMinute, float rampSeconds)
+        internal TravelProfile(float floors, float metresPerMinute, float rampSeconds, bool stopAtDestination = true)
         {
+            this.stopAtDestination = stopAtDestination;
             distance = Mathf.Abs(floors) * FloorPitchMetres;
             speed = Mathf.Max(1f, metresPerMinute) / 60f;
             float cruiseEquivalent = distance / speed;
             // If the trip is too short to reach cruise speed, turn at the halfway point.
-            ramp = Mathf.Min(rampSeconds, Mathf.Sqrt(cruiseEquivalent * rampSeconds));
+            ramp = Mathf.Min(rampSeconds, Mathf.Sqrt(cruiseEquivalent * rampSeconds * (stopAtDestination ? 1f : 2f)));
             peak = rampSeconds > 0f ? ramp / rampSeconds : 1f;
-            Seconds = distance > 0f ? cruiseEquivalent / peak + ramp : 0f;
+            Seconds = distance > 0f ? cruiseEquivalent / peak + ramp * (stopAtDestination ? 1f : .5f) : 0f;
         }
 
         internal float Position(float elapsed)
@@ -98,13 +100,13 @@ public sealed class ElevatorTuning : MonoBehaviour
             if (elapsed >= Seconds) return 1f;
             if (elapsed < ramp) return RampDistance(elapsed) / distance;
             float remaining = Seconds - elapsed;
-            if (remaining < ramp) return 1f - RampDistance(remaining) / distance;
+            if (stopAtDestination && remaining < ramp) return 1f - RampDistance(remaining) / distance;
             return speed * peak * (elapsed - ramp * .5f) / distance;
         }
 
         internal float SpeedFraction(float elapsed) => ramp > 0f
-            ? peak * Mathf.Clamp01(Mathf.Min(elapsed, Seconds - elapsed) / ramp)
-            : (elapsed < Seconds ? peak : 0f);
+            ? peak * Mathf.Clamp01((stopAtDestination ? Mathf.Min(elapsed, Seconds - elapsed) : elapsed) / ramp)
+            : (!stopAtDestination || elapsed < Seconds ? peak : 0f);
 
         private float RampDistance(float time) => speed * peak * time * time / (2f * ramp);
     }

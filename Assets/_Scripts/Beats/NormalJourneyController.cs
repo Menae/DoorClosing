@@ -44,7 +44,8 @@ public class NormalJourneyController : MonoBehaviour
     private int travelStartFloor, travelEndFloor;
     private float stopRemaining;
     private bool specialEmergencyStop, emergencyBlackout;
-    internal bool EmergencyBlackout => emergencyBlackout;
+    private bool hijackBlackout;
+    internal bool EmergencyBlackout => emergencyBlackout || hijackBlackout;
     internal bool EmergencyStopSilent { get; private set; }
     private bool homePresented;
     private Vector3 nightStartPosition;
@@ -273,9 +274,30 @@ public class NormalJourneyController : MonoBehaviour
         if (dark == emergencyBlackout) return;
         emergencyBlackout = dark;
         panelFeedback?.SetBrakeBlackout(dark);
+        UpdateBlackout();
+    }
+
+    internal void SetHijackBlackout(bool dark)
+    {
+        hijackBlackout = dark;
+        UpdateBlackout();
+    }
+
+    private void UpdateBlackout()
+    {
         if (fade == null) return;
         fade.color = Color.black;
-        fade.gameObject.SetActive(dark);
+        fade.gameObject.SetActive(EmergencyBlackout);
+    }
+
+    internal void HideEighthLanding(bool hide)
+    {
+        if (shaft != null) shaft.HideEighthLanding = hide;
+    }
+
+    internal void HideRecoveryLandings(bool hide)
+    {
+        if (shaft != null) shaft.HideRecoveryLandings = hide;
     }
 
     private void SetEmergencyStopSilence(bool silent)
@@ -292,10 +314,29 @@ public class NormalJourneyController : MonoBehaviour
         else StartCoroutine(CompleteIntroduction());
     }
 
-    internal void BeginFollowingRide()
+    internal void BeginFollowingRide(bool atRecoveredLanding = false)
     {
         enabled = true;
         campaign.BeginRide();
+        var next = campaign.NextEncounter;
+        if (atRecoveredLanding && campaign.NextEncounterFloor == 8 && !campaign.NextEncounterStopsDuringTravel &&
+            (next == null || (!next.DoorsStayClosed && next.WireCreak == null)))
+        {
+            ChangeState(JourneyState.Closing);
+            var definition = campaign.TakeEncounter();
+            if (definition != null)
+            {
+                enabled = false;
+                encounterRun.BeginCampaignEncounter(definition, recoveredLanding: true);
+            }
+            else
+            {
+                campaign.OfferReturn();
+                encounterRun.OfferCampaignHome();
+                StartCoroutine(ArriveHome());
+            }
+            return;
+        }
         travelStartFloor = indicator != null ? indicator.CurrentDisplayedFloor : 8;
         travelEndFloor = campaign.NextEncounterFloor;
         float leadInSeconds = campaign.NextEncounterTravelSeconds;
@@ -334,6 +375,9 @@ public class NormalJourneyController : MonoBehaviour
         StopAllCoroutines();
         SetEmergencyStopSilence(false);
         SetEmergencyBlackout(false);
+        SetHijackBlackout(false);
+        HideEighthLanding(false);
+        HideRecoveryLandings(false);
         encounterRun?.DiscardPreparedCampaignEncounter();
         enabled = true;
         homePresented = false;
@@ -409,8 +453,10 @@ public class NormalJourneyController : MonoBehaviour
         wireCreakLeadSeconds = wire != null ? wire.Duration : 0f;
         travelStartPosition = resumedPosition ?? travelStartFloor;
         float floors = travelEndFloor - travelStartPosition;
-        travelProfile = elevator.Tuning?.Travel(floors) ?? new ElevatorTuning.TravelProfile(
-            floors, ElevatorTuning.DefaultSpeedMetresPerMinute, ElevatorTuning.DefaultRampSeconds);
+        bool runaway = FullStory && campaign.NextEncounter?.IsRunaway == true;
+        HideEighthLanding(runaway);
+        travelProfile = elevator.Tuning?.Travel(floors, !runaway) ?? new ElevatorTuning.TravelProfile(
+            floors, ElevatorTuning.DefaultSpeedMetresPerMinute, ElevatorTuning.DefaultRampSeconds, !runaway);
         activeTravelSeconds = movingBetweenFloors ? travelProfile.Seconds : sameFloorSeconds;
         // A very short physical trip can start after the authored wire cue.
         // Keep the cue's lead-in without slowing the car between landings.

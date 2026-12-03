@@ -12,9 +12,8 @@ public class PlayerLook : MonoBehaviour
     [SerializeField, Range(0f, 89f)] private float pitchLimit = 80f;
 
     [Header("移動の速さ")]
-    [SerializeField, Min(0f), InspectorName("歩き（m/秒）")] private float moveSpeed = 2.5f;
-    [SerializeField, Min(0f), InspectorName("走り（m/秒）")] private float sprintSpeed = 4f;
-    [InspectorName("Shift で走る")]
+    [SerializeField, Min(0f)] private float moveSpeed = 2.5f;
+    [SerializeField, Min(0f)] private float sprintSpeed = 4f;
     [SerializeField] private bool enableSprint;
 
     [Header("操作と物理")]

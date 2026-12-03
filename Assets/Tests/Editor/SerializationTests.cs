@@ -76,7 +76,7 @@ namespace GraduationProject.Tests.Editor
             var config = AssetDatabase.LoadMainAssetAtPath("Assets/Data/HomecomingExhibition.asset");
             Assert.That(config, Is.Not.Null);
             var draw = config.GetType().GetMethod("Draw");
-            var supported = new[] { "lure_blackout", "lure_daylight", "lure_snow", "hijack", "hijack_space",
+            var supported = new[] { "lure_blackout", "lure_daylight", "lure_snow", "hijack", "hijack2",
                 "other_home_5", "other_home_3", "lure", "lure_wet" };
             var observed = new HashSet<string>();
             var random = new System.Random(604);

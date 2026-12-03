@@ -83,7 +83,7 @@ public partial class BeatStateMachine : MonoBehaviour
     public void BeginBeat(BeatDefinition def) => BeginBeat(def, false);
 
     internal void BeginBeat(BeatDefinition def, bool travelAlreadyCompleted, HomecomingCampaign story = null,
-        NormalJourneyController movingJourney = null)
+        NormalJourneyController movingJourney = null, bool recoveredLanding = false)
     {
         if (def == null)
         {
@@ -110,7 +110,7 @@ public partial class BeatStateMachine : MonoBehaviour
         {
             AnomalyCategory.Overload => RunDepartureOverload(def),
             AnomalyCategory.Entrapment => RunEntrapment(def),
-            _ => RunBeat(def, travelAlreadyCompleted)
+            _ => RunBeat(def, travelAlreadyCompleted, recoveredLanding)
         });
     }
 
@@ -174,7 +174,7 @@ public partial class BeatStateMachine : MonoBehaviour
         DeathFadeColor = Color.black;
     }
 
-    private IEnumerator RunBeat(BeatDefinition def, bool travelAlreadyCompleted)
+    private IEnumerator RunBeat(BeatDefinition def, bool travelAlreadyCompleted, bool recoveredLanding)
     {
         if (!travelAlreadyCompleted)
         {
@@ -190,9 +190,15 @@ public partial class BeatStateMachine : MonoBehaviour
         bool reArrive = true;
         while (true)
         {
-            if (reArrive) yield return ArriveForDiagnosis(def);
+            if (reArrive) yield return ArriveForDiagnosis(def, recoveredLanding);
+            recoveredLanding = false;
             SetState(BeatState.Diagnosis);
-            if (reArrive) currentAnomaly?.OnDiagnosisStart();
+            if (reArrive)
+            {
+                if (currentAnomaly is HijackAnomaly { SpatialPresentation: { } ceiling })
+                    ceiling.Begin(def.HijackDeadlineSeconds);
+                else currentAnomaly?.OnDiagnosisStart();
+            }
             if (reArrive && def.IsOtherHome) otherHome.StartInvitation();
             reArrive = true;
             bool completedPassively = false;
@@ -254,9 +260,17 @@ public partial class BeatStateMachine : MonoBehaviour
 
             SetState(BeatState.Reveal);
             if (def.IsOtherHome) otherHome.Reveal();
-            currentAnomaly?.OnReveal();
+            var spatial = (currentAnomaly as HijackAnomaly)?.SpatialPresentation;
+            if (spatial != null) spatial.Reveal(def.RevealSeconds);
+            else currentAnomaly?.OnReveal();
             yield return WaitForSecondsFromDefinition(def.RevealSeconds);
 
+            if (spatial != null)
+            {
+                spatial.SetBrakeBlackout(true);
+                panelFeedback?.SetBrakeBlackout(true);
+                encounterJourney?.SetHijackBlackout(true);
+            }
             SetState(BeatState.Grace);
             currentAnomaly?.OnGraceStart();
             bool recovered = false;
@@ -275,7 +289,7 @@ public partial class BeatStateMachine : MonoBehaviour
                 yield break;
             }
 
-            currentAnomaly?.OnGraceEnd(false);
+            if (currentAnomaly is not HijackAnomaly) currentAnomaly?.OnGraceEnd(false);
             CleanupForDeathFade();
             GameEvents.RaiseBeatResolved(BeatOutcome.Death);
             beatRoutine = null;
@@ -283,7 +297,7 @@ public partial class BeatStateMachine : MonoBehaviour
         }
     }
 
-    private IEnumerator ArriveForDiagnosis(BeatDefinition def)
+    private IEnumerator ArriveForDiagnosis(BeatDefinition def, bool recoveredLanding)
     {
         cueReady = false;
         SetState(BeatState.Arrive);
@@ -292,13 +306,19 @@ public partial class BeatStateMachine : MonoBehaviour
         if (def.IsOtherHome) otherHome.Prepare(def);
         if (currentAnomaly is LureAnomaly arrivingLure) arrivingLure.PrepareArrival();
         floorIndicator?.SetFloor(def.DisplayFloor);
-        if (!def.IsOtherHome) floorIndicator?.Flicker();
 
         if (def.DoorsStayClosed)
         {
+            if (currentAnomaly is HijackAnomaly { SpatialPresentation: not null })
+            {
+                elevatorController?.SetTravelling(false);
+                elevatorController?.PlayArrival();
+            }
+            else if (!def.IsOtherHome && currentAnomaly is not HijackAnomaly) floorIndicator?.Flicker();
             yield break;
         }
 
+        if (!recoveredLanding && !def.IsOtherHome) floorIndicator?.Flicker();
         elevatorController?.SetTravelling(false);
         elevatorController?.PlayArrival();
         if(elevatorController!=null) yield return WaitForSecondsFromDefinition(elevatorController.ArrivalDoorDelay);
@@ -328,17 +348,19 @@ public partial class BeatStateMachine : MonoBehaviour
     private IEnumerator ResolveAndDepart(BeatDefinition def, bool doorsAlreadyClosed = false)
     {
         SetState(BeatState.Resolve);
+        if (currentAnomaly is HijackAnomaly hijack)
+        {
+            yield return PresentHijackStop(def, hijack);
+            CleanupCurrentAnomaly();
+            SetState(BeatState.Depart);
+            beatRoutine = null;
+            yield break;
+        }
         if (def.Category != AnomalyCategory.Provocation)
         {
             elevatorController?.SetTravelling(false);
         }
-        if (def.Category == AnomalyCategory.Hijack)
-        {
-            yield return PresentHijackStop(currentAnomaly as HijackAnomaly);
-            CleanupCurrentAnomaly();
-            doorsAlreadyClosed = elevatorController == null || (!elevatorController.IsDoorOpen && !elevatorController.IsDoorMoving);
-        }
-        else yield return WaitForSecondsFromDefinition(elevatorController?.Tuning?.DoorHoldSeconds ?? .5f);
+        yield return WaitForSecondsFromDefinition(elevatorController?.Tuning?.DoorHoldSeconds ?? .5f);
         while (encounterJourney != null && !encounterJourney.EncounterMotionComplete) yield return null;
 
         SetState(BeatState.Depart);
@@ -358,32 +380,62 @@ public partial class BeatStateMachine : MonoBehaviour
         beatRoutine = null;
     }
 
-    private IEnumerator PresentHijackStop(HijackAnomaly hijack)
+    private IEnumerator PresentHijackStop(BeatDefinition def, HijackAnomaly hijack)
     {
-        const float blackoutSeconds = .38f;
-        const float descentSeconds = .5f;
-        var spatial = hijack?.SpatialPresentation;
-        hijack?.Brake();
-        spatial?.BeginBrakeDescent();
-        spatial?.SetBrakeBlackout(true);
-        panelFeedback?.SetBrakeBlackout(true);
+        var spatial = hijack.SpatialPresentation;
+        hijack.Brake();
+        panelFeedback?.StopCall();
+        elevatorController?.StopDriveImmediately();
         elevatorController?.PlayHijackBrake(spatial != null);
-
-        float duration = spatial != null ? descentSeconds : blackoutSeconds;
-        float elapsed = 0;
-        while (elapsed < duration)
+        if (spatial != null)
         {
-            yield return null;
-            elapsed += Time.deltaTime;
-            spatial?.ApplyBrakeDescent(Mathf.Clamp01(elapsed / duration));
-            if (elapsed >= blackoutSeconds)
+            const float descentSeconds = .5f;
+            spatial.BeginBrakeDescent();
+            for (float elapsed = 0; elapsed < descentSeconds; elapsed += Time.deltaTime)
             {
-                panelFeedback?.SetBrakeBlackout(false);
-                spatial?.SetBrakeBlackout(false);
+                spatial.ApplyBrakeDescent(elapsed / descentSeconds);
+                yield return null;
             }
+            spatial.ApplyBrakeDescent(1f);
+            spatial.SetBrakeBlackout(false);
+            panelFeedback?.SetBrakeBlackout(false);
+            encounterJourney?.SetHijackBlackout(false);
+            elevatorController?.PlayCeilingImpact();
+            yield break;
         }
-        if (spatial != null) elevatorController?.PlayCeilingImpact();
-        hijack?.RestoreNormalDisplay();
+
+        const float blackoutSeconds = 2f;
+        encounterJourney?.HideRecoveryLandings(true);
+        encounterJourney?.SetHijackBlackout(true);
+        panelFeedback?.SetBrakeBlackout(true);
+        hijack.RestoreCabinPower();
+        yield return WaitForSecondsFromDefinition(blackoutSeconds);
+        panelFeedback?.SetBrakeBlackout(false);
+        encounterJourney?.SetHijackBlackout(false);
+
+        const float approachFloors = .55f;
+        int arrivalFloor = def.DisplayFloor;
+        float startPosition = arrivalFloor - approachFloors;
+        var profile = elevatorController?.Tuning?.Travel(approachFloors) ?? new ElevatorTuning.TravelProfile(
+            approachFloors, ElevatorTuning.DefaultSpeedMetresPerMinute, ElevatorTuning.DefaultRampSeconds);
+        float stableDisplayBeforeArrival = Mathf.Min(.18f, profile.Seconds * .25f);
+        elevatorController?.BeginTravel();
+        floorIndicator?.StartRecoveryGlitch();
+        bool stable = false;
+        for (float elapsed = 0; elapsed < profile.Seconds; elapsed += Time.deltaTime)
+        {
+            if (!stable && profile.Seconds - elapsed <= stableDisplayBeforeArrival)
+            {
+                stable = true;
+                floorIndicator?.RestoreFloor(arrivalFloor);
+            }
+            elevatorController?.SampleRide(profile, elapsed, arrivalFloor - 1, arrivalFloor, null, startPosition);
+            yield return null;
+        }
+        floorIndicator?.RestoreFloor(arrivalFloor);
+        elevatorController?.SetTravelling(false);
+        encounterJourney?.HideRecoveryLandings(false);
+        encounterJourney?.HideEighthLanding(false);
     }
 
     private IEnumerator WaitForDiagnosisCommit(BeatDefinition def, System.Action<bool> onPassiveCompletion)
@@ -399,6 +451,7 @@ public partial class BeatStateMachine : MonoBehaviour
             if (!cueReady && HasDecisiveCue(def))
             {
                 cueReady = true;
+                if (currentAnomaly is HijackAnomaly { SpatialPresentation: null } runaway) runaway.BeginCabinPower();
                 if (def.HasHijackDeadline) hijackDeadline = Time.time + def.HijackDeadlineSeconds;
             }
             if (def.Category == AnomalyCategory.Lure && cueReady && IsPastLureBoundary())
@@ -431,8 +484,9 @@ public partial class BeatStateMachine : MonoBehaviour
 
     private bool HasDecisiveCue(BeatDefinition def)
     {
-        if (def.Category == AnomalyCategory.Hijack && currentAnomaly is HijackAnomaly)
-            return floorIndicator != null && floorIndicator.IsShowingFloor && floorIndicator.CurrentDisplayedFloor > 8;
+        if (currentAnomaly is HijackAnomaly hijack)
+            return hijack.SpatialPresentation is { } ceiling ? ceiling.CurrentRise > 0f :
+                floorIndicator != null && floorIndicator.IsShowingFloor && floorIndicator.CurrentDisplayedFloor > def.DisplayFloor;
         if (def.Category == AnomalyCategory.Lure && floorIndicator != null)
             return floorIndicator.IsShowingFloor && floorIndicator.CurrentDisplayedFloor == def.DisplayFloor;
         if (currentAnomaly is ProvocationAnomaly announcement) return announcement.IsAnnouncementCueReady;
@@ -627,7 +681,13 @@ public partial class BeatStateMachine : MonoBehaviour
     {
         if (currentBeat.IsOtherHome) otherHome.HoldForDeathFade();
         else if (currentAnomaly is LureAnomaly && lurePresentation != null) lurePresentation.HoldForDeathFade();
+        else if (currentAnomaly is HijackAnomaly hijack) hijack.HoldForDeathFade();
         else CleanupCurrentAnomaly();
+    }
+
+    internal void ResetHijack()
+    {
+        if (currentAnomaly is HijackAnomaly) CleanupCurrentAnomaly();
     }
 
     internal void ResetOtherHome() => otherHome?.Restore();

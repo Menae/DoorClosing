@@ -36,6 +36,8 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
     private float brakeDistance, brakeTime;
     private GameObject insert;
     private float? overloadReturnRise;
+    internal bool HideEighthLanding { get; set; }
+    internal bool HideRecoveryLandings { get; set; }
     internal float? ReleasedFloor => (float?)releasedCarFloor;
 
     private void Awake()
@@ -187,6 +189,12 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
 
     private void Pose(bool showShaft, int clearLanding, bool hideLanding = false)
     {
+        if (HideRecoveryLandings || (HideEighthLanding && clearLanding == 8))
+        {
+            clearLanding = int.MinValue;
+            showShaft = true;
+            hideLanding = true;
+        }
         double nearest = Math.Floor(carFloor + .5);
         for (int i = 0; i < storeys.Length; i++)
         {

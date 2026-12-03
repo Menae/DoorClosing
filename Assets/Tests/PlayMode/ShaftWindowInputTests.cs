@@ -1,5 +1,4 @@
 #if UNITY_EDITOR
-using System;
 using System.Collections;
 using NUnit.Framework;
 using UnityEditor;
@@ -58,20 +57,7 @@ namespace GraduationProject.Tests
             // geometric tolerance before the test reads the LateUpdate result.
             Time.maximumDeltaTime = Mathf.Min(Time.maximumDeltaTime, .028f);
             yield return LoadSavedNight(1);
-            var story = Find("HomecomingCampaign");
-            using (var settings = new SerializedObject(story))
-            {
-                var night = settings.FindProperty("nights").GetArrayElementAtIndex(1);
-                night.FindPropertyRelative("homeRideRange").vector2IntValue = new Vector2Int(2, 2);
-                int hijack = Convert.ToInt32(GameAccess.Enum("AnomalyCategory", "Hijack"));
-                foreach (string name in new[] { "shortOrder", "longOrder" })
-                {
-                    var order = night.FindPropertyRelative(name);
-                    order.arraySize = 1;
-                    order.GetArrayElementAtIndex(0).intValue = hijack;
-                }
-                settings.ApplyModifiedPropertiesWithoutUndo();
-            }
+            ConfigureFirstHijack("hijack");
             var shaft = Find("ShaftWindowPresentation");
             var centre = CampaignSaveTests.Field<Transform[]>(shaft, "storeys")[1];
             var indicator = Find("FloorIndicator");
@@ -95,7 +81,7 @@ namespace GraduationProject.Tests
             yield return null;
             Assert.That(centre.gameObject.activeInHierarchy, Is.True);
             Assert.That(centre.position, Is.EqualTo(stopped), "The shaft freezes at the actual stop position.");
-            yield return WaitState("Travelling");
+            yield return Until(() => (bool)CampaignSaveTests.Get(Find("ElevatorController"), "IsTravelling"), "motor resumes");
             yield return Aim(new Vector3(.16f, 1.65f, 1.95f));
             yield return WaitState("Arrived");
             var leaves = CampaignSaveTests.Field<Transform[]>(shaft, "landingLeaves");

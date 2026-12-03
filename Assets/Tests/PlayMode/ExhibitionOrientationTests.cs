@@ -290,7 +290,7 @@ namespace GraduationProject.Tests
             for (int seed = 0; seed < 1024; seed++)
             {
                 var plan = (Object[][])CampaignSaveTests.Call(settings, "Draw", new System.Random(seed));
-                if (plan[1][0].name != "hijack" || plan[2][0].name != "lure_snow" || plan[2][1].name != "hijack_space")
+                if (plan[1][0].name != "hijack" || plan[2][0].name != "lure_snow" || plan[2][1].name != "hijack2")
                     continue;
                 CampaignSaveTests.Set(story, "random", new System.Random(seed));
                 return;

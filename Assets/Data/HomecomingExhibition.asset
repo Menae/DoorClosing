@@ -26,7 +26,7 @@ MonoBehaviour:
   - encounter: {fileID: 11400000, guid: 1eb3cb02e9383044e92306ea5e520dd3, type: 2}
     weight: 3
     subtle: 0
-  - encounter: {fileID: 11400000, guid: c395cd177b8b3334da82e58acb7383d9, type: 2}
+  - encounter: {fileID: 11400000, guid: 4318b362968d0544cb9501605e44d4cc, type: 2}
     weight: 3
     subtle: 0
   - encounter: {fileID: 11400000, guid: 122f39681ebea5d469d634d0e39e016b, type: 2}

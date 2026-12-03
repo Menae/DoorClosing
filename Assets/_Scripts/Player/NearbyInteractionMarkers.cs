@@ -20,6 +20,7 @@ public sealed class NearbyInteractionMarkers : MonoBehaviour
         public Interactable target;
         public Collider collider;
         public TMP_Text mark;
+        public TMP_Text shadow;
         public bool compact;
         public float alpha, focus;
     }
@@ -43,14 +44,25 @@ public sealed class NearbyInteractionMarkers : MonoBehaviour
             if (target.SoundOnly) continue;
             var collider = target.GetComponent<Collider>();
             if (collider == null) continue;
-            var mark = new GameObject(target.name + "_▲", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TMP_Text>();
-            mark.transform.SetParent(canvas.transform, false); mark.font = font; mark.text = "▲";
-            mark.fontSize = size; mark.alignment = TextAlignmentOptions.Center; mark.raycastTarget = false;
-            mark.outlineColor = new Color32(12, 15, 16, 255); mark.outlineWidth = .27f;
-            mark.rectTransform.sizeDelta = new Vector2(48, 48); mark.gameObject.SetActive(false);
-            marks.Add(new Marker { target = target, collider = collider, mark = mark,
+            var shadow = CreateTriangle(target.name + "_影");
+            var mark = CreateTriangle(target.name + "_▲");
+            marks.Add(new Marker { target = target, collider = collider, mark = mark, shadow = shadow,
                 compact = target.TryGetComponent<EntranceControl>(out var entry) && entry.IsMailbox });
         }
+    }
+
+    private TMP_Text CreateTriangle(string name)
+    {
+        var triangle = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TMP_Text>();
+        triangle.transform.SetParent(canvasRect, false);
+        triangle.font = font;
+        triangle.text = "▲";
+        triangle.fontSize = size * 2.15f;
+        triangle.alignment = TextAlignmentOptions.Center;
+        triangle.raycastTarget = false;
+        triangle.rectTransform.sizeDelta = new Vector2(80, 80);
+        triangle.gameObject.SetActive(false);
+        return triangle;
     }
     private void LateUpdate()
     {
@@ -78,23 +90,38 @@ public sealed class NearbyInteractionMarkers : MonoBehaviour
             Vector3 screen = visible ? view.WorldToScreenPoint(point) : Vector3.zero;
             visible &= screen.z > 0 && screen.x >= 0 && screen.x <= Screen.width && screen.y >= 0 && screen.y <= Screen.height;
             // Occlusion, menus and disabled targets hide immediately; proximity/availability fade out.
-            if (!visible) { item.alpha = 0; item.focus = 0; item.mark.gameObject.SetActive(false); continue; }
+            if (!visible) { Hide(item); continue; }
             float step = fadeSeconds <= 0 ? 1 : Time.deltaTime / fadeSeconds;
             item.alpha = Mathf.MoveTowards(item.alpha, available && inRange ? 1 : 0, step);
             item.focus = Mathf.MoveTowards(item.focus, focused && available && inRange ? 1 : 0, step);
             item.mark.gameObject.SetActive(item.alpha > 0);
+            item.shadow.gameObject.SetActive(item.alpha > 0);
             if (item.alpha <= 0) continue;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, screen, null, out var local);
             float bob = Mathf.Sin(Time.time * Mathf.PI * 2 / Mathf.Max(.1f, floatPeriod)) * floatPixels;
-            item.mark.rectTransform.anchoredPosition = local + new Vector2(0, (item.compact ? size * .55f : size + 3) + bob * (1 - item.focus * .7f));
-            item.mark.fontSize = size * 1.22f;
+            float lift = item.compact ? size : size + 3;
+            item.mark.rectTransform.anchoredPosition = local + new Vector2(0, lift + bob * (1 - item.focus * .7f));
             item.mark.transform.localScale = Vector3.one * Mathf.Lerp(1, focusScale, Mathf.SmoothStep(0, 1, item.focus));
-            var color = Color.Lerp(new Color(.93f, .94f, .90f, .84f), new Color(1, .94f, .78f, 1), item.focus);
-            color.a *= Mathf.SmoothStep(0, 1, item.alpha); item.mark.color = color;
+            float opacity = Mathf.SmoothStep(0, 1, item.alpha);
+            var color = Color.Lerp(new Color(.93f, .94f, .90f, .68f), new Color(1, .94f, .78f, .94f), item.focus);
+            color.a *= opacity;
+            item.mark.color = color;
+            // The silhouette is its own glyph so a fallback font keeps the same edge.
+            item.shadow.transform.localScale = item.mark.transform.localScale * 1.26f;
+            item.shadow.rectTransform.anchoredPosition = item.mark.rectTransform.anchoredPosition + Vector2.down;
+            item.shadow.color = new Color(.025f, .032f, .035f, .88f * opacity);
         }
     }
     private void OnDisable()
     {
-        foreach (var item in marks) { item.alpha = 0; item.focus = 0; if (item.mark != null) item.mark.gameObject.SetActive(false); }
+        foreach (var item in marks) Hide(item);
+    }
+
+    private static void Hide(Marker item)
+    {
+        item.alpha = 0;
+        item.focus = 0;
+        if (item.mark != null) item.mark.gameObject.SetActive(false);
+        if (item.shadow != null) item.shadow.gameObject.SetActive(false);
     }
 }

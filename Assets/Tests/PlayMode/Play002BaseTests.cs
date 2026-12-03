@@ -84,6 +84,127 @@ namespace GraduationProject.Tests
             Assert.That(screen.y, Is.InRange(Screen.height * .5f, Screen.height * .75f));
         }
 
+        [UnityTest, Category(SlowCategory)]
+        public IEnumerator Ceiling_ClosedAtEightAndEmergencyRecoversFromWrongCall_UseInputSystem()
+        {
+            yield return LoadSavedNight(1);
+            ConfigureFirstHijack("hijack_space");
+            ShortenHijackTestTrip();
+            var light = CampaignSaveTests.Field<Light>(Find("CabinPowerPresentation"), "cabinLight");
+            float intensity = light.intensity;
+            yield return BoardFromHall();
+            yield return Until(() => EncounterState() == "Diagnosis" && DisplayedFloor() == 8, "ceiling encounter arrives at eight");
+            var ceiling = Find("SpatialCabinPresentation");
+            yield return Until(() => (float)CampaignSaveTests.Get(ceiling, "CurrentRise") > .4f, "ceiling visibly rises");
+            Assert.That(light.intensity, Is.LessThan(intensity));
+            Assert.That(CampaignSaveTests.Get(Find("ElevatorController"), "IsTravelling"), Is.False);
+            foreach (string control in new[] { "SideRightOpen", "SideRightClose", "SideRightFloor8" })
+            {
+                yield return ClickAt(Control(control));
+                Assert.That(EncounterState(), Is.EqualTo("Diagnosis"), control);
+                Assert.That(DoorOpen() || DoorMoving(), Is.False, control);
+                Assert.That(DisplayedFloor(), Is.EqualTo(8));
+            }
+            yield return ClickAt(Control("Intercom"));
+            yield return Until(() => EncounterState() == "Grace", "wrong call leads to grace");
+            Assert.That(DisplayedFloor(), Is.EqualTo(8));
+            Assert.That(light.enabled, Is.False);
+            yield return ClickAt(Control("SideRightEmergency"));
+            yield return WaitState("Arrived");
+            Assert.That(DisplayedFloor(), Is.EqualTo(8));
+            Assert.That(DoorOpen(), Is.True);
+            Assert.That(ceiling == null, Is.True);
+            Assert.That(light.isActiveAndEnabled, Is.True);
+            Assert.That(light.intensity, Is.EqualTo(intensity).Within(.001f));
+        }
+
+        [UnityTest, Category(SlowCategory)]
+        public IEnumerator Ceiling_TimeoutKeepsBlackThroughDeathAndRestoresUnderFade_UseInputSystem()
+        {
+            yield return LoadSavedNight(1);
+            ConfigureFirstHijack("hijack_space");
+            ShortenHijackTestTrip();
+            var run = Find("RunManager");
+            var death = CampaignSaveTests.Field<UnityEngine.UI.Image>(run, "blackFadeImage");
+            var light = CampaignSaveTests.Field<Light>(Find("CabinPowerPresentation"), "cabinLight");
+            float normalLight = light.intensity;
+            yield return BoardFromHall();
+            yield return Until(() => EncounterState() == "Diagnosis", "closed eighth-floor arrival");
+            var ceiling = Find("SpatialCabinPresentation");
+            float arrived = Time.time;
+            while (EncounterState() != "Grace")
+            {
+                Assert.That(Time.time - arrived, Is.LessThan(8.5f));
+                Assert.That(DisplayedFloor(), Is.EqualTo(8));
+                Assert.That(DoorOpen() || DoorMoving(), Is.False);
+                yield return null;
+            }
+            Assert.That(Time.time - arrived, Is.InRange(7.90f, 8.35f));
+            Assert.That(light.enabled, Is.False);
+            Assert.That(CampaignSaveTests.Get(journey, "EmergencyBlackout"), Is.True);
+            float grace = Time.time;
+            yield return Until(() => AudioListener.pause, "ignored ceiling times out and silences the death fade", 4);
+            Assert.That(Time.time - grace, Is.InRange(2.9f, 3.2f));
+            yield return Until(() => death.gameObject.activeSelf, "death fade is visible");
+            while (death.color.a < .999f)
+            {
+                Assert.That(light.enabled, Is.False);
+                Assert.That(ceiling != null, Is.True);
+                yield return null;
+            }
+            yield return Until(() => ceiling == null, "restore ceiling under full black");
+            Assert.That(light.intensity, Is.EqualTo(normalLight).Within(.001f));
+            Assert.That(AudioListener.pause, Is.True);
+            yield return Until(() => !AudioListener.pause, "audio resumes after the entrance fade");
+        }
+
+        [UnityTest, Category(SlowCategory)]
+        public IEnumerator Hijack_DeathEscapeTitleStartRestoresAudio_UseInputSystem()
+        {
+            yield return LoadSavedNight(1);
+            ConfigureFirstHijack("hijack");
+            ShortenHijackTestTrip();
+            yield return BoardFromHall();
+            yield return Until(() => DisplayedFloor() > 8 && EncounterState() == "Diagnosis", "runaway diagnosis");
+            yield return ClickAt(Control("Intercom"));
+            yield return Until(() => EncounterState() == "Grace", "wrong call leads to grace");
+            var light = CampaignSaveTests.Field<Light>(Find("CabinPowerPresentation"), "cabinLight");
+            float beforeDeath = light.intensity;
+            yield return ClickAt(Control("Intercom"));
+            yield return Until(() => AudioListener.pause, "death immediately silences audio");
+            Assert.That(light.intensity, Is.LessThanOrEqualTo(beforeDeath + .001f));
+            Assert.That((bool)GameAccess.Type("DemoSession").GetProperty("BlocksGameplay").GetValue(null), Is.True);
+            var old = demo;
+            yield return Escape();
+            Assert.That(Flag("IsPaused"), Is.True);
+            yield return ClickUi("タイトルへ");
+            yield return ClickUi("タイトルへ");
+            yield return Until(() => old == null, "reload during the death fade returns to title");
+            RebindPersistentScene();
+            yield return Ui("はじめる");
+            yield return Ui("新しく始める");
+            yield return Until(() => !Flag("IsTransitioning"), "the new game has started");
+            Assert.That(Flag("IsPaused"), Is.False);
+            Assert.That(AudioListener.pause, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator Homecoming_TitleAcceptsNewKeyWhileAnotherKeyStaysHeld_UseInputSystem()
+        {
+            Press(keyboard.capsLockKey, queueEventOnly: true);
+            Press(mouse.leftButton, queueEventOnly: true);
+            yield return null;
+            yield return LoadPersistentScene();
+            Assert.That(keyboard.capsLockKey.isPressed, Is.True);
+            AssertTitleOpening();
+            Release(mouse.leftButton, queueEventOnly: true);
+            yield return null;
+            Assert.That(TitleOpening, Is.True, "The mouse release from the previous screen does not skip");
+            yield return Escape();
+            Assert.That(TitleOpening, Is.False);
+            Release(keyboard.capsLockKey, queueEventOnly: true);
+        }
+
         [UnityTest]
         public IEnumerator AnomalyDebug_FirstRideAndDeathRetryKeepSelectionAndRestoreAudio()
         {

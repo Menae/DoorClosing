@@ -35,7 +35,9 @@ public sealed class SpatialCabinPresentation : MonoBehaviour
         visualRoot.SetActive(false);
     }
 
-    public void Begin()
+    public void Begin() => Begin(riseSeconds);
+
+    internal void Begin(float untilReveal)
     {
         Restore();
         Transform building = null;
@@ -67,12 +69,14 @@ public sealed class SpatialCabinPresentation : MonoBehaviour
         MatchCeilingLighting();
         ownsCeiling = true;
         SetRise(0);
-        AnimateTo(diagnosisRise, riseSeconds);
+        AnimateTo(diagnosisRise, untilReveal > 0f ? untilReveal : riseSeconds);
     }
 
-    public void Reveal()
+    public void Reveal() => Reveal(revealSeconds);
+
+    internal void Reveal(float untilGrace)
     {
-        if (ownsCeiling) AnimateTo(Mathf.Max(diagnosisRise, revealedRise), revealSeconds);
+        if (ownsCeiling) AnimateTo(Mathf.Max(diagnosisRise, revealedRise), untilGrace > 0f ? untilGrace : revealSeconds);
     }
 
     private void AnimateTo(float target, float seconds)
@@ -137,9 +141,14 @@ public sealed class SpatialCabinPresentation : MonoBehaviour
 
     internal void BeginBrakeDescent()
     {
+        FreezeRise();
+        descentStart = CurrentRise;
+    }
+
+    internal void FreezeRise()
+    {
         if (motion != null) StopCoroutine(motion);
         motion = null;
-        descentStart = CurrentRise;
     }
 
     internal void ApplyBrakeDescent(float progress) => SetRise(descentStart * (1f - progress * progress));

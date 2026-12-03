@@ -43,7 +43,8 @@ public sealed partial class DemoSession : MonoBehaviour
     private float fov;
 
     public static bool BlocksGameplay => instance != null &&
-        (instance.menuOpen || instance.transition || Time.frameCount <= instance.blockedFrame || instance.run.LocksGameplayForDeath);
+        (instance.menuOpen || instance.transition || Time.frameCount <= instance.blockedFrame ||
+            instance.run.LocksGameplayForDeath || instance.run.SilencesDeathAudio);
     public bool IsIntroduction => introduction;
     public bool IsPaused => menuOpen;
     public bool IsComplete => completed;
@@ -51,11 +52,14 @@ public sealed partial class DemoSession : MonoBehaviour
 
     private void Awake()
     {
+        // A title reload can overlap teardown of the retired scene. Inherit only
+        // the session's baseline, never its temporary menu or death silence.
+        oldAudioPause = instance != null && instance.reloading ? instance.oldAudioPause : AudioListener.pause;
         instance = this;
 #if UNITY_EDITOR
         previousQualityLevel = QualitySettings.GetQualityLevel();
 #endif
-        oldTimeScale = Time.timeScale; oldAudioPause = AudioListener.pause; oldVolume = AudioListener.volume;
+        oldTimeScale = Time.timeScale; oldVolume = AudioListener.volume;
         fov = view.fieldOfView;
         journey.SetDemoNight(false);
         campaign = run.GetComponent<HomecomingCampaign>();
@@ -201,7 +205,7 @@ public sealed partial class DemoSession : MonoBehaviour
     internal static bool AudioPauseAfterDeath(RunManager owner, bool previousPause)
     {
         if (instance == null) return previousPause;
-        return (instance.menuOpen && !instance.reloading) || instance.oldAudioPause || instance.journey.EmergencyStopSilent ||
+        return instance.menuOpen || instance.reloading || instance.oldAudioPause || instance.journey.EmergencyStopSilent ||
             (instance.run != owner && instance.run.SilencesDeathAudio);
     }
 
@@ -306,7 +310,7 @@ public sealed partial class DemoSession : MonoBehaviour
         if (exhibition != null) SetIdleWarning(false);
         PersistSession(); transition = true;
         Clear("Loading"); Heading(W("menu.Restart.1", "読み込み中"));
-        Time.timeScale = oldTimeScale; AudioListener.pause = oldAudioPause || run.SilencesDeathAudio;
+        Time.timeScale = oldTimeScale; AudioListener.pause = true;
         string path = gameObject.scene.path;
         try
         {

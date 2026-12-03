@@ -22,8 +22,7 @@ public class HijackAnomaly : AnomalyBehaviour
     private Vector3 originalLocalPosition;
     private float originalMotorPitch = 1f;
     private float originalMotorVolume = 1f;
-    private int normalDisplayFloor;
-    private bool hasNormalDisplayFloor;
+    private bool ownsDisplay;
     private AudioClip generatedMotorClip;
 
     public bool IsMotorPlaying => motor != null && motor.isPlaying;
@@ -60,15 +59,17 @@ public class HijackAnomaly : AnomalyBehaviour
 
     public override void OnDiagnosisStart()
     {
-        if (mountedPower != null) mountedPower.Begin(this);
-        else if (spatialPresentation == null) base.OnDiagnosisStart();
-        else spatialPresentation.Begin();
+        if (spatialPresentation != null)
+        {
+            spatialPresentation.Begin();
+            return;
+        }
+        if (mountedPower == null) base.OnDiagnosisStart();
 
         FloorIndicator floorIndicator = FloorIndicator.Instance;
         if (floorIndicator != null)
         {
-            normalDisplayFloor = floorIndicator.CurrentDisplayedFloor;
-            hasNormalDisplayFloor = true;
+            ownsDisplay = true;
             floorIndicator.StartContinuousRise(tuning != null ? tuning.怪異の階数上昇間隔 : 1f);
         }
         else
@@ -95,9 +96,13 @@ public class HijackAnomaly : AnomalyBehaviour
 
     public override void OnReveal()
     {
+        if (spatialPresentation != null)
+        {
+            spatialPresentation.Reveal();
+            return;
+        }
         if (mountedPower != null) mountedPower.Reveal(this);
-        else if (spatialPresentation == null) base.OnReveal();
-        else spatialPresentation.Reveal();
+        else base.OnReveal();
         StopRampRoutine();
 
         if (motor != null)
@@ -141,18 +146,22 @@ public class HijackAnomaly : AnomalyBehaviour
         if (spatialPresentation == null && mountedPower == null) base.OnGraceEnd(recovered);
     }
 
-    internal void RestoreNormalDisplay()
+    internal void BeginCabinPower() => mountedPower?.Begin(this);
+    internal void RestoreCabinPower() => mountedPower?.Restore(this);
+
+    internal void HoldForDeathFade()
     {
-        var floorIndicator = FloorIndicator.Instance;
-        if (floorIndicator != null && hasNormalDisplayFloor) floorIndicator.RestoreFloor(normalDisplayFloor);
+        if (ownsDisplay) FloorIndicator.Instance?.StopDrift();
+        spatialPresentation?.FreezeRise();
+        mountedPower?.HoldForDeathFade(this);
     }
 
     internal void Brake()
     {
         StopRampRoutine();
         StopJitterRoutine();
-        StopMotor();
-        FloorIndicator.Instance?.StopDrift();
+        if (spatialPresentation == null) StopMotor();
+        if (ownsDisplay) FloorIndicator.Instance?.StopDrift();
     }
 
     public override void OnCleanup()
@@ -162,11 +171,11 @@ public class HijackAnomaly : AnomalyBehaviour
         else spatialPresentation.Restore();
         StopRampRoutine();
         StopJitterRoutine();
-        StopMotor();
+        if (spatialPresentation == null) StopMotor();
 
         FloorIndicator floorIndicator = FloorIndicator.Instance;
-        if (floorIndicator != null && hasNormalDisplayFloor) floorIndicator.StopDrift();
-        hasNormalDisplayFloor = false;
+        if (floorIndicator != null && ownsDisplay) floorIndicator.StopDrift();
+        ownsDisplay = false;
 
         transform.localPosition = originalLocalPosition;
 

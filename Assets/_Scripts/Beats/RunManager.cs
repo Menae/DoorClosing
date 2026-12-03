@@ -142,7 +142,7 @@ public class RunManager : MonoBehaviour
 
     internal void PrepareShowcaseArrival(BeatDefinition definition) => beatStateMachine.PrepareShowcaseArrival(definition);
 
-    internal void BeginCampaignEncounter(BeatDefinition definition)
+    internal void BeginCampaignEncounter(BeatDefinition definition, bool recoveredLanding = false)
     {
         awaitingHomeReturn = false;
         bool inMotion = nightJourney.EncounterInMotion;
@@ -151,7 +151,7 @@ public class RunManager : MonoBehaviour
             nightJourney.PrepareEncounterEnvironment();
         currentBeat = definition;
         Debug.Log($"[Run] Night {campaign.CurrentNight}, ride {campaign.CurrentRide}: {definition.DebugLabel}", this);
-        beatStateMachine.BeginBeat(definition, true, campaign, inMotion ? nightJourney : null);
+        beatStateMachine.BeginBeat(definition, true, campaign, inMotion || rideWithDoorsClosed ? nightJourney : null, recoveredLanding);
     }
 
     internal void BeginCampaignDeparture(BeatDefinition definition)
@@ -278,9 +278,10 @@ public class RunManager : MonoBehaviour
         if (campaign != null && campaign.FullStory && nightJourney != null)
         {
             bool firstDeparture = currentBeat != null && currentBeat.Category == AnomalyCategory.Overload;
+            bool atRecoveredLanding = currentBeat != null && currentBeat.Category == AnomalyCategory.Hijack;
             currentBeat = null;
             if (firstDeparture) nightJourney.ResumeFirstRide();
-            else nightJourney.BeginFollowingRide();
+            else nightJourney.BeginFollowingRide(atRecoveredLanding);
             return;
         }
 
@@ -361,6 +362,7 @@ public class RunManager : MonoBehaviour
             beatStateMachine?.ResetEntrapment();
             beatStateMachine?.ResetOtherHome();
             beatStateMachine?.ResetLure();
+            beatStateMachine?.ResetHijack();
             beatStateMachine?.FinishHomeDoorDeath();
             StartRunFromBeginning();
             RestoreDeathAudio();
@@ -381,6 +383,7 @@ public class RunManager : MonoBehaviour
         beatStateMachine?.ResetEntrapment();
         beatStateMachine?.ResetOtherHome();
         beatStateMachine?.ResetLure();
+        beatStateMachine?.ResetHijack();
 
         if (nightJourney != null)
         {

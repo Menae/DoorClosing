@@ -176,7 +176,6 @@ namespace GraduationProject.Tests
                 }
 
                 yield return FinishEncounter();
-                yield return WaitState("Travelling");
                 Assert.That(StoryInt(story, "CurrentRide"), Is.EqualTo(2));
                 if (!retryAfterDeath) yield return VerifyExhibitionRideFloors(floor, 8);
                 yield return WaitState("Arrived");

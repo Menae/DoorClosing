@@ -28,6 +28,7 @@ public sealed class CabinPowerPresentation : MonoBehaviour
     private Light[] brakeLights;
     private bool[] brakeLightEnabled;
     private bool brakeBlackout;
+    private bool holdForDeathFade;
 
     internal void SetBrakeBlackout(bool dark)
     {
@@ -101,15 +102,21 @@ public sealed class CabinPowerPresentation : MonoBehaviour
         if (cabinLight != null) originalIntensity = pulsing ? restingIntensity : cabinLight.intensity;
     }
     internal void Reveal(HijackAnomaly source) { if (source == owner) target = revealedBrightness; }
+    internal void HoldForDeathFade(HijackAnomaly source)
+    {
+        if (source == owner) holdForDeathFade = true;
+    }
     internal void Restore(HijackAnomaly source)
     {
         if (owner == null || source != owner) return;
         if (cabinLight != null) cabinLight.intensity = originalIntensity;
         if (pulsing) restingIntensity = originalIntensity;
         owner = null; scale = target = 1;
+        holdForDeathFade = false;
     }
     private void Update()
     {
+        if (holdForDeathFade) return;
         if (owner != null)
             scale = Mathf.MoveTowards(scale, target, Time.deltaTime / Mathf.Max(.1f, fadeSeconds));
         if (!pulsing)

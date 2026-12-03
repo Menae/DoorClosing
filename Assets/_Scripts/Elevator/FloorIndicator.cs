@@ -18,6 +18,8 @@ public class FloorIndicator : MonoBehaviour
     [SerializeField, Min(1)] private int flickerCount = 4;
     [SerializeField, Min(0.01f)] private float flickerIntervalSeconds = 0.06f;
 
+    private static readonly string[] RecoveryGlyphs = { "8?", "##", "E8", "88", "-8" };
+
     private Coroutine driftRoutine;
     private Coroutine flickerRoutine;
     private int displayedFloor;
@@ -114,6 +116,24 @@ public class FloorIndicator : MonoBehaviour
     internal void StartEntrapmentFlicker()
         => StartFlicker(untilStopped: true);
 
+    internal void StartRecoveryGlitch()
+    {
+        SetEntrapmentDisplay(true);
+        flickerRoutine = StartCoroutine(RecoveryGlitch());
+    }
+
+    private IEnumerator RecoveryGlitch()
+    {
+        int frame = 0;
+        while (true)
+        {
+            SetDisplayText(RecoveryGlyphs[frame % RecoveryGlyphs.Length]);
+            SetDisplaysEnabled(frame % 4 != 3);
+            frame = (frame + 1) % 20;
+            yield return new WaitForSeconds(flickerIntervalSeconds);
+        }
+    }
+
     private void StartFlicker(bool untilStopped)
     {
         if (flickerRoutine != null)
@@ -174,14 +194,16 @@ public class FloorIndicator : MonoBehaviour
         catch (System.FormatException) { return displayedFloor.ToString(); }
     }
 
-    private void RefreshText()
+    private void RefreshText() => SetDisplayText(FormatFloor());
+
+    private void SetDisplayText(string text)
     {
         if (floorText != null)
         {
-            floorText.text = FormatFloor();
+            floorText.text = text;
         }
         foreach (var display in additionalDisplays)
-            if (display != null) display.text = FormatFloor();
+            if (display != null) display.text = text;
     }
 
     private void SetDisplaysEnabled(bool visible)

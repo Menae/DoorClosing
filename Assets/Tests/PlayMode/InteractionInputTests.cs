@@ -510,19 +510,25 @@ namespace GraduationProject.Tests
         public IEnumerator Hijack_EmergencyStopBeforeDeadline_PausesThenResumesTravel()
         {
             ConfigureHijack(0.4f, 0.2f);
-            GameAccess.Set(tuning, "doorHoldSeconds", 0.1f);
+            var (indicator, _) = AddHijackPresentation(.1f);
             yield return Diagnose();
+            yield return Until(() => ReadDisplayedFloor(indicator) > 8, "decisive runaway cue");
+            yield return null;
             Assert.That(Travelling, Is.True);
             yield return ClickAction("PressEmergencyStop");
             yield return Until(() => states.Contains("Resolve"), "hijack emergency stop");
             Assert.That(Travelling, Is.False, "Accepted emergency stop must pause travel");
-            yield return Until(() => outcomes.Contains("Correct"), "hijack travel resumes");
-            Assert.That(Travelling, Is.True);
+            float stoppedAt = Time.time;
+            yield return Until(() => Travelling, "hijack travel resumes");
+            Assert.That(Time.time - stoppedAt, Is.InRange(1.85f, 2.15f));
+            yield return Until(() => outcomes.Contains("Correct"), "recovery arrives");
+            Assert.That(Travelling, Is.False);
             Assert.That(commits, Is.EqualTo(new[] { "PressEmergencyStop" }));
         }
 
         private (Component indicator, AudioSource templateMotor) AddHijackPresentation(float driftInterval = .3f)
         {
+            if (UnityEngine.Object.FindFirstObjectByType<AudioListener>() == null) root.AddComponent<AudioListener>();
             GameAccess.Set(machine, "anomalyParent", root.transform);
             var indicator = root.AddComponent(GameAccess.Type("FloorIndicator"));
             GameAccess.Set(machine, "floorIndicator", indicator);
@@ -540,34 +546,38 @@ namespace GraduationProject.Tests
             var anomaly = template.AddComponent(GameAccess.Type("HijackAnomaly"));
             GameAccess.Set(anomaly, "motor", motor);
             GameAccess.Set(tuning, "怪異の階数上昇間隔", driftInterval);
+            GameAccess.Set(tuning, "speedMetresPerMinute", 390f);
+            GameAccess.Set(tuning, "rampSeconds", .3f);
             template.SetActive(true);
             GameAccess.Set(beat, "anomalyPrefab", template);
             return (indicator, motor);
         }
 
+        private static int ReadDisplayedFloor(Component indicator) =>
+            (int)CampaignSaveTests.Get(indicator, "CurrentDisplayedFloor");
+
         [UnityTest]
         public IEnumerator Hijack_EmergencyStop_AfterCueGetsFullDeadlineAndRestoresFloor()
         {
             ConfigureHijack(.2f, 1f);
-            GameAccess.Set(tuning, "doorHoldSeconds", 0.5f);
             var (indicator, motor) = AddHijackPresentation();
             yield return Diagnose();
             var activeMotor = root.GetComponentsInChildren<AudioSource>().Single(source => source != motor);
             Assert.That(activeMotor.isPlaying, Is.True, "Fixture must exercise the actual anomaly audio source");
             yield return ClickAction("PressEmergencyStop");
             Assert.That(commits, Is.Empty, "Stop is ignored while the displayed floor is still 8");
-            yield return Until(() => (int)CampaignSaveTests.Get(indicator, "CurrentDisplayedFloor") > 8, "first displayed floor above 8");
+            yield return Until(() => ReadDisplayedFloor(indicator) > 8, "first displayed floor above 8");
             yield return null;
             Assert.That(outcomes, Is.Empty, "Time waiting for the decisive cue is outside the deadline");
-            float stoppedAt = Time.time;
             yield return ClickAction("PressEmergencyStop");
             yield return Until(() => states.Contains("Resolve"), "emergency stop resolution");
             Assert.That(activeMotor == null || !activeMotor.isPlaying, Is.True,
                 "Anomaly motor must stop with the elevator, not continue through Resolve");
-            yield return Until(() => outcomes.Contains("Correct"), "travel resumes after stopped motor");
-            Assert.That(Time.time - stoppedAt, Is.LessThanOrEqualTo(1f));
-            Assert.That((int)CampaignSaveTests.Get(indicator, "CurrentDisplayedFloor"), Is.EqualTo(8));
-            Assert.That(Travelling, Is.True);
+            yield return Until(() => Travelling, "travel resumes after stopped motor");
+            Assert.That(outcomes, Does.Not.Contain("Correct"));
+            yield return Until(() => outcomes.Contains("Correct"), "recovery arrives");
+            Assert.That(ReadDisplayedFloor(indicator), Is.EqualTo(8));
+            Assert.That(Travelling, Is.False);
         }
 
         [UnityTest]
@@ -582,7 +592,7 @@ namespace GraduationProject.Tests
             Assert.That((int)CampaignSaveTests.Get(indicator, "CurrentDisplayedFloor"), Is.GreaterThan(8));
             yield return ClickAction("PressEmergencyStop");
             yield return Until(() => outcomes.Contains("GraceRecovered"), "hijack grace recovery");
-            Assert.That(Travelling, Is.True);
+            Assert.That(Travelling, Is.False);
             Assert.That((int)CampaignSaveTests.Get(indicator, "CurrentDisplayedFloor"), Is.EqualTo(8));
         }
 
