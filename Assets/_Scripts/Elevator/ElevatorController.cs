@@ -51,6 +51,17 @@ public class ElevatorController : MonoBehaviour
     private float brakeShakeStarted;
     private bool brakeShakeActive;
     private AudioClip brakeImpact, ceilingDescent, ceilingImpact;
+    private AudioClip unnecessaryStopImpact, rejectedPress;
+    private AudioSource stopAudio;
+    private Interactable litCloseButton;
+
+    internal void LightCloseButton(Interactable button)
+    {
+        if (button == litCloseButton) return;
+        if (litCloseButton != null) litCloseButton.SetPressLamp(false);
+        litCloseButton = button;
+        if (litCloseButton != null) litCloseButton.SetPressLamp(true);
+    }
 
     internal void SetOverloadDrop(float offset)
     {
@@ -101,11 +112,45 @@ public class ElevatorController : MonoBehaviour
         if (doorAudioSource != null) doorAudioSource.PlayOneShot(ceilingImpact, .52f);
     }
 
+    internal void PlayRejectedPress()
+    {
+        if (doorAudioSource == null) return;
+        rejectedPress ??= GeneratedTone.CreateRejectedPress();
+        StopFeedback().PlayOneShot(rejectedPress, .6f);
+    }
+
+    internal float PlayUnnecessaryStopImpact()
+    {
+        const float seconds = .24f;
+        brakeShakeStarted = Time.time;
+        brakeShakeActive = true;
+        if (doorAudioSource != null)
+        {
+            unnecessaryStopImpact ??= GeneratedTone.CreateEntrapmentImpact("Abrupt drive stop", seconds, .008f, 59f, .048f);
+            StopFeedback().PlayOneShot(unnecessaryStopImpact, .85f);
+        }
+        return seconds;
+    }
+
+    private AudioSource StopFeedback()
+    {
+        if (stopAudio != null) return stopAudio;
+        var sound = new GameObject("通常走行の停止音");
+        sound.transform.SetParent(doorAudioSource.transform, false);
+        stopAudio = sound.AddComponent<AudioSource>();
+        stopAudio.playOnAwake = false;
+        stopAudio.spatialBlend = doorAudioSource.spatialBlend;
+        stopAudio.volume = .18f;
+        return stopAudio;
+    }
+
     private void OnDestroy()
     {
         if (brakeImpact != null) Destroy(brakeImpact);
         if (ceilingDescent != null) Destroy(ceilingDescent);
         if (ceilingImpact != null) Destroy(ceilingImpact);
+        if (unnecessaryStopImpact != null) Destroy(unnecessaryStopImpact);
+        if (rejectedPress != null) Destroy(rejectedPress);
     }
 
     private void Update()
@@ -172,6 +217,7 @@ public class ElevatorController : MonoBehaviour
 
     public void SetTravelling(bool travelling)
     {
+        if (travelling) LightCloseButton(null);
         if (isTravelling == travelling)
         {
             return;
@@ -209,7 +255,7 @@ public class ElevatorController : MonoBehaviour
     }
     internal float EntrapmentBrakeScale => travelShakeScale;
 
-    internal void StopForEntrapment()
+    internal void StopDriveImmediately()
     {
         SetTravelling(false);
         driveEnvelope = 0f;
@@ -230,10 +276,12 @@ public class ElevatorController : MonoBehaviour
 
     public void ResetDoorsClosed()
     {
+        LightCloseButton(null);
         DestinationSelected = false;
         if (doorAudioSource != null) doorAudioSource.Stop();
         if (arrivalAudioSource != null) arrivalAudioSource.Stop();
         if (travelLoopAudioSource != null) travelLoopAudioSource.Stop();
+        if (stopAudio != null) stopAudio.Stop();
         driveEnvelope = 0f;
         if (doorRoutine != null)
         {
@@ -264,6 +312,7 @@ public class ElevatorController : MonoBehaviour
     {
         float duration = slideSeconds ?? tuning?.DoorSlideSeconds ?? 1f;
         bool closing = targetOpenAmount < 1f;
+        if (!closing) LightCloseButton(null);
         Vector3 leftStart = leftDoor != null ? leftDoor.localPosition : Vector3.zero;
         Vector3 rightStart = rightDoor != null ? rightDoor.localPosition : Vector3.zero;
         Vector3 leftTarget = Vector3.Lerp(leftDoorClosedLocalPosition, leftDoorClosedLocalPosition + leftDoorOpenLocalOffset, targetOpenAmount);

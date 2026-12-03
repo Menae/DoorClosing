@@ -14,6 +14,8 @@ namespace GraduationProject.Tests
         private Component journey, elevator, target, tuning;
         private CharacterController body;
         private BoxCollider safety;
+        private Renderer buttonRim;
+        private Material unlitRim;
         private Mouse mouse;
         private float savedTimeScale;
         private static readonly Vector3 Origin = new Vector3(500, 500, 500);
@@ -51,6 +53,11 @@ namespace GraduationProject.Tests
             var button = new GameObject("Button", typeof(BoxCollider)); button.transform.SetParent(root.transform); button.transform.position = Origin + Vector3.forward;
             button.transform.localScale = Vector3.one * 0.25f;
             target = button.AddComponent(GameAccess.Type("Interactable"));
+            buttonRim = button.AddComponent<MeshRenderer>();
+            unlitRim = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            buttonRim.sharedMaterial = unlitRim;
+            GameAccess.Set(target, "pressLampRim", buttonRim);
+            GameAccess.Set(target, "highlightOnHover", false);
             var raycaster = root.AddComponent(GameAccess.Type("InteractionRaycaster"));
             GameAccess.Set(raycaster, "playerCamera", camera); GameAccess.Set(raycaster, "normalJourney", journey); GameAccess.Set(raycaster, "interactableLayers", (LayerMask)1);
             root.SetActive(true); Physics.SyncTransforms();
@@ -58,7 +65,12 @@ namespace GraduationProject.Tests
 
         public override void TearDown()
         {
-            try { if (root != null) Object.DestroyImmediate(root); Time.timeScale = savedTimeScale; }
+            try
+            {
+                if (root != null) Object.DestroyImmediate(root);
+                if (unlitRim != null) Object.DestroyImmediate(unlitRim);
+                Time.timeScale = savedTimeScale;
+            }
             finally { base.TearDown(); }
         }
 
@@ -75,6 +87,8 @@ namespace GraduationProject.Tests
             Press(mouse.leftButton, queueEventOnly: true); yield return null;
             Release(mouse.leftButton, queueEventOnly: true); yield return null;
         }
+
+        private bool CloseLit => buttonRim.sharedMaterial != unlitRim;
 
         private void MoveBody(Vector3 position)
         {
@@ -96,12 +110,14 @@ namespace GraduationProject.Tests
         {
             yield return Board();
             yield return Click("PressClose");
+            Assert.That(CloseLit, Is.True, "The lamp survives release during door closing.");
             yield return new WaitForSeconds(1.2f);
             bool DoorOpen() => (bool)elevator.GetType().GetProperty("IsDoorOpen").GetValue(elevator);
             bool Moving() => (bool)elevator.GetType().GetProperty("IsTravelling").GetValue(elevator);
             Assert.That(State, Is.EqualTo("Boarding"));
             Assert.That(DoorOpen(), Is.False, "No destination: remain closed instead of reopening automatically");
             Assert.That(Moving(), Is.False);
+            Assert.That(CloseLit, Is.False, "Closing without departure clears the lamp.");
             Assert.That((bool)elevator.GetType().GetProperty("DestinationSelected").GetValue(elevator), Is.False);
             yield return Click("PressClose"); yield return Click("PressFloor", 7); yield return Click("PressEmergencyStop");
             yield return new WaitForSeconds(.5f);
@@ -149,31 +165,37 @@ namespace GraduationProject.Tests
         }
 
 #if UNITY_EDITOR
-        [UnityTest]
-        public IEnumerator TrueEighthFloor_PartialBoardingClose_ReopensWithoutExtensionOrCue()
+        private Component ConfigureCampaign()
         {
-            // Keep the campaign arrival and panel path while using a one-ride fixture.
             var campaign = root.AddComponent(GameAccess.Type("HomecomingCampaign"));
             using (var settings = new UnityEditor.SerializedObject(campaign))
             {
                 var night = settings.FindProperty("nights").GetArrayElementAtIndex(1);
                 night.FindPropertyRelative("homeRideRange").vector2IntValue = Vector2Int.one;
-                var lure = UnityEditor.AssetDatabase.LoadMainAssetAtPath("Assets/Data/lure.asset");
+                var variants = new[] { "lure", "lure_blackout", "provocation" };
                 foreach (string bankName in new[] { "firstNight", "secondNight" })
                 {
                     var bank = settings.FindProperty(bankName);
-                    bank.arraySize = 1;
-                    bank.GetArrayElementAtIndex(0).objectReferenceValue = lure;
+                    bank.arraySize = variants.Length;
+                    for (int i = 0; i < variants.Length; i++)
+                        bank.GetArrayElementAtIndex(i).objectReferenceValue =
+                            UnityEditor.AssetDatabase.LoadMainAssetAtPath("Assets/Data/" + variants[i] + ".asset");
                 }
                 settings.ApplyModifiedPropertiesWithoutUndo();
             }
-            CampaignSaveTests.Call(campaign, "RestoreNight", 1);
             var run = root.AddComponent(GameAccess.Type("RunManager"));
             GameAccess.Set(run, "startRunOnStart", false);
             GameAccess.Set(journey, "encounterRun", run);
             GameAccess.Set(journey, "campaign", campaign);
-            GameAccess.Set(journey, "routeThroughEncounterRun", true);
+            return campaign;
+        }
 
+        [UnityTest]
+        public IEnumerator TrueEighthFloor_PartialBoardingClose_ReopensWithoutExtensionOrCue()
+        {
+            var campaign = ConfigureCampaign();
+            CampaignSaveTests.Call(campaign, "RestoreNight", 1);
+            GameAccess.Set(journey, "routeThroughEncounterRun", true);
             var feedback = root.AddComponent(GameAccess.Type("CabinPowerPresentation"));
             var lamp = root.AddComponent<Light>();
             var sound = root.AddComponent<AudioSource>();
@@ -199,11 +221,125 @@ namespace GraduationProject.Tests
             yield return Until(() => State == "Arrived", "door reopens to the same arrival");
             Assert.That(CampaignSaveTests.Get(elevator, "IsDoorOpen"), Is.True);
             Assert.That(CampaignSaveTests.Get(elevator, "LastCloseObstructed"), Is.True);
+            Assert.That(CloseLit, Is.False);
             Assert.That(CampaignSaveTests.Get(campaign, "HomeRide"), Is.EqualTo(homeRide));
             Assert.That(CampaignSaveTests.Get(campaign, "CurrentRide"), Is.EqualTo(currentRide));
             Assert.That(CampaignSaveTests.Field<bool>(feedback, "pulsing"), Is.False);
             Assert.That(lamp.intensity, Is.EqualTo(originalIntensity));
             Assert.That(sound.isPlaying, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator TrueEighthFloor_CloseLampStaysLitAfterReleaseUntilActualDeparture()
+        {
+            var campaign = ConfigureCampaign();
+            CampaignSaveTests.Call(campaign, "RestoreNight", 1);
+            GameAccess.Set(journey, "routeThroughEncounterRun", true);
+            GameAccess.Set(tuning, "doorSlideSeconds", .25f);
+            yield return Board();
+            yield return Click("PressFloor", 8);
+            yield return Until(() => State == "Arrived", "true eighth floor");
+            yield return null;
+            yield return Click("PressClose");
+            Assert.That(CloseLit, Is.True);
+            yield return Until(() =>
+            {
+                if ((bool)CampaignSaveTests.Get(elevator, "IsTravelling")) return true;
+                Assert.That(CloseLit, Is.True);
+                return false;
+            }, "closing finishes and the car departs");
+            Assert.That(State, Is.EqualTo("Travelling"));
+            Assert.That(CloseLit, Is.False);
+            Assert.That(CampaignSaveTests.Get(campaign, "HomeRide"), Is.EqualTo(3));
+        }
+
+        [UnityTest]
+        public IEnumerator TrueEighthFloor_EmergencyButtonBuzzesAndKeepsTheCarAtTheLanding()
+        {
+            var campaign = ConfigureCampaign();
+            CampaignSaveTests.Call(campaign, "RestoreNight", 1);
+            GameAccess.Set(journey, "routeThroughEncounterRun", true);
+            var doorAudio = root.AddComponent<AudioSource>();
+            doorAudio.playOnAwake = false;
+            GameAccess.Set(elevator, "doorAudioSource", doorAudio);
+            yield return Board();
+            yield return Click("PressFloor", 8);
+            yield return Until(() => State == "Arrived", "true eighth floor");
+            yield return null;
+            yield return Click("PressEmergencyStop");
+            Assert.That(CampaignSaveTests.Field<AudioClip>(elevator, "rejectedPress").name, Is.EqualTo("Rejected button"));
+            Assert.That(CampaignSaveTests.Get(campaign, "HomeRide"), Is.EqualTo(2));
+            Assert.That(CampaignSaveTests.Get(elevator, "IsDoorOpen"), Is.True);
+            Assert.That(State, Is.EqualTo("Arrived"));
+        }
+
+        [UnityTest]
+        public IEnumerator EmergencyStop_FourthAcrossNightsHasTimedSilenceAndFifthIsOrdinary()
+        {
+            var campaign = ConfigureCampaign();
+            var feedback = root.AddComponent(GameAccess.Type("CabinPowerPresentation"));
+            var lamp = root.AddComponent<Light>();
+            var motor = root.AddComponent<AudioSource>();
+            motor.playOnAwake = false;
+            GameAccess.Set(elevator, "doorAudioSource", motor);
+            GameAccess.Set(feedback, "cabinLight", lamp);
+            GameAccess.Set(journey, "panelFeedback", feedback);
+            GameAccess.Set(tuning, "speedMetresPerMinute", 450f);
+
+            yield return StartRide();
+            for (int press = 1; press <= 3; press++)
+            {
+                yield return Click("PressEmergencyStop");
+                Assert.That(Stops, Is.EqualTo(press));
+                Assert.That(State, Is.EqualTo("EmergencyStopped"));
+                Assert.That(CampaignSaveTests.Get(campaign, "HomeRide"), Is.EqualTo(1));
+                Assert.That(CampaignSaveTests.Field<AudioClip>(elevator, "rejectedPress").name, Is.EqualTo("Rejected button"));
+                Assert.That(CampaignSaveTests.Field<AudioClip>(elevator, "unnecessaryStopImpact"), Is.Null);
+                yield return Until(() => State == "Travelling", "ordinary stop resumes");
+                yield return null;
+            }
+
+            CampaignSaveTests.Call(campaign, "RestoreNight", 1);
+            GameAccess.Set(journey, "routeThroughEncounterRun", true);
+            CampaignSaveTests.Call(journey, "RestartNightAtEntrance");
+            yield return StartRide();
+            float stoppedAt = Time.time;
+            yield return Click("PressEmergencyStop");
+            var position = (float)CampaignSaveTests.Get(elevator, "TravelPosition");
+            Assert.That(Stops, Is.EqualTo(4));
+            Assert.That(State, Is.EqualTo("EmergencyStopped"));
+            Assert.That(lamp.enabled, Is.False);
+            Assert.That(CampaignSaveTests.Get(campaign, "HomeRide"), Is.EqualTo(2));
+            Assert.That(CampaignSaveTests.Field<AudioClip>(elevator, "unnecessaryStopImpact").name, Is.EqualTo("Abrupt drive stop"));
+            bool Silent() => (bool)CampaignSaveTests.Get(journey, "EmergencyStopSilent");
+            yield return Until(Silent, "silence after the impact");
+            float silentAt = Time.time;
+            yield return Until(() => !Silent(), "silence ends");
+            Assert.That(Time.time - silentAt, Is.EqualTo(2f).Within(.2f));
+            float restoredAt = Time.time;
+            Assert.That(lamp.enabled, Is.True);
+            Assert.That(State, Is.EqualTo("EmergencyStopped"));
+            Assert.That(CampaignSaveTests.Get(elevator, "TravelPosition"), Is.EqualTo(position));
+            yield return Until(() => State == "Travelling", "long stop resumes");
+            Assert.That(Time.time - restoredAt, Is.EqualTo(1f).Within(.2f));
+            Assert.That(Time.time - stoppedAt, Is.EqualTo(3.24f).Within(.25f));
+
+            yield return null;
+            yield return Click("PressEmergencyStop");
+            Assert.That(Stops, Is.EqualTo(5));
+            Assert.That(State, Is.EqualTo("EmergencyStopped"));
+            Assert.That(CampaignSaveTests.Field<float>(journey, "stopRemaining"), Is.LessThanOrEqualTo(.3f));
+            Assert.That(Silent(), Is.False);
+            Assert.That(CampaignSaveTests.Get(campaign, "HomeRide"), Is.EqualTo(3));
+            yield return Until(() => State == "Travelling", "fifth stop resumes normally");
+
+            IEnumerator StartRide()
+            {
+                yield return Board();
+                yield return Click("PressFloor", 8);
+                yield return Until(() => State == "Travelling", "start a normal ride");
+                yield return null;
+            }
         }
 #endif
 

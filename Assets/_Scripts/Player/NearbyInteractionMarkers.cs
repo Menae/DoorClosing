@@ -20,7 +20,6 @@ public sealed class NearbyInteractionMarkers : MonoBehaviour
         public Interactable target;
         public Collider collider;
         public TMP_Text mark;
-        public Transform keypad;
         public bool compact;
         public float alpha, focus;
     }
@@ -36,32 +35,26 @@ public sealed class NearbyInteractionMarkers : MonoBehaviour
         var scaler = canvasObject.GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920, 1080); scaler.matchWidthOrHeight = 1;
-        var keypads = new HashSet<Transform>();
         foreach (var root in gameObject.scene.GetRootGameObjects())
         foreach (var target in root.GetComponentsInChildren<Interactable>(true))
         {
             if (target.ActionType == PlayerAction.PressCall) continue;
             if (target.ActionType == PlayerAction.PressFloor && target.FloorNumber != 8) continue;
+            if (target.SoundOnly) continue;
             var collider = target.GetComponent<Collider>();
             if (collider == null) continue;
-            Transform keypad = null;
-            if (target.TryGetComponent<EntranceControl>(out var control) && control.IsKey)
-            {
-                keypad = target.transform.parent;
-                if (!keypads.Add(keypad)) continue;
-            }
             var mark = new GameObject(target.name + "_▲", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TMP_Text>();
             mark.transform.SetParent(canvas.transform, false); mark.font = font; mark.text = "▲";
             mark.fontSize = size; mark.alignment = TextAlignmentOptions.Center; mark.raycastTarget = false;
-            mark.outlineColor = new Color32(12, 15, 16, 230); mark.outlineWidth = .18f;
+            mark.outlineColor = new Color32(12, 15, 16, 255); mark.outlineWidth = .27f;
             mark.rectTransform.sizeDelta = new Vector2(48, 48); mark.gameObject.SetActive(false);
-            marks.Add(new Marker { target = target, collider = collider, mark = mark, keypad = keypad,
-                compact = target.TryGetComponent<EntranceControl>(out var entry) && !entry.IsKey });
+            marks.Add(new Marker { target = target, collider = collider, mark = mark,
+                compact = target.TryGetComponent<EntranceControl>(out var entry) && entry.IsMailbox });
         }
     }
     private void LateUpdate()
     {
-        bool canShow = !DemoSession.BlocksGameplay;
+        bool canShow = !DemoSession.BlocksGameplay && !raycaster.EmergencyBlackout;
         foreach (var item in marks)
         {
             bool visible = canShow && item.target != null && item.target.isActiveAndEnabled &&
@@ -78,12 +71,10 @@ public sealed class NearbyInteractionMarkers : MonoBehaviour
                         direction.magnitude + .1f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
                     hit.collider.GetComponentInParent<Interactable>() == item.target;
             }
-            bool focused = raycaster.CurrentTarget != null && (raycaster.CurrentTarget == item.target ||
-                (item.keypad != null && raycaster.CurrentTarget.transform.parent == item.keypad));
+            bool focused = raycaster.CurrentTarget == item.target;
             // Pin to the physical object, never smooth camera tracking (which creates screen-space lag).
             if (visible && anchor == null)
-                point = item.keypad != null ? item.keypad.TransformPoint(new Vector3(0, .49f, -.05f)) :
-                    point + Vector3.up * (item.compact ? 0 : item.collider.bounds.extents.y);
+                point += Vector3.up * (item.compact ? 0 : item.collider.bounds.extents.y);
             Vector3 screen = visible ? view.WorldToScreenPoint(point) : Vector3.zero;
             visible &= screen.z > 0 && screen.x >= 0 && screen.x <= Screen.width && screen.y >= 0 && screen.y <= Screen.height;
             // Occlusion, menus and disabled targets hide immediately; proximity/availability fade out.
@@ -96,9 +87,9 @@ public sealed class NearbyInteractionMarkers : MonoBehaviour
             RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, screen, null, out var local);
             float bob = Mathf.Sin(Time.time * Mathf.PI * 2 / Mathf.Max(.1f, floatPeriod)) * floatPixels;
             item.mark.rectTransform.anchoredPosition = local + new Vector2(0, (item.compact ? size * .55f : size + 3) + bob * (1 - item.focus * .7f));
-            item.mark.fontSize = size;
+            item.mark.fontSize = size * 1.22f;
             item.mark.transform.localScale = Vector3.one * Mathf.Lerp(1, focusScale, Mathf.SmoothStep(0, 1, item.focus));
-            var color = Color.Lerp(new Color(.93f, .94f, .90f, .68f), new Color(1, .94f, .78f, 1), item.focus);
+            var color = Color.Lerp(new Color(.93f, .94f, .90f, .84f), new Color(1, .94f, .78f, 1), item.focus);
             color.a *= Mathf.SmoothStep(0, 1, item.alpha); item.mark.color = color;
         }
     }

@@ -40,7 +40,7 @@ namespace GraduationProject.EditorTools
             var settings = campaignData.FindProperty("exhibition").objectReferenceValue as HomecomingExhibition;
             if (settings == null || sessionData.FindProperty("exhibitionNotice").objectReferenceValue == null)
                 throw new InvalidOperationException("The exhibition settings and lobby notice must be linked.");
-            foreach (var field in new[] { "exhibitionEntrance", "exhibitionMailboxLight", "exhibitionCallLight", "exhibitionHomeLight" })
+            foreach (var field in new[] { "exhibitionEntrance", "exhibitionCallLight", "exhibitionHomeLight" })
                 if (sessionData.FindProperty(field).objectReferenceValue == null)
                     throw new InvalidOperationException("Missing exhibition guidance reference: " + field);
             settings.Draw(new System.Random(0));
@@ -95,13 +95,9 @@ namespace GraduationProject.EditorTools
 
             var sceneObjects = scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<Transform>(true)).ToArray();
             var entrance = sceneObjects.Select(t => t.GetComponent<EntranceAccessController>()).Single(c => c != null);
-            var mail = sceneObjects.Single(t => t.name == "805_郵便受け").parent;
             var call = sceneObjects.Single(t => t.name == "CallLegend");
             var home = sceneObjects.Single(t => t.name == "NumberPlate805");
             Link(session, "exhibitionEntrance", entrance);
-            var mailboxTarget = mail.Find("投函口").position + new Vector3(0f, -.025f, -.015f);
-            LinkHintLight(session, "exhibitionMailboxLight", mail, mailboxTarget + new Vector3(.26f, -.035f, -.035f),
-                .58f, .42f, mailboxTarget, 38f);
             LinkHintLight(session, "exhibitionCallLight", call, call.position + Vector3.back * .105f, .19f, .4f);
             LinkHintLight(session, "exhibitionHomeLight", home, home.position + new Vector3(0f, .07f, .34f),
                 .84f, .46f, home.position, 78f);
@@ -117,7 +113,7 @@ namespace GraduationProject.EditorTools
             }
             var copy = group.GetComponent<GameTextCollection>();
             copy.Add("exhibition.night.objective", "夜の区切りに表示する目的", "自宅がある8階に辿り着き、無事に帰宅してください。");
-            copy.Add("exhibition.hint.keypad", "操作盤の手がかり", "部屋番号を入力");
+            copy.Add("exhibition.hint.keypad", "操作盤の手がかり", "触れる");
             copy.Add("exhibition.owner.quitPrompt", "持ち主の終了確認", "本当に終了しますか？");
             copy.Add("exhibition.owner.quitConfirm", "持ち主の終了確認ボタン", "終了する");
             copy.Add("exhibition.clear.heading", "クリア画面の見出し", "クリア！");

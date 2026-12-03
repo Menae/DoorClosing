@@ -108,7 +108,7 @@ namespace GraduationProject.EditorTools
 
             // The shared call button, legend and input collider remain in front of this face.
             var station = NewGroup(root, "HallCallStation");
-            station.localPosition = new Vector3(1.25f, 1.55f, 1.833f);
+            station.localPosition = new Vector3(.72f, 1.15f, 1.833f);
             Box(station, "FlushBox", new Vector3(0, 0, .032f), new Vector3(.161f, .353f, .062f), m.Enamel);
             Box(station, "Gasket", new Vector3(0, 0, .0018f), new Vector3(.169f, .361f, .0025f), m.Graphite);
             Box(station, "Faceplate", Vector3.zero, new Vector3(.164f, .356f, .0023f), m.Satin);

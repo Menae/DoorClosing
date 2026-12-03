@@ -6,10 +6,8 @@ public sealed class EntranceAuthoringEditor : Editor
 {
     public override void OnInspectorGUI()
     {
-        EditorGUILayout.HelpBox("805の郵便受けを調べる → 番号を入力 → 自動扉が開く。表示文は「テキスト編集 → 09_入口・ポスト・オートロック」で編集できます。", MessageType.Info);
+        EditorGUILayout.HelpBox("操作盤に触れると操作音が鳴り、自動扉が開きます。805の郵便受けは任意で開けられます。", MessageType.Info);
         serializedObject.Update();
-        EditorGUILayout.PropertyField(serializedObject.FindProperty("roomNumber"), new GUIContent("解錠する部屋番号"));
-        EditorGUILayout.HelpBox("番号判定とポストの表記は別です。変更時は表記も揃えてください。", MessageType.None);
         EditorGUILayout.PropertyField(serializedObject.FindProperty("doorSeconds"), new GUIContent("自動扉の開く時間（秒）"));
         EditorGUILayout.PropertyField(serializedObject.FindProperty("doorTravel"), new GUIContent("片側の移動量（m）"));
         EditorGUILayout.PropertyField(serializedObject.FindProperty("keyVolume"), new GUIContent("キー操作音量"));

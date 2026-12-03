@@ -25,12 +25,12 @@ namespace GraduationProject.EditorTools
             var v = ApartmentVisualPass.Group(b, "RealismDetails");
             var call=b.Find("Call");
             call.localScale=new Vector3(.08f/.35f,.08f/.3f,.018f/.08f);
-            call.position=new Vector3(1.25f,1.5f,1.82f);
+            call.position=new Vector3(.72f,1.1f,1.82f);
             call.GetComponentInChildren<TMP_Text>(true).gameObject.SetActive(false);
-            ApartmentVisualPass.Box(v,"CallPlate",new Vector3(1.25f,1.55f,1.844f),new Vector3(.15f,.34f,.022f),steel);
-            ApartmentVisualPass.Box(v,"CallRim",new Vector3(1.25f,1.5f,1.833f),new Vector3(.092f,.092f,.014f),steel);
-            Text(v,"CallLegend","△",1.25f,1.5f,1.809f,.075f,.075f,.47f,new Color(.96f,.96f,.9f));
-            Text(v,"CallCaption","呼 出",1.25f,1.655f,1.831f,.13f,.038f,.24f,Color.black);
+            ApartmentVisualPass.Box(v,"CallPlate",new Vector3(.72f,1.15f,1.844f),new Vector3(.15f,.34f,.022f),steel);
+            ApartmentVisualPass.Box(v,"CallRim",new Vector3(.72f,1.1f,1.833f),new Vector3(.092f,.092f,.014f),steel);
+            Text(v,"CallLegend","△",.72f,1.1f,1.809f,.075f,.075f,.47f,new Color(.96f,.96f,.9f));
+            Text(v,"CallCaption","呼 出",.72f,1.255f,1.831f,.13f,.038f,.24f,Color.black);
             var callSettings=new SerializedObject(call.GetComponent<Interactable>());
             callSettings.FindProperty("hoverColor").colorValue=new Color(.12f,.24f,.17f);
             callSettings.FindProperty("hoverEmissionIntensity").floatValue=.25f;
@@ -127,11 +127,6 @@ namespace GraduationProject.EditorTools
                 lamp.type=LightType.Point;lamp.range=1.5f;lamp.intensity=.65f;
                 lamp.color=new Color(1f,.96f,.85f);lamp.shadows=LightShadows.None;
             }
-            var sticker=Panel(cabin,"DoorCaution",Vector3.zero,0);
-            Box(sticker,"Paper",0,1.56f,0,.15f,.18f,.003f,paper);
-            Text(sticker,"Heading","扉にご注意",0,1.613f,-.004f,.14f,.035f,.24f,new Color(.6f,.02f,.015f));
-            Text(sticker,"Body","指を挟まない\nように",0,1.53f,-.004f,.14f,.08f,.20f,Color.black);
-            Finish(sticker,new Vector3(-1.23f,0,2.14f),180);
         }
 
         private static void Sheet(Transform parent,string id,string name,Vector3 position,string heading,string body)

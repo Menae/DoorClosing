@@ -114,7 +114,11 @@ public partial class BeatStateMachine : MonoBehaviour
         });
     }
 
-    public void SubmitAction(PlayerAction action, int floorNumber = -1)
+    public void SubmitAction(PlayerAction action, int floorNumber = -1) => ApplyAction(action, floorNumber, null);
+
+    internal void SubmitInteraction(Interactable target) => ApplyAction(target.ActionType, target.FloorNumber, target);
+
+    private void ApplyAction(PlayerAction action, int floorNumber, Interactable button)
     {
         if (HomeDoorDeathActive) return;
         if (action == PlayerAction.TouchHomeDoor && beatRoutine != null && currentAnomaly is LureAnomaly &&
@@ -132,7 +136,7 @@ public partial class BeatStateMachine : MonoBehaviour
         }
         if (overloadActive)
         {
-            SubmitOverloadAction(action);
+            SubmitOverloadAction(action, button);
             return;
         }
 
@@ -149,6 +153,7 @@ public partial class BeatStateMachine : MonoBehaviour
 
         pendingAction = new SubmittedAction(action, floorNumber);
         hasPendingAction = true;
+        if (action == PlayerAction.PressClose) elevatorController?.LightCloseButton(button);
         if (action == PlayerAction.PressCall && currentBeat.Category != AnomalyCategory.Entrapment)
             panelFeedback?.PlayCall();
     }

@@ -6,6 +6,8 @@ using UnityEngine.UI;
 // The introduction's normal journey. Encounter/night sequencing remains owned by RunManager.
 public class NormalJourneyController : MonoBehaviour
 {
+    private const float StopSilenceSeconds = 2f;
+    private const float StopRestartDelay = 1f;
     public enum JourneyState { WaitingForCall, Boarding, Closing, Travelling, EmergencyStopped, Arrived, Complete }
 
     [SerializeField] private ElevatorController elevator;
@@ -41,6 +43,9 @@ public class NormalJourneyController : MonoBehaviour
     internal bool EncounterMotionComplete => travelRemaining <= 0f;
     private int travelStartFloor, travelEndFloor;
     private float stopRemaining;
+    private bool specialEmergencyStop, emergencyBlackout;
+    internal bool EmergencyBlackout => emergencyBlackout;
+    internal bool EmergencyStopSilent { get; private set; }
     private bool homePresented;
     private Vector3 nightStartPosition;
     private Quaternion nightStartRotation;
@@ -96,6 +101,11 @@ public class NormalJourneyController : MonoBehaviour
         if (State == JourneyState.EmergencyStopped)
         {
             stopRemaining -= Time.deltaTime;
+            if (specialEmergencyStop)
+                SetEmergencyStopSilence(stopRemaining <= StopSilenceSeconds + StopRestartDelay && stopRemaining > StopRestartDelay);
+            float revealAt = specialEmergencyStop ? StopRestartDelay : Mathf.Max(0f, (elevator.Tuning?.EmergencyStopSeconds ?? 1f) - .18f);
+            if (stopRemaining <= revealAt)
+                SetEmergencyBlackout(false);
             if (stopRemaining <= 0f)
             {
                 elevator.ResumeTravelAfterStop();
@@ -166,7 +176,11 @@ public class NormalJourneyController : MonoBehaviour
         }
     }
 
-    public void SubmitAction(PlayerAction action, int floorNumber = -1)
+    public void SubmitAction(PlayerAction action, int floorNumber = -1) => ApplyAction(action, floorNumber, null);
+
+    internal void SubmitInteraction(Interactable target) => ApplyAction(target.ActionType, target.FloorNumber, target);
+
+    private void ApplyAction(PlayerAction action, int floorNumber, Interactable button)
     {
         if (Time.frameCount == changedFrame || State == JourneyState.Complete || elevator == null || encounterRun?.Restarting == true) return;
         if (State == JourneyState.Travelling || State == JourneyState.EmergencyStopped)
@@ -189,8 +203,14 @@ public class NormalJourneyController : MonoBehaviour
             switch (response)
             {
                 case ResponseEvaluator.Response.KeepOpen: elevator.OpenDoors(); break;
-                case ResponseEvaluator.Response.RetryArrival: StartCoroutine(CloseAndReopen()); break;
-                case ResponseEvaluator.Response.Depart: StartCoroutine(DepartFromHome()); break;
+                case ResponseEvaluator.Response.RetryArrival:
+                    elevator.LightCloseButton(button);
+                    StartCoroutine(CloseAndReopen());
+                    break;
+                case ResponseEvaluator.Response.Depart:
+                    elevator.LightCloseButton(button);
+                    StartCoroutine(DepartFromHome());
+                    break;
                 case ResponseEvaluator.Response.Correct:
                     if (!IsBodyInside) CompleteHome();
                     break;
@@ -211,6 +231,7 @@ public class NormalJourneyController : MonoBehaviour
         }
         else if (action == PlayerAction.PressClose && State == JourneyState.Boarding)
         {
+            elevator.LightCloseButton(button);
             StartCoroutine(CloseWithoutDeparture());
         }
     }
@@ -220,18 +241,48 @@ public class NormalJourneyController : MonoBehaviour
         if (response == ResponseEvaluator.Response.Stop || response == ResponseEvaluator.Response.StopAndExtend)
         {
             AcceptedEmergencyStops++;
-            stopRemaining = elevator.Tuning?.EmergencyStopSeconds ?? 1f;
-            elevator.SetTravelling(false);
+            specialEmergencyStop = AcceptedEmergencyStops == 4;
+            SetEmergencyBlackout(true);
+            if (specialEmergencyStop)
+            {
+                elevator.StopDriveImmediately();
+                stopRemaining = elevator.PlayUnnecessaryStopImpact() + StopSilenceSeconds + StopRestartDelay;
+            }
+            else
+            {
+                elevator.SetTravelling(false);
+                stopRemaining = elevator.Tuning?.EmergencyStopSeconds ?? 1f;
+                elevator.PlayRejectedPress();
+            }
             ChangeState(JourneyState.EmergencyStopped);
         }
         if (response == ResponseEvaluator.Response.Ring || response == ResponseEvaluator.Response.RingAndExtend)
             panelFeedback?.PlayCall();
+        if (response == ResponseEvaluator.Response.Extend)
+            elevator.PlayRejectedPress();
         if (response == ResponseEvaluator.Response.StopAndExtend || response == ResponseEvaluator.Response.RingAndExtend ||
             response == ResponseEvaluator.Response.Extend)
         {
             campaign.ExtendReturn(1);
-            panelFeedback?.PlayPenalty(1);
+            if (response != ResponseEvaluator.Response.StopAndExtend) panelFeedback?.PlayPenalty(1);
         }
+    }
+
+    private void SetEmergencyBlackout(bool dark)
+    {
+        if (dark == emergencyBlackout) return;
+        emergencyBlackout = dark;
+        panelFeedback?.SetBrakeBlackout(dark);
+        if (fade == null) return;
+        fade.color = Color.black;
+        fade.gameObject.SetActive(dark);
+    }
+
+    private void SetEmergencyStopSilence(bool silent)
+    {
+        if (EmergencyStopSilent == silent) return;
+        EmergencyStopSilent = silent;
+        DemoSession.RefreshEmergencyStopAudio(this);
     }
 
     private void CompleteHome()
@@ -281,6 +332,8 @@ public class NormalJourneyController : MonoBehaviour
     public void RestartNightAtEntrance()
     {
         StopAllCoroutines();
+        SetEmergencyStopSilence(false);
+        SetEmergencyBlackout(false);
         encounterRun?.DiscardPreparedCampaignEncounter();
         enabled = true;
         homePresented = false;
@@ -397,6 +450,7 @@ public class NormalJourneyController : MonoBehaviour
         elevator.CloseDoors();
         // The elevator's existing safety sensor reopens an obstructed door.
         while (elevator.IsDoorMoving) yield return null;
+        elevator.LightCloseButton(null);
         ChangeState(JourneyState.Boarding);
     }
 

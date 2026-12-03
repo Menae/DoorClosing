@@ -139,7 +139,6 @@ namespace GraduationProject.EditorTools
             detail.Find("EntrancePanel").localPosition = new Vector3(.625f,0,2.116f);
             detail.Find("SideRightPanel").localPosition = new Vector3(.780f,0,2.85f);
             detail.Find("SideLeftPanel").localPosition = new Vector3(-.780f,0,2.85f);
-            detail.Find("DoorCaution").localPosition = new Vector3(-.625f,0,2.135f);
             foreach (var name in new[] {"Drive","Arrival","DoorDrive"})
                 detail.Find(name).localPosition = new Vector3(0,2.28f,2.85f);
             var elevator = UnityEngine.Object.FindFirstObjectByType<ElevatorController>();

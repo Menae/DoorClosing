@@ -160,6 +160,7 @@ namespace GraduationProject.EditorTools
 
         private static void DomeCamera(Transform camera, FinishMaterials m)
         {
+            camera.localScale = Vector3.one * .45f;
             Cylinder(camera, "MountingBase", new Vector3(0, -.010f, 0), Vector3.up, .148f, .021f, m.CeilingPaint);
             Cylinder(camera, "LockRing", new Vector3(0, -.023f, 0), Vector3.up, .139f, .010f, m.Gasket);
             Vector3 center = new Vector3(0, -.024f, 0);

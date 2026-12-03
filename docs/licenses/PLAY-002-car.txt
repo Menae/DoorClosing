@@ -1,0 +1,7 @@
+PLAY-002の入口・かご・外廊下の仮音素材（2026-12-04）
+
+操作盤の確認音は GeneratedTone.CreateEntranceAcknowledgement で短い正弦波を合成した。
+受け付けないボタンと不用意な非常停止は CreateRejectedPress の低い倍音を重ねた二拍のブザーを使う。
+鍵の掛かった鉄扉は CreateLockedDoorRattle で低音・金属の倍音と固定シードのノイズを三打に重ねた。
+4回目の停止音は CreateEntrapmentImpact で低い正弦波と固定シードの低域ノイズによる短い二打を合成した。
+Unity内でAudioClipを生成する。外部音源・外部サービスの使用なし。再生レベルは既存の扉と環境の音に合わせて下げた。

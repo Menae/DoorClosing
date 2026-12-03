@@ -156,7 +156,6 @@ namespace GraduationProject.EditorTools
             Box(v,"CapacityPlate",new Vector3(0,2.65f,4.963f),new Vector3(1.20f,.16f,.012f),steel);
             Label(v,"CabinCapacity","定員９名　積載６００kg",new Vector3(0,2.65f,4.951f),new Vector2(1.16f,.14f),.65f,Color.black);
             Label(v,"PanelCaption","行先階",new Vector3(-.25f,1.78f,4.935f),new Vector2(.45f,.11f),.65f,Color.black);
-            Notice(v,"CabinNotice","扉に注意\n<color=#292923><size=70%>指を挟まない\nように</size></color>",new Vector3(1.27f,1.75f,4.968f),new Vector2(.49f,.46f),.86f,new Color(.55f,.035f,.025f));
             foreach(var lamp in b.GetComponentsInChildren<Light>(true)) { lamp.intensity=2.2f; lamp.color=new Color(.94f,.96f,1); lamp.range=5; lamp.shadows=LightShadows.Soft; }
             var probeObject = Group(v,"CabinReflection").gameObject;
             var probe = probeObject.GetComponent<ReflectionProbe>();

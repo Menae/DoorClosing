@@ -121,6 +121,7 @@ public sealed partial class DemoSession : MonoBehaviour
             TickTitleOpening();
             return;
         }
+        TickIntroductionHint();
         if (exhibition != null && TickExhibition()) return;
         if (page == "Credits" && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         { FinishCredits(); return; }
@@ -184,7 +185,7 @@ public sealed partial class DemoSession : MonoBehaviour
         if (open) PersistSession();
         menuOpen = open; blockedFrame = Time.frameCount + 1;
         Time.timeScale = open ? 0 : oldTimeScale;
-        AudioListener.pause = open || oldAudioPause || run.SilencesDeathAudio;
+        AudioListener.pause = open || oldAudioPause || run.SilencesDeathAudio || journey.EmergencyStopSilent;
         overlay.SetActive(open);
         Cursor.lockState = open ? CursorLockMode.None : CursorLockMode.Locked;
         Cursor.visible = open;
@@ -200,8 +201,15 @@ public sealed partial class DemoSession : MonoBehaviour
     internal static bool AudioPauseAfterDeath(RunManager owner, bool previousPause)
     {
         if (instance == null) return previousPause;
-        return (instance.menuOpen && !instance.reloading) || instance.oldAudioPause ||
+        return (instance.menuOpen && !instance.reloading) || instance.oldAudioPause || instance.journey.EmergencyStopSilent ||
             (instance.run != owner && instance.run.SilencesDeathAudio);
+    }
+
+    internal static void RefreshEmergencyStopAudio(NormalJourneyController owner)
+    {
+        if (instance == null || instance.journey != owner) return;
+        AudioListener.pause = (instance.menuOpen && !instance.reloading) || instance.oldAudioPause ||
+            instance.run.SilencesDeathAudio || owner.EmergencyStopSilent;
     }
     private void Begin()
     {
@@ -226,7 +234,7 @@ public sealed partial class DemoSession : MonoBehaviour
     private void AfterIntroduction()
     {
         if (reloading || !introduction || transition) return;
-        if (exhibition != null) SetIntroductionHint(IntroductionHint.None);
+        SetIntroductionHint(IntroductionHint.None);
         if (exhibition != null && !campaign.HasFollowingNight) ShowExhibitionClear();
         else StartCoroutine(NextNight());
     }

@@ -373,7 +373,7 @@ namespace GraduationProject.Tests
                 {
                     yield return WaitUnscaled(1.5f);
                     Assert.That(VisibleIntroductionHint, Is.EqualTo("None"));
-                    Assert.That(HasExhibitionText("部屋番号を入力"), Is.False);
+                    Assert.That(HasExhibitionText("触れる"), Is.False);
                     var notice = CampaignSaveTests.Field<Component>(demo, "exhibitionNotice");
                     yield return CaptureNotice(CampaignSaveTests.Field<TMP_Text>(notice, "bodyView"), $"night-{night}-notice.png");
                 }
@@ -389,31 +389,16 @@ namespace GraduationProject.Tests
             }
         }
 
-        [UnityTest, Category(SlowCategory), Timeout(60000)]
-        public IEnumerator Exhibition_KeypadHintReturnsTwentySecondsAfterCancellingDigits_UseInputSystem()
+        [UnityTest]
+        public IEnumerator Exhibition_EntrancePanelOpensWithoutMailbox_UseInputSystem()
         {
-            const string prompt = "部屋番号を入力";
             SessionState.SetBool(ExhibitionPreviewKey, true);
             try
             {
                 yield return LoadPersistentScene();
                 yield return Ui("はじめる");
                 yield return Until(() => !Flag("IsTransitioning"), "exhibition introduction opens");
-                yield return WalkTo(new Vector3(-2.05f, .95f, Control("805_郵便受け").z));
-                yield return ClickAt(Control("805_郵便受け"));
-                yield return WalkTo(new Vector3(1.48f, .95f, -6.2f));
-                yield return Until(() => HasExhibitionText(prompt), "initial keypad hint", 21f);
-                yield return ClickAt(Control("EntranceKey_8"));
-                Assert.That(FindSceneText("入力番号").text, Is.EqualTo("8--"));
-                yield return ClickAt(Control("EntranceKey_C"));
-                Assert.That(FindSceneText("入力番号").text, Is.EqualTo("---"));
-                float elapsed = CampaignSaveTests.Field<float>(demo, "hintElapsed");
-                Assert.That(elapsed, Is.LessThan(.25f), "Cancelling the entered digit starts a fresh wait.");
-                double sinceCancel = Time.timeAsDouble - elapsed;
-                yield return Until(() => Time.timeAsDouble - sinceCancel >= 19.75, "wait just under twenty seconds", 21f);
-                Assert.That(HasExhibitionText(prompt), Is.False);
-                yield return Until(() => HasExhibitionText(prompt), "keypad hint returns");
-                Assert.That(Time.timeAsDouble - sinceCancel, Is.InRange(19.95d, 20.2d));
+                yield return VerifyEntrancePanel();
             }
             finally { ResetExhibitionFixture(); }
         }
@@ -436,37 +421,21 @@ namespace GraduationProject.Tests
             setPlan?.Invoke(story);
             if (verifyOrientation)
             {
-                Assert.That(VisibleIntroductionHint, Is.EqualTo("None"), "The handoff does not immediately highlight the mailbox.");
-                yield return WaitForHint("Mailbox", "exhibitionMailboxLight");
-                var plate = FindSceneText("部屋番号_805").transform;
-                var light = HintLight("exhibitionMailboxLight");
-                yield return CaptureHintPair("mailbox-start", light, plate);
-                yield return CaptureHintPair("mailbox-near", light, plate, plate.position + Vector3.right * .72f);
+                Assert.That(VisibleIntroductionHint, Is.EqualTo("None"), "The handoff does not immediately show the panel hint.");
+                yield return WaitForHint("Panel");
             }
-            yield return WalkTo(new Vector3(-2.05f, .95f, Control("805_郵便受け").z));
-            if (verifyOrientation)
-            {
-                yield return Aim(Control("805_郵便受け"));
-                yield return Until(() => GameObject.Find("805_郵便受け_▲") != null, "the normal marker still appears with the delayed light");
-            }
-            yield return ClickAt(Control("805_郵便受け"));
-            if (verifyOrientation) Assert.That(HintLight("exhibitionMailboxLight").enabled, Is.False);
             yield return WalkTo(new Vector3(1.48f, .95f, -6.2f));
             if (verifyOrientation)
             {
-                yield return WaitForHint("Keypad");
-                Assert.That(HasExhibitionText("部屋番号を入力"), Is.True);
-                yield return CaptureNotice(FindSceneText("入力番号"), "keypad-hint.png");
-                yield return ClickAt(Control("EntranceKey_C"));
-                Assert.That(HasExhibitionText("部屋番号を入力"), Is.True, "Cancel with an empty input keeps the keypad hint.");
+                Assert.That(HasExhibitionText("触れる"), Is.True);
+                yield return CaptureNotice(FindSceneText("入力番号"), "panel-hint.png");
             }
-            yield return ClickAt(Control("EntranceKey_8"));
+            yield return ClickAt(Control("パネル"));
             if (verifyOrientation)
             {
                 Assert.That(VisibleIntroductionHint, Is.EqualTo("None"));
-                Assert.That(FindSceneText("入力番号").text, Is.EqualTo("8--"));
+                Assert.That(HasExhibitionText("触れる"), Is.False);
             }
-            foreach (string digit in new[] { "0", "5" }) yield return ClickAt(Control("EntranceKey_" + digit));
             var access = Find("EntranceAccessController");
             yield return Until(() => (bool)CampaignSaveTests.Get(access, "DoorOpen"), "entrance doors open");
             yield return WalkTo(new Vector3(0, .95f, -6.2f));

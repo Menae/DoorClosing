@@ -717,6 +717,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 1
   floorNumber: -1
+  clickFeedback: 0
   targetRenderers:
   - {fileID: 1880268786}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -1020,6 +1021,96 @@ Transform:
   - {fileID: 268465165}
   m_Father: {fileID: 1412298190}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &16993278
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 16993279}
+  - component: {fileID: 16993281}
+  - component: {fileID: 16993280}
+  m_Layer: 0
+  m_Name: "805_\u8868\u672D\u53F0\u7D19"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &16993279
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 16993278}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.19, y: -0.021, z: -0.0098}
+  m_LocalScale: {x: 0.105, y: 0.024, z: 0.002}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1937773466}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!23 &16993280
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 16993278}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 11b5c065e1fdf62439458fe9c2853cdf, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 1
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &16993281
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 16993278}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
 --- !u!1 &17066113
 GameObject:
   m_ObjectHideFlags: 0
@@ -1874,6 +1965,187 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 26315409}
   m_Mesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &26371905
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 26371906}
+  - component: {fileID: 26371908}
+  - component: {fileID: 26371907}
+  m_Layer: 0
+  m_Name: "805_\u8868\u672D"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &26371906
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 26371905}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: -0.012}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1937773466}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0.19, y: -0.021}
+  m_SizeDelta: {x: 0.094, y: 0.022}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &26371907
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 26371905}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9541d86e2fd84c1d9990edf0852d74ab, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshPro
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_text: "\u4F0A\u85E4"
+  m_isRightToLeft: 0
+  m_fontAsset: {fileID: 11400000, guid: dd74155c9e0e7fc4a8d51a0ec99e637f, type: 2}
+  m_sharedMaterial: {fileID: -6887060923774324045, guid: dd74155c9e0e7fc4a8d51a0ec99e637f, type: 2}
+  m_fontSharedMaterials: []
+  m_fontMaterial: {fileID: 0}
+  m_fontMaterials: []
+  m_fontColor32:
+    serializedVersion: 2
+    rgba: 4292931046
+  m_fontColor: {r: 0.14, g: 0.12, b: 0.09, a: 1}
+  m_enableVertexGradient: 0
+  m_colorMode: 3
+  m_fontColorGradient:
+    topLeft: {r: 1, g: 1, b: 1, a: 1}
+    topRight: {r: 1, g: 1, b: 1, a: 1}
+    bottomLeft: {r: 1, g: 1, b: 1, a: 1}
+    bottomRight: {r: 1, g: 1, b: 1, a: 1}
+  m_fontColorGradientPreset: {fileID: 0}
+  m_spriteAsset: {fileID: 0}
+  m_tintAllSprites: 0
+  m_StyleSheet: {fileID: 0}
+  m_TextStyleHashCode: -1183493901
+  m_overrideHtmlColors: 0
+  m_faceColor:
+    serializedVersion: 2
+    rgba: 4294967295
+  m_fontSize: 0.26
+  m_fontSizeBase: 0.26
+  m_fontWeight: 400
+  m_enableAutoSizing: 0
+  m_fontSizeMin: 18
+  m_fontSizeMax: 72
+  m_fontStyle: 0
+  m_HorizontalAlignment: 2
+  m_VerticalAlignment: 512
+  m_textAlignment: 65535
+  m_characterSpacing: 0
+  m_characterHorizontalScale: 1
+  m_wordSpacing: 0
+  m_lineSpacing: 0
+  m_lineSpacingMax: 0
+  m_paragraphSpacing: 0
+  m_charWidthMaxAdj: 0
+  m_TextWrappingMode: 0
+  m_wordWrappingRatios: 0.4
+  m_overflowMode: 0
+  m_linkedTextComponent: {fileID: 0}
+  parentLinkedComponent: {fileID: 0}
+  m_enableKerning: 0
+  m_ActiveFontFeatures: 6e72656b
+  m_enableExtraPadding: 0
+  checkPaddingRequired: 0
+  m_isRichText: 1
+  m_EmojiFallbackSupport: 1
+  m_parseCtrlCharacters: 1
+  m_isOrthographic: 0
+  m_isCullingEnabled: 0
+  m_horizontalMapping: 0
+  m_verticalMapping: 0
+  m_uvLineOffset: 0
+  m_geometrySortingOrder: 0
+  m_IsTextObjectScaleStatic: 0
+  m_VertexBufferAutoSizeReduction: 0
+  m_useMaxVisibleDescender: 1
+  m_pageToDisplay: 1
+  m_margin: {x: 0, y: 0, z: 0, w: 0}
+  m_isUsingLegacyAnimationComponent: 0
+  m_isVolumetricText: 0
+  _SortingLayer: 0
+  _SortingLayerID: 0
+  _SortingOrder: 0
+  m_hasFontAssetChanged: 0
+  m_renderer: {fileID: 26371908}
+  m_maskType: 0
+--- !u!23 &26371908
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 26371905}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: -6887060923774324045, guid: dd74155c9e0e7fc4a8d51a0ec99e637f, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
 --- !u!1 &26984239
 GameObject:
   m_ObjectHideFlags: 0
@@ -3375,6 +3647,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 3
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 298259399}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -5168,7 +5441,7 @@ Transform:
   m_GameObject: {fileID: 67787553}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 1.25, y: 1.5, z: 1.8360001}
+  m_LocalPosition: {x: 0.72, y: 1.1, z: 1.8360001}
   m_LocalScale: {x: 0.165, y: 0.145, z: 0.055}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -9506,6 +9779,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 2
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 1098223131}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -9730,6 +10004,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 3
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 2044492420}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -10770,7 +11045,6 @@ Transform:
   - {fileID: 434873853}
   - {fileID: 1683557924}
   - {fileID: 1713831910}
-  - {fileID: 333903456}
   - {fileID: 1308552500}
   - {fileID: 608184039}
   - {fileID: 1053512617}
@@ -10977,7 +11251,9 @@ GameObject:
   - component: {fileID: 174201561}
   - component: {fileID: 174201563}
   - component: {fileID: 174201562}
-  m_Layer: 0
+  - component: {fileID: 174201565}
+  - component: {fileID: 174201564}
+  m_Layer: 6
   m_Name: Door
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -11056,6 +11332,49 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 174201560}
   m_Mesh: {fileID: -54554608930271137, guid: c67bcef233bb47aa9f9239c803a777bd, type: 3}
+--- !u!114 &174201564
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 174201560}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86f530a55eff4c04ba36101bbaf32c35, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Interactable
+  actionType: 6
+  floorNumber: -1
+  clickFeedback: 2
+  targetRenderers:
+  - {fileID: 174201562}
+  hoverColor: {r: 1, g: 1, b: 1, a: 1}
+  hoverEmissionIntensity: 1.5
+  highlightOnHover: 0
+  markerAnchor: {fileID: 0}
+  pressLampRim: {fileID: 0}
+--- !u!65 &174201565
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 174201560}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.858, y: 2, z: 0.048}
+  m_Center: {x: 0, y: 1.023, z: -0.029999997}
 --- !u!1 &174755898
 GameObject:
   m_ObjectHideFlags: 0
@@ -12613,9 +12932,7 @@ GameObject:
   - component: {fileID: 195436688}
   - component: {fileID: 195436687}
   - component: {fileID: 195436686}
-  - component: {fileID: 195436685}
-  - component: {fileID: 195436684}
-  m_Layer: 6
+  m_Layer: 0
   m_Name: EntranceKey_4
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -12637,42 +12954,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1872963731}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &195436684
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 195436682}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: abc31ef37198f3345bea4da51bab93b2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::EntranceControl
-  entrance: {fileID: 1398037136}
-  kind: 1
-  symbol: 4
---- !u!114 &195436685
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 195436682}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 86f530a55eff4c04ba36101bbaf32c35, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Interactable
-  actionType: 6
-  floorNumber: -1
-  targetRenderers:
-  - {fileID: 195436686}
-  hoverColor: {r: 0.36, g: 0.41, b: 0.37, a: 1}
-  hoverEmissionIntensity: 0.05
-  highlightOnHover: 1
-  markerAnchor: {fileID: 0}
-  pressLampRim: {fileID: 0}
 --- !u!23 &195436686
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -12739,7 +13020,7 @@ BoxCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
@@ -12763,9 +13044,7 @@ GameObject:
   - component: {fileID: 196840053}
   - component: {fileID: 196840052}
   - component: {fileID: 196840051}
-  - component: {fileID: 196840050}
-  - component: {fileID: 196840049}
-  m_Layer: 6
+  m_Layer: 0
   m_Name: EntranceKey_9
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -12787,42 +13066,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1872963731}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &196840049
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 196840047}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: abc31ef37198f3345bea4da51bab93b2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::EntranceControl
-  entrance: {fileID: 1398037136}
-  kind: 1
-  symbol: 9
---- !u!114 &196840050
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 196840047}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 86f530a55eff4c04ba36101bbaf32c35, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Interactable
-  actionType: 6
-  floorNumber: -1
-  targetRenderers:
-  - {fileID: 196840051}
-  hoverColor: {r: 0.36, g: 0.41, b: 0.37, a: 1}
-  hoverEmissionIntensity: 0.05
-  highlightOnHover: 1
-  markerAnchor: {fileID: 0}
-  pressLampRim: {fileID: 0}
 --- !u!23 &196840051
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -12889,7 +13132,7 @@ BoxCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
@@ -14956,6 +15199,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 2
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 1734406509}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -16741,6 +16985,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 9
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 553775757}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -22628,6 +22873,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 1
   floorNumber: -1
+  clickFeedback: 0
   targetRenderers:
   - {fileID: 1798804117}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -24177,40 +24423,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 333593179}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &333903455
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 333903456}
-  m_Layer: 0
-  m_Name: DoorCaution
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &333903456
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 333903455}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 1, z: -0, w: -0.00000004371139}
-  m_LocalPosition: {x: -0.625, y: 0, z: 2.135}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 729487440}
-  - {fileID: 1249443987}
-  - {fileID: 1656946425}
-  m_Father: {fileID: 171285279}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &334063494
 GameObject:
   m_ObjectHideFlags: 0
@@ -25095,7 +25307,9 @@ GameObject:
   - component: {fileID: 348166319}
   - component: {fileID: 348166318}
   - component: {fileID: 348166317}
-  m_Layer: 0
+  - component: {fileID: 348166321}
+  - component: {fileID: 348166320}
+  m_Layer: 6
   m_Name: "\u30D1\u30CD\u30EB"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -25195,6 +25409,42 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 348166315}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &348166320
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 348166315}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: abc31ef37198f3345bea4da51bab93b2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EntranceControl
+  entrance: {fileID: 1398037136}
+  kind: 1
+--- !u!114 &348166321
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 348166315}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86f530a55eff4c04ba36101bbaf32c35, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Interactable
+  actionType: 6
+  floorNumber: -1
+  clickFeedback: 0
+  targetRenderers:
+  - {fileID: 348166317}
+  hoverColor: {r: 1, g: 1, b: 1, a: 1}
+  hoverEmissionIntensity: 1.5
+  highlightOnHover: 0
+  markerAnchor: {fileID: 0}
+  pressLampRim: {fileID: 0}
 --- !u!1 &349348921
 GameObject:
   m_ObjectHideFlags: 0
@@ -26030,6 +26280,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 7
   floorNumber: -1
+  clickFeedback: 0
   targetRenderers:
   - {fileID: 590128847}
   hoverColor: {r: 1, g: 1, b: 1, a: 1}
@@ -27756,6 +28007,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 5
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 1005699305}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -29258,7 +29510,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 1.25, y: 1.655}
+  m_AnchoredPosition: {x: 0.72, y: 1.255}
   m_SizeDelta: {x: 0.13, y: 0.038}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &412262596
@@ -35836,6 +36088,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 1
   floorNumber: -1
+  clickFeedback: 0
   targetRenderers:
   - {fileID: 659372596}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -36574,187 +36827,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1396851125}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &497695362
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 497695363}
-  - component: {fileID: 497695365}
-  - component: {fileID: 497695364}
-  m_Layer: 0
-  m_Name: CabinNotice
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 0
---- !u!224 &497695363
-RectTransform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 497695362}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 4.96}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 2052428835}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 1.27, y: 1.75}
-  m_SizeDelta: {x: 0.44590002, y: 0.41860002}
-  m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &497695364
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 497695362}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9541d86e2fd84c1d9990edf0852d74ab, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshPro
-  m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 1
-  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
-  m_Maskable: 1
-  m_OnCullStateChanged:
-    m_PersistentCalls:
-      m_Calls: []
-  m_text: "\u6249\u306B\u6CE8\u610F\n<color=#292923><size=70%>\u6307\u3092\u631F\u307E\u306A\u3044\n\u3088\u3046\u306B</size></color>"
-  m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: dd74155c9e0e7fc4a8d51a0ec99e637f, type: 2}
-  m_sharedMaterial: {fileID: -6887060923774324045, guid: dd74155c9e0e7fc4a8d51a0ec99e637f, type: 2}
-  m_fontSharedMaterials: []
-  m_fontMaterial: {fileID: 0}
-  m_fontMaterials: []
-  m_fontColor32:
-    serializedVersion: 2
-    rgba: 4278585740
-  m_fontColor: {r: 0.55, g: 0.035, b: 0.025, a: 1}
-  m_enableVertexGradient: 0
-  m_colorMode: 3
-  m_fontColorGradient:
-    topLeft: {r: 1, g: 1, b: 1, a: 1}
-    topRight: {r: 1, g: 1, b: 1, a: 1}
-    bottomLeft: {r: 1, g: 1, b: 1, a: 1}
-    bottomRight: {r: 1, g: 1, b: 1, a: 1}
-  m_fontColorGradientPreset: {fileID: 0}
-  m_spriteAsset: {fileID: 0}
-  m_tintAllSprites: 0
-  m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: -1183493901
-  m_overrideHtmlColors: 0
-  m_faceColor:
-    serializedVersion: 2
-    rgba: 4294967295
-  m_fontSize: 0.86
-  m_fontSizeBase: 0.86
-  m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 18
-  m_fontSizeMax: 72
-  m_fontStyle: 0
-  m_HorizontalAlignment: 2
-  m_VerticalAlignment: 512
-  m_textAlignment: 65535
-  m_characterSpacing: 0
-  m_characterHorizontalScale: 1
-  m_wordSpacing: 0
-  m_lineSpacing: 0
-  m_lineSpacingMax: 0
-  m_paragraphSpacing: 0
-  m_charWidthMaxAdj: 0
-  m_TextWrappingMode: 1
-  m_wordWrappingRatios: 0.4
-  m_overflowMode: 0
-  m_linkedTextComponent: {fileID: 0}
-  parentLinkedComponent: {fileID: 0}
-  m_enableKerning: 0
-  m_ActiveFontFeatures: 6e72656b
-  m_enableExtraPadding: 0
-  checkPaddingRequired: 0
-  m_isRichText: 1
-  m_EmojiFallbackSupport: 1
-  m_parseCtrlCharacters: 1
-  m_isOrthographic: 0
-  m_isCullingEnabled: 0
-  m_horizontalMapping: 0
-  m_verticalMapping: 0
-  m_uvLineOffset: 0
-  m_geometrySortingOrder: 0
-  m_IsTextObjectScaleStatic: 0
-  m_VertexBufferAutoSizeReduction: 0
-  m_useMaxVisibleDescender: 1
-  m_pageToDisplay: 1
-  m_margin: {x: 0, y: 0, z: 0, w: 0}
-  m_isUsingLegacyAnimationComponent: 0
-  m_isVolumetricText: 0
-  _SortingLayer: 0
-  _SortingLayerID: 0
-  _SortingOrder: 0
-  m_hasFontAssetChanged: 0
-  m_renderer: {fileID: 497695365}
-  m_maskType: 0
---- !u!23 &497695365
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 497695362}
-  m_Enabled: 1
-  m_CastShadows: 0
-  m_ReceiveShadows: 0
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: -6887060923774324045, guid: dd74155c9e0e7fc4a8d51a0ec99e637f, type: 2}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 0
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
 --- !u!1 &500314926
 GameObject:
   m_ObjectHideFlags: 0
@@ -38259,7 +38331,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EntranceControl
   entrance: {fileID: 1398037136}
   kind: 0
-  symbol: 
 --- !u!114 &524174108
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -38274,6 +38345,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 6
   floorNumber: -1
+  clickFeedback: 0
   targetRenderers:
   - {fileID: 524174109}
   hoverColor: {r: 0.36, g: 0.41, b: 0.37, a: 1}
@@ -40183,10 +40255,6 @@ MonoBehaviour:
     label: Building/InteriorVisuals/PanelCaption
     value: "\u884C\u5148\u968E"
     target: {fileID: 668452509}
-  - key: scene.Building/InteriorVisuals/CabinNotice
-    label: Building/InteriorVisuals/CabinNotice
-    value: "\u6249\u306B\u6CE8\u610F\n<color=#292923><size=70%>\u6307\u3092\u631F\u307E\u306A\u3044\n\u3088\u3046\u306B</size></color>"
-    target: {fileID: 497695364}
   - key: scene.Building/RealismDetails/EntrancePanel/Capacity
     label: Building/RealismDetails/EntrancePanel/Capacity
     value: "\u5B9A\u54E19\u540D\u3000600kg"
@@ -40387,14 +40455,6 @@ MonoBehaviour:
     label: Building/RealismDetails/SideRightPanel/Caption
     value: "\u884C\u5148\u968E"
     target: {fileID: 1971921185}
-  - key: scene.Building/RealismDetails/DoorCaution/Heading
-    label: Building/RealismDetails/DoorCaution/Heading
-    value: "\u6249\u306B\u3054\u6CE8\u610F"
-    target: {fileID: 1249443988}
-  - key: scene.Building/RealismDetails/DoorCaution/Body
-    label: Building/RealismDetails/DoorCaution/Body
-    value: "\u6307\u3092\u631F\u307E\u306A\u3044\u3088\n\u3046\u306B"
-    target: {fileID: 1656946426}
   - key: scene.Building/RealismDetails/CallLegend
     label: Building/RealismDetails/CallLegend
     value: "\u25B3"
@@ -43121,7 +43181,9 @@ GameObject:
   - component: {fileID: 587305021}
   - component: {fileID: 587305023}
   - component: {fileID: 587305022}
-  m_Layer: 0
+  - component: {fileID: 587305025}
+  - component: {fileID: 587305024}
+  m_Layer: 6
   m_Name: Door
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -43200,6 +43262,49 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 587305020}
   m_Mesh: {fileID: -1236398405673894859, guid: c67bcef233bb47aa9f9239c803a777bd, type: 3}
+--- !u!114 &587305024
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 587305020}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86f530a55eff4c04ba36101bbaf32c35, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Interactable
+  actionType: 6
+  floorNumber: -1
+  clickFeedback: 2
+  targetRenderers:
+  - {fileID: 587305022}
+  hoverColor: {r: 1, g: 1, b: 1, a: 1}
+  hoverEmissionIntensity: 1.5
+  highlightOnHover: 0
+  markerAnchor: {fileID: 0}
+  pressLampRim: {fileID: 0}
+--- !u!65 &587305025
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 587305020}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.858, y: 2, z: 0.048}
+  m_Center: {x: 0, y: 1.023, z: -0.029999997}
 --- !u!1 &587387753
 GameObject:
   m_ObjectHideFlags: 0
@@ -44424,6 +44529,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 5
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 2019497865}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -45074,7 +45180,7 @@ Transform:
   m_GameObject: {fileID: 608184038}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 1.25, y: 1.5, z: 1.833}
+  m_LocalPosition: {x: 0.72, y: 1.1, z: 1.833}
   m_LocalScale: {x: 0.092, y: 0.092, z: 0.014}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -45824,6 +45930,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 8
+  clickFeedback: 0
   targetRenderers:
   - {fileID: 1333385461}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -53688,96 +53795,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 728240682}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &729487439
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 729487440}
-  - component: {fileID: 729487442}
-  - component: {fileID: 729487441}
-  m_Layer: 0
-  m_Name: Paper
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 64
-  m_IsActive: 1
---- !u!4 &729487440
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 729487439}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.56, z: 0}
-  m_LocalScale: {x: 0.15, y: 0.18, z: 0.003}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 333903456}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!23 &729487441
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 729487439}
-  m_Enabled: 1
-  m_CastShadows: 1
-  m_ReceiveShadows: 1
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 2100000, guid: 11b5c065e1fdf62439458fe9c2853cdf, type: 2}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 1
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &729487442
-MeshFilter:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 729487439}
-  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
 --- !u!1 &731233686
 GameObject:
   m_ObjectHideFlags: 0
@@ -57586,7 +57603,7 @@ Transform:
   m_GameObject: {fileID: 770790035}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 1.25, y: 1.55, z: 1.833}
+  m_LocalPosition: {x: 0.72, y: 1.15, z: 1.833}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -58122,9 +58139,7 @@ GameObject:
   - component: {fileID: 775054506}
   - component: {fileID: 775054505}
   - component: {fileID: 775054504}
-  - component: {fileID: 775054503}
-  - component: {fileID: 775054502}
-  m_Layer: 6
+  m_Layer: 0
   m_Name: EntranceKey_2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -58146,42 +58161,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1872963731}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &775054502
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 775054500}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: abc31ef37198f3345bea4da51bab93b2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::EntranceControl
-  entrance: {fileID: 1398037136}
-  kind: 1
-  symbol: 2
---- !u!114 &775054503
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 775054500}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 86f530a55eff4c04ba36101bbaf32c35, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Interactable
-  actionType: 6
-  floorNumber: -1
-  targetRenderers:
-  - {fileID: 775054504}
-  hoverColor: {r: 0.36, g: 0.41, b: 0.37, a: 1}
-  hoverEmissionIntensity: 0.05
-  highlightOnHover: 1
-  markerAnchor: {fileID: 0}
-  pressLampRim: {fileID: 0}
 --- !u!23 &775054504
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -58248,7 +58227,7 @@ BoxCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
@@ -58939,6 +58918,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 7
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 777511201}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -60323,6 +60303,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 3
   floorNumber: -1
+  clickFeedback: 0
   targetRenderers:
   - {fileID: 422339312}
   hoverColor: {r: 0.82, g: 0.26, b: 0.18, a: 1}
@@ -60766,6 +60747,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 7
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 172056496}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -62259,6 +62241,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 6
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 421941539}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -64435,7 +64418,6 @@ MonoBehaviour:
   opening: {fileID: 829198339}
   exhibitionNotice: {fileID: 1939419887}
   exhibitionEntrance: {fileID: 1398037136}
-  exhibitionMailboxLight: {fileID: 1729073996}
   exhibitionCallLight: {fileID: 1248897411}
   exhibitionHomeLight: {fileID: 2028724310}
   titleShot: {fileID: 704393058}
@@ -65115,6 +65097,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 10
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 1414370360}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -65642,6 +65625,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 4
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 2044786241}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -69287,6 +69271,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 4
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 611780}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -69930,6 +69915,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 3
   floorNumber: -1
+  clickFeedback: 0
   targetRenderers:
   - {fileID: 2092484716}
   hoverColor: {r: 0.82, g: 0.26, b: 0.18, a: 1}
@@ -72134,7 +72120,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0.658, y: -0.005, z: 0.61}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.45, y: 0.45, z: 0.45}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 746457290}
@@ -73358,6 +73344,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 8
+  clickFeedback: 0
   targetRenderers:
   - {fileID: 1422172787}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -76254,6 +76241,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 10
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 1158158535}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -79789,9 +79777,7 @@ GameObject:
   - component: {fileID: 1019375972}
   - component: {fileID: 1019375971}
   - component: {fileID: 1019375970}
-  - component: {fileID: 1019375969}
-  - component: {fileID: 1019375968}
-  m_Layer: 6
+  m_Layer: 0
   m_Name: EntranceKey_C
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -79813,42 +79799,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1872963731}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1019375968
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1019375966}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: abc31ef37198f3345bea4da51bab93b2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::EntranceControl
-  entrance: {fileID: 1398037136}
-  kind: 1
-  symbol: C
---- !u!114 &1019375969
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1019375966}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 86f530a55eff4c04ba36101bbaf32c35, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Interactable
-  actionType: 6
-  floorNumber: -1
-  targetRenderers:
-  - {fileID: 1019375970}
-  hoverColor: {r: 0.36, g: 0.41, b: 0.37, a: 1}
-  hoverEmissionIntensity: 0.05
-  highlightOnHover: 1
-  markerAnchor: {fileID: 0}
-  pressLampRim: {fileID: 0}
 --- !u!23 &1019375970
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -79915,7 +79865,7 @@ BoxCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
@@ -83119,7 +83069,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 1.25, y: 1.5}
+  m_AnchoredPosition: {x: 0.72, y: 1.1}
   m_SizeDelta: {x: 0.075, y: 0.075}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1053512618
@@ -84420,9 +84370,7 @@ GameObject:
   - component: {fileID: 1073935086}
   - component: {fileID: 1073935085}
   - component: {fileID: 1073935084}
-  - component: {fileID: 1073935083}
-  - component: {fileID: 1073935082}
-  m_Layer: 6
+  m_Layer: 0
   m_Name: EntranceKey_5
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -84444,42 +84392,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1872963731}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1073935082
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1073935080}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: abc31ef37198f3345bea4da51bab93b2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::EntranceControl
-  entrance: {fileID: 1398037136}
-  kind: 1
-  symbol: 5
---- !u!114 &1073935083
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1073935080}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 86f530a55eff4c04ba36101bbaf32c35, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Interactable
-  actionType: 6
-  floorNumber: -1
-  targetRenderers:
-  - {fileID: 1073935084}
-  hoverColor: {r: 0.36, g: 0.41, b: 0.37, a: 1}
-  hoverEmissionIntensity: 0.05
-  highlightOnHover: 1
-  markerAnchor: {fileID: 0}
-  pressLampRim: {fileID: 0}
 --- !u!23 &1073935084
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -84546,7 +84458,7 @@ BoxCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
@@ -85096,6 +85008,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 1
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 1736651057}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -92393,6 +92306,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 2
   floorNumber: -1
+  clickFeedback: 0
   targetRenderers:
   - {fileID: 2116512595}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -94330,7 +94244,9 @@ GameObject:
   - component: {fileID: 1229000351}
   - component: {fileID: 1229000353}
   - component: {fileID: 1229000352}
-  m_Layer: 0
+  - component: {fileID: 1229000355}
+  - component: {fileID: 1229000354}
+  m_Layer: 6
   m_Name: Door
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -94409,6 +94325,49 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1229000350}
   m_Mesh: {fileID: 8353447546502707074, guid: c67bcef233bb47aa9f9239c803a777bd, type: 3}
+--- !u!114 &1229000354
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1229000350}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86f530a55eff4c04ba36101bbaf32c35, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Interactable
+  actionType: 6
+  floorNumber: -1
+  clickFeedback: 2
+  targetRenderers:
+  - {fileID: 1229000352}
+  hoverColor: {r: 1, g: 1, b: 1, a: 1}
+  hoverEmissionIntensity: 1.5
+  highlightOnHover: 0
+  markerAnchor: {fileID: 0}
+  pressLampRim: {fileID: 0}
+--- !u!65 &1229000355
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1229000350}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.858, y: 2, z: 0.048}
+  m_Center: {x: 0, y: 1.023, z: -0.029999997}
 --- !u!1 &1229526061
 GameObject:
   m_ObjectHideFlags: 0
@@ -95115,7 +95074,7 @@ MonoBehaviour:
     target: {fileID: 0}
   - key: exhibition.hint.keypad
     label: "\u64CD\u4F5C\u76E4\u306E\u624B\u304C\u304B\u308A"
-    value: "\u90E8\u5C4B\u756A\u53F7\u3092\u5165\u529B"
+    value: "\u89E6\u308C\u308B"
     target: {fileID: 0}
   - key: exhibition.owner.quitPrompt
     label: "\u6301\u3061\u4E3B\u306E\u7D42\u4E86\u78BA\u8A8D"
@@ -95493,187 +95452,6 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
---- !u!1 &1249443986
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1249443987}
-  - component: {fileID: 1249443989}
-  - component: {fileID: 1249443988}
-  m_Layer: 0
-  m_Name: Heading
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 64
-  m_IsActive: 1
---- !u!224 &1249443987
-RectTransform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1249443986}
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: -0.004}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 333903456}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 1.613}
-  m_SizeDelta: {x: 0.14, y: 0.035}
-  m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &1249443988
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1249443986}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9541d86e2fd84c1d9990edf0852d74ab, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshPro
-  m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 1
-  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
-  m_Maskable: 1
-  m_OnCullStateChanged:
-    m_PersistentCalls:
-      m_Calls: []
-  m_text: "\u6249\u306B\u3054\u6CE8\u610F"
-  m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: dd74155c9e0e7fc4a8d51a0ec99e637f, type: 2}
-  m_sharedMaterial: {fileID: -6887060923774324045, guid: dd74155c9e0e7fc4a8d51a0ec99e637f, type: 2}
-  m_fontSharedMaterials: []
-  m_fontMaterial: {fileID: 0}
-  m_fontMaterials: []
-  m_fontColor32:
-    serializedVersion: 2
-    rgba: 4278453657
-  m_fontColor: {r: 0.6, g: 0.02, b: 0.015, a: 1}
-  m_enableVertexGradient: 0
-  m_colorMode: 3
-  m_fontColorGradient:
-    topLeft: {r: 1, g: 1, b: 1, a: 1}
-    topRight: {r: 1, g: 1, b: 1, a: 1}
-    bottomLeft: {r: 1, g: 1, b: 1, a: 1}
-    bottomRight: {r: 1, g: 1, b: 1, a: 1}
-  m_fontColorGradientPreset: {fileID: 0}
-  m_spriteAsset: {fileID: 0}
-  m_tintAllSprites: 0
-  m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: -1183493901
-  m_overrideHtmlColors: 0
-  m_faceColor:
-    serializedVersion: 2
-    rgba: 4294967295
-  m_fontSize: 0.2060962
-  m_fontSizeBase: 0.2060962
-  m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 18
-  m_fontSizeMax: 72
-  m_fontStyle: 0
-  m_HorizontalAlignment: 2
-  m_VerticalAlignment: 512
-  m_textAlignment: 65535
-  m_characterSpacing: 0
-  m_characterHorizontalScale: 1
-  m_wordSpacing: 0
-  m_lineSpacing: 0
-  m_lineSpacingMax: 0
-  m_paragraphSpacing: 0
-  m_charWidthMaxAdj: 0
-  m_TextWrappingMode: 0
-  m_wordWrappingRatios: 0.4
-  m_overflowMode: 0
-  m_linkedTextComponent: {fileID: 0}
-  parentLinkedComponent: {fileID: 0}
-  m_enableKerning: 0
-  m_ActiveFontFeatures: 6e72656b
-  m_enableExtraPadding: 0
-  checkPaddingRequired: 0
-  m_isRichText: 1
-  m_EmojiFallbackSupport: 1
-  m_parseCtrlCharacters: 1
-  m_isOrthographic: 0
-  m_isCullingEnabled: 0
-  m_horizontalMapping: 0
-  m_verticalMapping: 0
-  m_uvLineOffset: 0
-  m_geometrySortingOrder: 0
-  m_IsTextObjectScaleStatic: 0
-  m_VertexBufferAutoSizeReduction: 0
-  m_useMaxVisibleDescender: 1
-  m_pageToDisplay: 1
-  m_margin: {x: 0, y: 0, z: 0, w: 0}
-  m_isUsingLegacyAnimationComponent: 0
-  m_isVolumetricText: 0
-  _SortingLayer: 0
-  _SortingLayerID: 0
-  _SortingOrder: 0
-  m_hasFontAssetChanged: 0
-  m_renderer: {fileID: 1249443989}
-  m_maskType: 0
---- !u!23 &1249443989
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1249443986}
-  m_Enabled: 1
-  m_CastShadows: 0
-  m_ReceiveShadows: 0
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: -6887060923774324045, guid: dd74155c9e0e7fc4a8d51a0ec99e637f, type: 2}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 0
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
 --- !u!1 &1252017710
 GameObject:
   m_ObjectHideFlags: 0
@@ -96590,6 +96368,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 9
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 54081320}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -99733,7 +99512,7 @@ Transform:
   m_GameObject: {fileID: 1308552499}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 1.25, y: 1.55, z: 1.844}
+  m_LocalPosition: {x: 0.72, y: 1.15, z: 1.844}
   m_LocalScale: {x: 0.15, y: 0.34, z: 0.022}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -100009,7 +99788,9 @@ GameObject:
   - component: {fileID: 1312706689}
   - component: {fileID: 1312706691}
   - component: {fileID: 1312706690}
-  m_Layer: 0
+  - component: {fileID: 1312706693}
+  - component: {fileID: 1312706692}
+  m_Layer: 6
   m_Name: Door
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -100088,6 +99869,49 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1312706688}
   m_Mesh: {fileID: 4596954937462372038, guid: c67bcef233bb47aa9f9239c803a777bd, type: 3}
+--- !u!114 &1312706692
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1312706688}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86f530a55eff4c04ba36101bbaf32c35, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Interactable
+  actionType: 6
+  floorNumber: -1
+  clickFeedback: 2
+  targetRenderers:
+  - {fileID: 1312706690}
+  hoverColor: {r: 1, g: 1, b: 1, a: 1}
+  hoverEmissionIntensity: 1.5
+  highlightOnHover: 0
+  markerAnchor: {fileID: 0}
+  pressLampRim: {fileID: 0}
+--- !u!65 &1312706693
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1312706688}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.858, y: 2, z: 0.048}
+  m_Center: {x: 0, y: 1.023, z: -0.029999997}
 --- !u!1 &1314880742
 GameObject:
   m_ObjectHideFlags: 0
@@ -100499,6 +100323,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 1
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 1949730858}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -101612,7 +101437,7 @@ Transform:
   m_GameObject: {fileID: 1333070067}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 1.25, y: 1.5, z: 1.82}
+  m_LocalPosition: {x: 0.72, y: 1.1, z: 1.82}
   m_LocalScale: {x: 0.22857143, y: 0.26666665, z: 0.225}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -101633,6 +101458,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 2
   floorNumber: -1
+  clickFeedback: 0
   targetRenderers:
   - {fileID: 1333070073}
   hoverColor: {r: 0.12, g: 0.24, b: 0.17, a: 1}
@@ -104106,6 +103932,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 3
   floorNumber: -1
+  clickFeedback: 0
   targetRenderers:
   - {fileID: 2122212566}
   hoverColor: {r: 0.82, g: 0.26, b: 0.18, a: 1}
@@ -105337,6 +105164,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 6
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 848660214}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -106953,7 +106781,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f939bbe42ddc6024aa5d03334a5b4d3c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EntranceAccessController
-  roomNumber: 805
   display: {fileID: 675452177}
   leftDoor: {fileID: 1322727314}
   rightDoor: {fileID: 2138606853}
@@ -113386,6 +113213,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 4
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 461632940}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -115189,6 +115017,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 5
   floorNumber: -1
+  clickFeedback: 0
   targetRenderers:
   - {fileID: 1486909567}
   hoverColor: {r: 0.25, g: 0.3, b: 0.3, a: 1}
@@ -118148,9 +117977,9 @@ MonoBehaviour:
   mouseSensitivity: 0.12
   pitchLimit: 80
   moveSpeed: 2.5
-  lockCursorOnStart: 1
-  enableSprint: 1
   sprintSpeed: 4
+  enableSprint: 1
+  lockCursorOnStart: 1
   applyGravity: 1
 --- !u!4 &1526740527
 Transform:
@@ -119425,6 +119254,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 10
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 1092537097}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -119559,6 +119389,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 9
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 265086398}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -123252,96 +123083,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1592490499}
   m_Mesh: {fileID: -2727014189090900484, guid: c2dc1d6bfafa53a4698a217756df87af, type: 2}
---- !u!1 &1594176269
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1594176270}
-  - component: {fileID: 1594176272}
-  - component: {fileID: 1594176271}
-  m_Layer: 0
-  m_Name: CabinNoticePaper
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 0
---- !u!4 &1594176270
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1594176269}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 1.27, y: 1.75, z: 4.968}
-  m_LocalScale: {x: 0.49, y: 0.46, z: 0.012}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 2052428835}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!23 &1594176271
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1594176269}
-  m_Enabled: 1
-  m_CastShadows: 1
-  m_ReceiveShadows: 1
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 2100000, guid: 11b5c065e1fdf62439458fe9c2853cdf, type: 2}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 1
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &1594176272
-MeshFilter:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1594176269}
-  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
 --- !u!1 &1596591181
 GameObject:
   m_ObjectHideFlags: 0
@@ -124651,6 +124392,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 2
   floorNumber: -1
+  clickFeedback: 0
   targetRenderers:
   - {fileID: 40829128}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -127975,187 +127717,6 @@ Transform:
   - {fileID: 186623383}
   m_Father: {fileID: 1412298190}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1656946424
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1656946425}
-  - component: {fileID: 1656946427}
-  - component: {fileID: 1656946426}
-  m_Layer: 0
-  m_Name: Body
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 64
-  m_IsActive: 1
---- !u!224 &1656946425
-RectTransform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1656946424}
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: -0.004}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 333903456}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 1.53}
-  m_SizeDelta: {x: 0.14, y: 0.08}
-  m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &1656946426
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1656946424}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9541d86e2fd84c1d9990edf0852d74ab, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshPro
-  m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 1
-  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
-  m_Maskable: 1
-  m_OnCullStateChanged:
-    m_PersistentCalls:
-      m_Calls: []
-  m_text: "\u6307\u3092\u631F\u307E\u306A\u3044\u3088\n\u3046\u306B"
-  m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: dd74155c9e0e7fc4a8d51a0ec99e637f, type: 2}
-  m_sharedMaterial: {fileID: -6887060923774324045, guid: dd74155c9e0e7fc4a8d51a0ec99e637f, type: 2}
-  m_fontSharedMaterials: []
-  m_fontMaterial: {fileID: 0}
-  m_fontMaterials: []
-  m_fontColor32:
-    serializedVersion: 2
-    rgba: 4278190080
-  m_fontColor: {r: 0, g: 0, b: 0, a: 1}
-  m_enableVertexGradient: 0
-  m_colorMode: 3
-  m_fontColorGradient:
-    topLeft: {r: 1, g: 1, b: 1, a: 1}
-    topRight: {r: 1, g: 1, b: 1, a: 1}
-    bottomLeft: {r: 1, g: 1, b: 1, a: 1}
-    bottomRight: {r: 1, g: 1, b: 1, a: 1}
-  m_fontColorGradientPreset: {fileID: 0}
-  m_spriteAsset: {fileID: 0}
-  m_tintAllSprites: 0
-  m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: -1183493901
-  m_overrideHtmlColors: 0
-  m_faceColor:
-    serializedVersion: 2
-    rgba: 4294967295
-  m_fontSize: 0.2
-  m_fontSizeBase: 0.2
-  m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 18
-  m_fontSizeMax: 72
-  m_fontStyle: 0
-  m_HorizontalAlignment: 2
-  m_VerticalAlignment: 512
-  m_textAlignment: 65535
-  m_characterSpacing: 0
-  m_characterHorizontalScale: 1
-  m_wordSpacing: 0
-  m_lineSpacing: 0
-  m_lineSpacingMax: 0
-  m_paragraphSpacing: 0
-  m_charWidthMaxAdj: 0
-  m_TextWrappingMode: 0
-  m_wordWrappingRatios: 0.4
-  m_overflowMode: 0
-  m_linkedTextComponent: {fileID: 0}
-  parentLinkedComponent: {fileID: 0}
-  m_enableKerning: 0
-  m_ActiveFontFeatures: 6e72656b
-  m_enableExtraPadding: 0
-  checkPaddingRequired: 0
-  m_isRichText: 1
-  m_EmojiFallbackSupport: 1
-  m_parseCtrlCharacters: 1
-  m_isOrthographic: 0
-  m_isCullingEnabled: 0
-  m_horizontalMapping: 0
-  m_verticalMapping: 0
-  m_uvLineOffset: 0
-  m_geometrySortingOrder: 0
-  m_IsTextObjectScaleStatic: 0
-  m_VertexBufferAutoSizeReduction: 0
-  m_useMaxVisibleDescender: 1
-  m_pageToDisplay: 1
-  m_margin: {x: 0, y: 0, z: 0, w: 0}
-  m_isUsingLegacyAnimationComponent: 0
-  m_isVolumetricText: 0
-  _SortingLayer: 0
-  _SortingLayerID: 0
-  _SortingOrder: 0
-  m_hasFontAssetChanged: 0
-  m_renderer: {fileID: 1656946427}
-  m_maskType: 0
---- !u!23 &1656946427
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1656946424}
-  m_Enabled: 1
-  m_CastShadows: 0
-  m_ReceiveShadows: 0
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: -6887060923774324045, guid: dd74155c9e0e7fc4a8d51a0ec99e637f, type: 2}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 0
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
 --- !u!1 &1657324113
 GameObject:
   m_ObjectHideFlags: 0
@@ -128475,6 +128036,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 2
   floorNumber: -1
+  clickFeedback: 0
   targetRenderers:
   - {fileID: 1442369478}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -131193,6 +130755,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 7
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 268505500}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -134241,6 +133804,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 8
+  clickFeedback: 0
   targetRenderers:
   - {fileID: 51673301}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -134542,103 +134106,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1727860797}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &1729073994
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1729073995}
-  - component: {fileID: 1729073996}
-  m_Layer: 0
-  m_Name: "\u5C55\u793A\u7528\u306E\u624B\u304C\u304B\u308A\u7167\u660E"
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1729073995
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1729073994}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0.06611751, y: 0.06670841, z: 0.0044302177, w: 0.9955696}
-  m_LocalPosition: {x: 0.1170004, y: -0.029999971, z: -0.26800004}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1937773466}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!108 &1729073996
-Light:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1729073994}
-  m_Enabled: 0
-  serializedVersion: 12
-  m_Type: 0
-  m_Color: {r: 1, g: 0.92, b: 0.77, a: 1}
-  m_Intensity: 0.42
-  m_Range: 0.58
-  m_SpotAngle: 38
-  m_InnerSpotAngle: 7.6
-  m_CookieSize2D: {x: 0.5, y: 0.5}
-  m_Shadows:
-    m_Type: 0
-    m_Resolution: -1
-    m_CustomResolution: -1
-    m_Strength: 1
-    m_Bias: 0.05
-    m_NormalBias: 0.4
-    m_NearPlane: 0.2
-    m_CullingMatrixOverride:
-      e00: 1
-      e01: 0
-      e02: 0
-      e03: 0
-      e10: 0
-      e11: 1
-      e12: 0
-      e13: 0
-      e20: 0
-      e21: 0
-      e22: 1
-      e23: 0
-      e30: 0
-      e31: 0
-      e32: 0
-      e33: 1
-    m_UseCullingMatrixOverride: 0
-  m_Cookie: {fileID: 0}
-  m_DrawHalo: 0
-  m_Flare: {fileID: 0}
-  m_RenderMode: 0
-  m_CullingMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_RenderingLayerMask: 1
-  m_Lightmapping: 4
-  m_LightShadowCasterMode: 0
-  m_AreaSize: {x: 1, y: 1}
-  m_BounceIntensity: 1
-  m_ColorTemperature: 6570
-  m_UseColorTemperature: 0
-  m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 0}
-  m_UseBoundingSphereOverride: 0
-  m_UseViewFrustumForShadowCasterCull: 1
-  m_ForceVisible: 0
-  m_ShadowRadius: 0
-  m_ShadowAngle: 0
-  m_LightUnit: 1
-  m_LuxAtDistance: 1
-  m_EnableSpotReflector: 1
 --- !u!1 &1729348320
 GameObject:
   m_ObjectHideFlags: 0
@@ -136659,9 +136126,7 @@ GameObject:
   - component: {fileID: 1747395531}
   - component: {fileID: 1747395530}
   - component: {fileID: 1747395529}
-  - component: {fileID: 1747395528}
-  - component: {fileID: 1747395527}
-  m_Layer: 6
+  m_Layer: 0
   m_Name: EntranceKey_1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -136683,42 +136148,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1872963731}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1747395527
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1747395525}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: abc31ef37198f3345bea4da51bab93b2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::EntranceControl
-  entrance: {fileID: 1398037136}
-  kind: 1
-  symbol: 1
---- !u!114 &1747395528
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1747395525}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 86f530a55eff4c04ba36101bbaf32c35, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Interactable
-  actionType: 6
-  floorNumber: -1
-  targetRenderers:
-  - {fileID: 1747395529}
-  hoverColor: {r: 0.36, g: 0.41, b: 0.37, a: 1}
-  hoverEmissionIntensity: 0.05
-  highlightOnHover: 1
-  markerAnchor: {fileID: 0}
-  pressLampRim: {fileID: 0}
 --- !u!23 &1747395529
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -136785,7 +136214,7 @@ BoxCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
@@ -139363,6 +138792,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 3
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 60205699}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -140507,6 +139937,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 5
   floorNumber: -1
+  clickFeedback: 0
   targetRenderers:
   - {fileID: 1798597854}
   hoverColor: {r: 0.25, g: 0.3, b: 0.3, a: 1}
@@ -143282,9 +142713,7 @@ GameObject:
   - component: {fileID: 1845444764}
   - component: {fileID: 1845444763}
   - component: {fileID: 1845444762}
-  - component: {fileID: 1845444761}
-  - component: {fileID: 1845444760}
-  m_Layer: 6
+  m_Layer: 0
   m_Name: EntranceKey_7
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -143306,42 +142735,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1872963731}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1845444760
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1845444758}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: abc31ef37198f3345bea4da51bab93b2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::EntranceControl
-  entrance: {fileID: 1398037136}
-  kind: 1
-  symbol: 7
---- !u!114 &1845444761
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1845444758}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 86f530a55eff4c04ba36101bbaf32c35, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Interactable
-  actionType: 6
-  floorNumber: -1
-  targetRenderers:
-  - {fileID: 1845444762}
-  hoverColor: {r: 0.36, g: 0.41, b: 0.37, a: 1}
-  hoverEmissionIntensity: 0.05
-  highlightOnHover: 1
-  markerAnchor: {fileID: 0}
-  pressLampRim: {fileID: 0}
 --- !u!23 &1845444762
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -143408,7 +142801,7 @@ BoxCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
@@ -144033,6 +143426,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 6
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 357236081}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -145293,9 +144687,7 @@ GameObject:
   - component: {fileID: 1878790432}
   - component: {fileID: 1878790431}
   - component: {fileID: 1878790430}
-  - component: {fileID: 1878790429}
-  - component: {fileID: 1878790428}
-  m_Layer: 6
+  m_Layer: 0
   m_Name: EntranceKey_6
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -145317,42 +144709,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1872963731}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1878790428
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1878790426}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: abc31ef37198f3345bea4da51bab93b2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::EntranceControl
-  entrance: {fileID: 1398037136}
-  kind: 1
-  symbol: 6
---- !u!114 &1878790429
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1878790426}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 86f530a55eff4c04ba36101bbaf32c35, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Interactable
-  actionType: 6
-  floorNumber: -1
-  targetRenderers:
-  - {fileID: 1878790430}
-  hoverColor: {r: 0.36, g: 0.41, b: 0.37, a: 1}
-  hoverEmissionIntensity: 0.05
-  highlightOnHover: 1
-  markerAnchor: {fileID: 0}
-  pressLampRim: {fileID: 0}
 --- !u!23 &1878790430
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -145419,7 +144775,7 @@ BoxCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
@@ -149181,6 +148537,10 @@ MonoBehaviour:
     label: "\u90E8\u5C4B\u756A\u53F7_205"
     value: 205
     target: {fileID: 234621813}
+  - key: entrance.mailbox.805.name
+    label: "805\u306E\u90F5\u4FBF\u53D7\u3051\u306E\u8868\u672D"
+    value: "\u4F0A\u85E4"
+    target: {fileID: 26371907}
   notices: []
 --- !u!1 &1918391843
 GameObject:
@@ -150816,6 +150176,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 5
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 1898952382}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -151515,7 +150876,8 @@ Transform:
   - {fileID: 1647747464}
   - {fileID: 212953743}
   - {fileID: 275323492}
-  - {fileID: 1729073995}
+  - {fileID: 16993279}
+  - {fileID: 26371906}
   m_Father: {fileID: 1412298190}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1938604681
@@ -151747,6 +151109,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 1
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 911551529}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}
@@ -155384,9 +154747,7 @@ GameObject:
   - component: {fileID: 1980636435}
   - component: {fileID: 1980636434}
   - component: {fileID: 1980636433}
-  - component: {fileID: 1980636432}
-  - component: {fileID: 1980636431}
-  m_Layer: 6
+  m_Layer: 0
   m_Name: EntranceKey_0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -155408,42 +154769,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1872963731}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1980636431
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1980636429}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: abc31ef37198f3345bea4da51bab93b2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::EntranceControl
-  entrance: {fileID: 1398037136}
-  kind: 1
-  symbol: 0
---- !u!114 &1980636432
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1980636429}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 86f530a55eff4c04ba36101bbaf32c35, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Interactable
-  actionType: 6
-  floorNumber: -1
-  targetRenderers:
-  - {fileID: 1980636433}
-  hoverColor: {r: 0.36, g: 0.41, b: 0.37, a: 1}
-  hoverEmissionIntensity: 0.05
-  highlightOnHover: 1
-  markerAnchor: {fileID: 0}
-  pressLampRim: {fileID: 0}
 --- !u!23 &1980636433
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -155510,7 +154835,7 @@ BoxCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
@@ -161896,8 +161221,6 @@ Transform:
   - {fileID: 606998883}
   - {fileID: 1009367314}
   - {fileID: 668452508}
-  - {fileID: 1594176270}
-  - {fileID: 497695363}
   - {fileID: 371643649}
   - {fileID: 1577114206}
   - {fileID: 1862821302}
@@ -164901,9 +164224,7 @@ GameObject:
   - component: {fileID: 2083593672}
   - component: {fileID: 2083593671}
   - component: {fileID: 2083593670}
-  - component: {fileID: 2083593669}
-  - component: {fileID: 2083593668}
-  m_Layer: 6
+  m_Layer: 0
   m_Name: EntranceKey_3
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -164925,42 +164246,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1872963731}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &2083593668
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2083593666}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: abc31ef37198f3345bea4da51bab93b2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::EntranceControl
-  entrance: {fileID: 1398037136}
-  kind: 1
-  symbol: 3
---- !u!114 &2083593669
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2083593666}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 86f530a55eff4c04ba36101bbaf32c35, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Interactable
-  actionType: 6
-  floorNumber: -1
-  targetRenderers:
-  - {fileID: 2083593670}
-  hoverColor: {r: 0.36, g: 0.41, b: 0.37, a: 1}
-  hoverEmissionIntensity: 0.05
-  highlightOnHover: 1
-  markerAnchor: {fileID: 0}
-  pressLampRim: {fileID: 0}
 --- !u!23 &2083593670
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -165027,7 +164312,7 @@ BoxCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
@@ -165902,9 +165187,7 @@ GameObject:
   - component: {fileID: 2095298817}
   - component: {fileID: 2095298816}
   - component: {fileID: 2095298815}
-  - component: {fileID: 2095298814}
-  - component: {fileID: 2095298813}
-  m_Layer: 6
+  m_Layer: 0
   m_Name: EntranceKey_8
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -165926,42 +165209,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1872963731}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &2095298813
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2095298811}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: abc31ef37198f3345bea4da51bab93b2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::EntranceControl
-  entrance: {fileID: 1398037136}
-  kind: 1
-  symbol: 8
---- !u!114 &2095298814
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2095298811}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 86f530a55eff4c04ba36101bbaf32c35, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Interactable
-  actionType: 6
-  floorNumber: -1
-  targetRenderers:
-  - {fileID: 2095298815}
-  hoverColor: {r: 0.36, g: 0.41, b: 0.37, a: 1}
-  hoverEmissionIntensity: 0.05
-  highlightOnHover: 1
-  markerAnchor: {fileID: 0}
-  pressLampRim: {fileID: 0}
 --- !u!23 &2095298815
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -166028,7 +165275,7 @@ BoxCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
@@ -167252,6 +166499,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interactable
   actionType: 0
   floorNumber: 2
+  clickFeedback: 1
   targetRenderers:
   - {fileID: 977532807}
   hoverColor: {r: 0.83, g: 0.86, b: 0.8, a: 1}

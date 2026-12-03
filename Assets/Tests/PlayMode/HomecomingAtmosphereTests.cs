@@ -65,14 +65,14 @@ namespace GraduationProject.Tests
             var mailbox = Control("805_郵便受け");
             yield return WalkTo(new Vector3(-2.05f, .95f, -9.0f)); yield return WalkTo(new Vector3(-2.05f, .95f, mailbox.z));
             yield return ClickAt(mailbox); yield return WalkTo(new Vector3(1.48f, .95f, -6.2f));
-            foreach (var digit in new[] { "8", "0", "5" }) yield return ClickAt(Control("EntranceKey_" + digit));
+            yield return ClickAt(Control("パネル"));
             yield return Until(() => (bool)Find("EntranceAccessController").GetType().GetProperty("DoorOpen").GetValue(Find("EntranceAccessController")), "autolock opens");
             yield return WalkTo(new Vector3(0, .95f, -6.2f)); yield return WalkTo(new Vector3(0, .95f, -2.8f));
             var stairs = loops.Single(l => l.name.StartsWith("階段通路")); yield return TraversePassage(stairs, true, evidence);
             yield return WalkTo(new Vector3(0, .95f, -2.8f));
-            yield return Aim(new Vector3(1.25f, 1.5f, 1.82f));
+            yield return Aim(Control("Call"));
             ScreenCapture.CaptureScreenshot(Path.Combine(evidence, "returned-hall.png")); yield return null;
-            yield return WalkTo(new Vector3(0, .95f, .5f)); yield return ClickAt(new Vector3(1.25f, 1.5f, 1.82f));
+            yield return WalkTo(new Vector3(0, .95f, .5f)); yield return ClickAt(Control("Call"));
             yield return WaitState("Boarding"); yield return WaitForDoors(); yield return WalkTo(CabinStandingPoint);
             yield return new WaitForSeconds(1);
             Assert.That(sounds.Single(s => s.name == "かごの天井").isPlaying, Is.True);

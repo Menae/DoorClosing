@@ -20,6 +20,7 @@ public class InteractionRaycaster : MonoBehaviour
     private Interactable litPressTarget;
     internal Interactable CurrentTarget => currentTarget;
     internal float InteractionDistance => interactDistance;
+    internal bool EmergencyBlackout => normalJourney != null && normalJourney.EmergencyBlackout;
     private int stateChangedFrame = -1;
     private int processedPressFrame = -1;
 
@@ -53,8 +54,7 @@ public class InteractionRaycaster : MonoBehaviour
         ScanForInteractable();
         var mouse = Mouse.current;
         bool holding = mouse != null && mouse.leftButton.isPressed;
-        SetPressLampTarget(holding && currentTarget != null &&
-            (currentTarget.ActionType == PlayerAction.PressOpen || currentTarget.ActionType == PlayerAction.PressClose)
+        SetPressLampTarget(holding && currentTarget != null && currentTarget.ActionType == PlayerAction.PressOpen
             ? currentTarget : null);
         if (pressedOpenTarget != null && (mouse == null || !mouse.leftButton.isPressed ||
             mouse.leftButton.wasReleasedThisFrame || currentTarget != pressedOpenTarget))
@@ -76,10 +76,12 @@ public class InteractionRaycaster : MonoBehaviour
 
         if (currentTarget.TryGetComponent<EntranceControl>(out var entrance))
             entrance.Use();
+        else if (currentTarget.SoundOnly)
+            currentTarget.PlayClickFeedback();
         else if (normalJourney != null && normalJourney.isActiveAndEnabled && !normalJourney.EncounterInMotion)
-            normalJourney.SubmitAction(currentTarget.ActionType, currentTarget.FloorNumber);
+            normalJourney.SubmitInteraction(currentTarget);
         else if (beatStateMachine != null)
-            beatStateMachine.SubmitAction(currentTarget.ActionType, currentTarget.FloorNumber);
+            beatStateMachine.SubmitInteraction(currentTarget);
     }
 
     private void EndOpenHold()

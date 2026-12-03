@@ -74,6 +74,52 @@ public static class GeneratedTone
         return CreateClip("Overload buzzer", samples);
     }
 
+    internal static AudioClip CreateEntranceAcknowledgement()
+    {
+        const float seconds = .07f;
+        var samples = new float[Mathf.RoundToInt(seconds * SampleRate)];
+        for (int i = 0; i < samples.Length; i++)
+        {
+            float time = i / (float)SampleRate;
+            float envelope = Mathf.Clamp01(time / .006f) * Mathf.Clamp01((seconds - time) / .011f);
+            samples[i] = envelope * .4f * Mathf.Sin(2 * Mathf.PI * 1100f * time);
+        }
+        return CreateClip("Entrance acknowledgement", samples);
+    }
+
+    internal static AudioClip CreateRejectedPress()
+    {
+        var samples = new float[Mathf.RoundToInt(.18f * SampleRate)];
+        for (int i = 0; i < samples.Length; i++)
+        {
+            float time = i / (float)SampleRate;
+            float pulse = time % .097f;
+            float envelope = Mathf.Clamp01(pulse / .006f) * Mathf.Clamp01((.069f - pulse) / .012f);
+            float phase = time * (2 * Mathf.PI * 146f);
+            samples[i] = envelope * (.24f * Mathf.Sin(phase) + .09f * Mathf.Sin(3 * phase) + .035f * Mathf.Sin(5 * phase));
+        }
+        return CreateClip("Rejected button", samples);
+    }
+
+    internal static AudioClip CreateLockedDoorRattle()
+    {
+        var samples = new float[Mathf.RoundToInt(.39f * SampleRate)];
+        var noise = new System.Random(801);
+        float previous = 0f;
+        for (int i = 0; i < samples.Length; i++)
+        {
+            float time = i / (float)SampleRate;
+            float strike = time >= .22f ? time - .22f : time >= .105f ? time - .105f : time;
+            float grit = 2f * (float)noise.NextDouble() - 1f;
+            float envelope = Mathf.Clamp01(strike / .003f) * Mathf.Exp(-strike * 46f);
+            float phase = strike * (2 * Mathf.PI);
+            samples[i] = envelope * (.18f * Mathf.Sin(172f * phase) + .12f * Mathf.Sin(683f * phase)
+                + .05f * Mathf.Sin(1411f * phase) + .045f * (grit - previous));
+            previous = grit;
+        }
+        return CreateClip("Locked iron door", samples);
+    }
+
     internal static AudioClip CreateEntrapmentImpact(string name, float seconds, float attack, float frequency,
         params float[] repeats)
     {

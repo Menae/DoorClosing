@@ -212,7 +212,7 @@ namespace GraduationProject.Tests
             yield return null;
         }
 
-  [UnityTest, Category(SlowCategory)] public IEnumerator Homecoming_PostboxKeypadGateAndContinuousNight_UseInputSystem()
+  [UnityTest, Category(SlowCategory)] public IEnumerator Homecoming_OptionalPostboxAndContinuousNight_UseInputSystem()
    => HomecomingRoute(false,fullStory:true);
 
   private static IEnumerator CapturePlay001UI(string file)
@@ -272,7 +272,7 @@ namespace GraduationProject.Tests
   }
 
   [UnityTest, Category(SlowCategory)]
-  public IEnumerator Homecoming_OpenCloseButtonRimsFollowPressAndAim_UseInputSystem()
+  public IEnumerator Homecoming_OpenButtonRimsFollowPressAndAim_UseInputSystem()
   {
    yield return LoadSavedNight(1);
    yield return BoardCabin();
@@ -290,7 +290,7 @@ namespace GraduationProject.Tests
    }
    var reference = building.Find("RealismDetails/EntrancePanel/Floor8").GetComponent(GameAccess.Type("DestinationButtonLamp"));
    var orange = CampaignSaveTests.Field<Material>(reference, "lightMaterial").GetColor("_BaseColor");
-   foreach (var name in new[] { "Open", "Close", "SideLeftOpen", "SideLeftClose", "SideRightOpen", "SideRightClose" })
+   foreach (var name in new[] { "Open", "SideLeftOpen", "SideRightOpen" })
    {
     yield return Aim(Control(name));
     var target = CampaignSaveTests.Field<Component>(raycaster, "currentTarget");
@@ -301,7 +301,7 @@ namespace GraduationProject.Tests
     yield return null;
     Assert.That(rim.sharedMaterial, Is.Not.SameAs(unlit));
     Assert.That(rim.sharedMaterial.GetColor("_BaseColor"), Is.EqualTo(orange));
-    if (name == "Open" || name == "Close") yield return CapturePlay001UI(name + "-lit.png");
+    if (name == "Open") yield return CapturePlay001UI(name + "-lit.png");
     yield return Aim(camera.transform.position + Vector3.up);
     Assert.That(rim.sharedMaterial, Is.SameAs(unlit), "Aiming away turns the rim off while held");
     yield return Aim(Control(name));
@@ -524,10 +524,6 @@ namespace GraduationProject.Tests
    foreach(int floor in Enumerable.Range(2,9)) foreach(int unit in Enumerable.Range(1,5))
     Assert.That(boxes.Count(t=>t.name==(floor*100+unit)+"_郵便受け"),Is.EqualTo(1));
    ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"01-entrance.png"));
-   yield return WalkTo(new Vector3(1.48f,.95f,-6.2f));
-   yield return ClickAt(Control("EntranceKey_8")); yield return ClickAt(Control("EntranceKey_0")); yield return ClickAt(Control("EntranceKey_5"));
-   Assert.That(EntryFlag("Unlocked"),Is.False,"Number alone cannot bypass examining own mailbox");
-   Assert.That(entrance.GetType().GetProperty("EnteredNumber").GetValue(entrance),Is.EqualTo(""));
    yield return WalkTo(new Vector3(0,.95f,-6.3f)); yield return Aim(new Vector3(0,.95f,-3.5f),true);
    Press(keyboard.wKey,queueEventOnly:true); yield return new WaitForSeconds(.8f); Release(keyboard.wKey,queueEventOnly:true); yield return null;
    Assert.That(player.position.z,Is.LessThan(-5.1f),"Closed glass doors physically block entry");
@@ -557,15 +553,10 @@ namespace GraduationProject.Tests
    yield return new WaitForSeconds(.5f); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"03-postbox-open.png"));
    Assert.That(marker.gameObject.activeSelf,Is.False,"Examined mailbox no longer advertises an action");
    yield return WalkTo(new Vector3(1.48f,.95f,-6.2f));
-   yield return VerifyHoverColor("EntranceKey_5", changes:true); yield return new WaitForSeconds(.3f);
-   Assert.That(UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Count(t=>t.name.StartsWith("EntranceKey_")&&t.name.EndsWith("_▲")),Is.EqualTo(1),"One grouped cue, not eleven overlapping triangles");
-   ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"03b-keypad-marker.png"));
-   foreach(string n in new[]{"9","9","9"}) yield return ClickAt(Control("EntranceKey_"+n));
-   Assert.That(EntryFlag("Unlocked"),Is.False,"Wrong room number must not open entrance");
-   yield return new WaitForSeconds(.8f);
-   yield return ClickAt(Control("EntranceKey_8")); yield return ClickAt(Control("EntranceKey_C"));
-   Assert.That(entrance.GetType().GetProperty("EnteredNumber").GetValue(entrance),Is.EqualTo(""),"Cancel clears entry");
-   foreach(string n in new[]{"8","0","5"}) yield return ClickAt(Control("EntranceKey_"+n));
+   yield return Aim(Control("パネル")); yield return new WaitForSeconds(.3f);
+   Assert.That(GameObject.Find("パネル_▲"),Is.Not.Null);
+   ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"03b-panel-marker.png"));
+   yield return ClickAt(Control("パネル"));
    Assert.That(EntryFlag("Unlocked"),Is.True);
    yield return Until(()=>EntryFlag("DoorOpen"),"entrance opens");
    ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"04-unlocked.png"));
@@ -573,7 +564,7 @@ namespace GraduationProject.Tests
    yield return Aim(new Vector3(-2.55f,1.75f,1.85f)); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"05-hall.png"));
    yield return WalkTo(new Vector3(0,.95f,.5f));
    yield return VerifyHoverColor("Call", changes:true);
-   yield return ClickAt(new Vector3(1.25f,1.5f,1.82f));
+   yield return ClickAt(Control("Call"));
    yield return WaitState("Boarding"); yield return WaitForDoors(); yield return WalkTo(CabinStandingPoint);
    yield return VerifyHoverColor("Intercom", changes:false);
    if(closeWithoutFloor)
@@ -635,7 +626,7 @@ namespace GraduationProject.Tests
     GameAccess.Set(tuning, "speedMetresPerMinute", 840f);
     GameAccess.Set(tuning, "rampSeconds", .5f);
    }
-   yield return WalkTo(new Vector3(0,.95f,.5f)); yield return ClickAt(new Vector3(1.25f,1.5f,1.82f));
+   yield return WalkTo(new Vector3(0,.95f,.5f)); yield return ClickAt(Control("Call"));
    yield return WaitState("Boarding"); yield return WaitForDoors(); yield return WalkTo(CabinStandingPoint);
    yield return ClickAt(Control("Floor8")); yield return Until(()=>Find("LureAnomaly")!=null,"first anomaly",40);
    if(wetLure)
@@ -884,6 +875,74 @@ namespace GraduationProject.Tests
 
   private string EncounterState() => CampaignSaveTests.Field<object>(Find("BeatStateMachine"),"currentState").ToString();
 
+  [UnityTest]
+  public IEnumerator Homecoming_UnusedCabinButtonsAndLockedDoorsHaveSoundOnly_UseInputSystem()
+  {
+      yield return LoadSavedNight(1);
+      var story = Find("HomecomingCampaign");
+      var elevator = Find("ElevatorController");
+      var raycaster = Find("InteractionRaycaster");
+      var corridor = fixtureScene.GetRootGameObjects().Single(root => root.name == "HomeCorridor");
+      PlacePlayerForSoundTest(new Vector3(0, .95f, .5f));
+      yield return ClickAt(Control("Call"));
+      yield return WaitForDoors();
+      Assert.That(State, Is.EqualTo("Boarding"));
+      PlacePlayerForSoundTest(CabinStandingPoint);
+      var building = GameObject.Find("Building").transform;
+      int homeRide = StoryInt(story, "HomeRide");
+      int currentRide = StoryInt(story, "CurrentRide");
+      var encounter = EncounterState();
+
+      foreach (string path in new[] { "EntrancePanel/Floor7", "SideLeftPanel/SideLeftFloor1", "SideRightPanel/SideRightFloor9" })
+      {
+          var button = building.Find("RealismDetails/" + path);
+          var face = button.GetComponent<Renderer>();
+          var material = face.sharedMaterial;
+          yield return CheckSoundOnly(button, "Rejected button");
+          Assert.That(face.sharedMaterial, Is.SameAs(material));
+          Assert.That(CampaignSaveTests.Get(elevator, "DestinationSelected"), Is.False);
+          Assert.That(CampaignSaveTests.Get(elevator, "IsDoorOpen"), Is.True);
+      }
+
+      // Set up the corridor view without advancing the selected encounter.
+      CampaignSaveTests.Call(journey, "PrepareEncounterEnvironment");
+      Assert.That(corridor.activeSelf, Is.True);
+      var doors = corridor.GetComponentsInChildren<Transform>().Single(t => t.name == "ExteriorCorridorArt");
+      foreach (string room in new[] { "801", "802", "803", "804" })
+      {
+          var door = doors.Find(room + "/Door");
+          var pose = door.localToWorldMatrix;
+          PlacePlayerForSoundTest(new Vector3(-.2f, .95f, door.position.z));
+          yield return CheckSoundOnly(door, "Locked iron door");
+          Assert.That(door.localToWorldMatrix, Is.EqualTo(pose));
+      }
+      Assert.That(State, Is.EqualTo("Boarding"));
+      Assert.That(EncounterState(), Is.EqualTo(encounter));
+      Assert.That(StoryInt(story, "HomeRide"), Is.EqualTo(homeRide));
+      Assert.That(StoryInt(story, "CurrentRide"), Is.EqualTo(currentRide));
+
+      IEnumerator CheckSoundOnly(Transform target, string clipName)
+      {
+          yield return ClickAt(target.GetComponent<Collider>().bounds.center);
+          Assert.That(CampaignSaveTests.Field<Component>(raycaster, "currentTarget")?.transform, Is.SameAs(target));
+          var audio = target.GetComponentInChildren<AudioSource>();
+          Assert.That(audio, Is.Not.Null);
+          Assert.That(audio.clip.name, Is.EqualTo(clipName));
+          Assert.That(audio.isPlaying, Is.True);
+          Assert.That(UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+              .Any(t => t.name == target.name + "_▲"), Is.False);
+      }
+  }
+
+  private void PlacePlayerForSoundTest(Vector3 position)
+  {
+      var body = player.GetComponent<CharacterController>();
+      body.enabled = false;
+      player.position = position;
+      body.enabled = true;
+      Physics.SyncTransforms();
+  }
+
   private IEnumerator BoardFromHall(bool waitForTravel = true)
   {
    yield return BoardCabin();
@@ -894,7 +953,7 @@ namespace GraduationProject.Tests
   private IEnumerator BoardCabin()
   {
    yield return WalkTo(new Vector3(0,.95f,.5f));
-   yield return ClickAt(new Vector3(1.25f,1.5f,1.82f));
+   yield return ClickAt(Control("Call"));
    yield return WaitState("Boarding");
    yield return WaitForDoors();
    yield return WalkTo(CabinStandingPoint);
@@ -1055,15 +1114,10 @@ namespace GraduationProject.Tests
    yield return ClickAt(Control("SideRightEmergency"));
    Assert.That(State,Is.EqualTo("EmergencyStopped"));
    Assert.That(StoryInt(story,"HomeRide"),Is.EqualTo(planned+(zeroNight?0:1)));
-   if(zeroNight)
+   Assert.That(sound.isPlaying,Is.False);
+   Assert.That(CampaignSaveTests.Field<AudioClip>(Find("ElevatorController"),"rejectedPress"),Is.Not.Null);
+   if(!zeroNight)
    {
-    Assert.That(sound.isPlaying,Is.False);
-    Assert.That(lamp.intensity,Is.EqualTo(baseline));
-   }
-   else
-   {
-    yield return Until(()=>lamp.intensity<baseline,"one light dip");
-    Assert.That(sound.isPlaying,Is.True,"low cue is playing");
     yield return ClickAt(Control("SideRightEmergency"));
     Assert.That(StoryInt(story,"HomeRide"),Is.EqualTo(planned+1),"Stopped travel accepts only one stop");
    }

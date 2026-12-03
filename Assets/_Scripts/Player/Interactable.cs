@@ -3,9 +3,12 @@ using UnityEngine;
 
 public class Interactable : MonoBehaviour
 {
+    private enum Feedback { None, RejectedButton, LockedDoor }
+
     [Header("Action")]
     [SerializeField] private PlayerAction actionType = PlayerAction.None;
     [SerializeField] private int floorNumber = -1;
+    [SerializeField] private Feedback clickFeedback;
 
     [Header("Hover Highlight")]
     [SerializeField] private Renderer[] targetRenderers;
@@ -21,19 +24,40 @@ public class Interactable : MonoBehaviour
     private bool isHovered;
     private Material unlitRim, litRim;
     private Coroutine pressFlash;
+    private AudioSource feedbackAudio;
 
     public PlayerAction ActionType => actionType;
     public int FloorNumber => floorNumber;
     internal Transform MarkerAnchor => markerAnchor;
+    internal bool SoundOnly => clickFeedback != Feedback.None;
 
     private void Awake()
     {
-        if (highlightOnHover) CacheMaterials();
+        if (highlightOnHover && !SoundOnly) CacheMaterials();
         if (pressLampRim != null)
         {
             unlitRim = pressLampRim.sharedMaterial;
             litRim = DestinationButtonLamp.CreateLitMaterial();
         }
+    }
+
+    internal void PlayClickFeedback()
+    {
+        if (feedbackAudio == null)
+        {
+            var sound = new GameObject("操作の応答音");
+            sound.transform.SetParent(transform, false);
+            if (TryGetComponent<Collider>(out var collider)) sound.transform.position = collider.bounds.center;
+            feedbackAudio = sound.AddComponent<AudioSource>();
+            feedbackAudio.playOnAwake = false;
+            feedbackAudio.spatialBlend = 1;
+            feedbackAudio.minDistance = 1;
+            feedbackAudio.maxDistance = 5;
+            feedbackAudio.volume = clickFeedback == Feedback.RejectedButton ? .11f : .15f;
+            feedbackAudio.clip = clickFeedback == Feedback.RejectedButton
+                ? GeneratedTone.CreateRejectedPress() : GeneratedTone.CreateLockedDoorRattle();
+        }
+        feedbackAudio.Play();
     }
 
     private void Reset()
@@ -85,6 +109,7 @@ public class Interactable : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (feedbackAudio != null && feedbackAudio.clip != null) Destroy(feedbackAudio.clip);
         if (litRim != null) Destroy(litRim);
         if (runtimeMaterials == null) return;
         foreach (var material in runtimeMaterials)

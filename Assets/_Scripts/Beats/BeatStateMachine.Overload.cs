@@ -28,13 +28,14 @@ public partial class BeatStateMachine
         holdingOpen = false;
     }
 
-    private void SubmitOverloadAction(PlayerAction action)
+    private void SubmitOverloadAction(PlayerAction action, Interactable button)
     {
         if (overloadAction != PlayerAction.None) return;
         if (ResponseEvaluator.Decide(ResponseEvaluator.Situation.Overload, action, cueReady) == ResponseEvaluator.Response.Wrong ||
             (action == PlayerAction.TouchHomeDoor && currentBeat.Category == AnomalyCategory.Lure && !IsPassengerInsideCabin))
         {
             overloadAction = action;
+            if (action == PlayerAction.PressClose) elevatorController?.LightCloseButton(button);
             if (action == PlayerAction.PressCall) panelFeedback?.PlayCall();
         }
     }

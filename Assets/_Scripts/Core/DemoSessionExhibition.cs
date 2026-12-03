@@ -9,7 +9,7 @@ public sealed partial class DemoSession
 {
     [SerializeField] private EditableNotice exhibitionNotice;
     [SerializeField] private EntranceAccessController exhibitionEntrance;
-    [SerializeField] private Light exhibitionMailboxLight, exhibitionCallLight, exhibitionHomeLight;
+    [SerializeField] private Light exhibitionCallLight, exhibitionHomeLight;
     private HomecomingExhibition exhibition;
     private CampaignSaveStore exhibitionStore;
     private CampaignSaveStore.ProfileData ownerProfile;
@@ -20,7 +20,7 @@ public sealed partial class DemoSession
     private bool visitorSettingsChanged;
     private GameObject idleWarning;
     private double lastActivity, clearStarted;
-    private enum IntroductionHint { None, Mailbox, Keypad, Call, Home }
+    private enum IntroductionHint { None, Panel, Call, Home }
     private IntroductionHint pendingHint, visibleHint;
     private float hintElapsed;
     private Light hintLight;
@@ -191,7 +191,6 @@ public sealed partial class DemoSession
             mousePress || (mouse != null && (mouse.delta.ReadValue() != Vector2.zero ||
                 mouse.scroll.ReadValue() != Vector2.zero));
         TickTitleDoors(now, activity);
-        TickIntroductionHint();
         if (ownerSaveAt >= 0 && now >= ownerSaveAt) FlushOwnerSettings();
         if (page == "Title" && keyboard != null && keyboard.shiftKey.isPressed && keyboard.oKey.isPressed)
         {
@@ -241,9 +240,8 @@ public sealed partial class DemoSession
 
     private IntroductionHint FindIntroductionHint()
     {
-        if (!exhibitionEntrance.MailboxInspected) return IntroductionHint.Mailbox;
-        if (exhibitionEntrance.WaitingForNumber) return IntroductionHint.Keypad;
-        if (!exhibitionEntrance.DoorOpen) return IntroductionHint.None;
+        if (!exhibitionEntrance.Unlocked) return IntroductionHint.Panel;
+        if (!exhibitionEntrance.DoorOpen || exhibition == null) return IntroductionHint.None;
         if (journey.State == NormalJourneyController.JourneyState.WaitingForCall) return IntroductionHint.Call;
         if (journey.State == NormalJourneyController.JourneyState.Arrived && exhibitionHomeLight != null &&
             Vector2.Distance(new Vector2(player.transform.position.x, player.transform.position.z),
@@ -254,7 +252,7 @@ public sealed partial class DemoSession
 
     private void TickIntroductionHint()
     {
-        if (!introduction || campaign.CurrentNight != 0 || transition || menuOpen || exhibitionEntrance == null) return;
+        if (!introduction || campaign == null || campaign.CurrentNight != 0 || transition || menuOpen || exhibitionEntrance == null) return;
         var next = FindIntroductionHint();
         if (next != pendingHint)
         {
@@ -264,11 +262,12 @@ public sealed partial class DemoSession
         }
         if (next == IntroductionHint.None) return;
         hintElapsed += Time.deltaTime;
-        if (hintElapsed < exhibition.IntroductionHintSeconds) return;
+        float hintSeconds = exhibition != null ? exhibition.IntroductionHintSeconds : 20f;
+        if (hintElapsed < hintSeconds) return;
         SetIntroductionHint(next);
         if (hintLight != null)
         {
-            float phase = (hintElapsed - exhibition.IntroductionHintSeconds) * (2 * Mathf.PI / 3f);
+            float phase = (hintElapsed - hintSeconds) * (2 * Mathf.PI / 3f);
             hintLight.intensity = hintLightIntensity * (.65f - .35f * Mathf.Cos(phase));
         }
     }
@@ -281,17 +280,16 @@ public sealed partial class DemoSession
             hintLight.enabled = false;
             hintLight.intensity = hintLightIntensity;
         }
-        if (visibleHint == IntroductionHint.Keypad) exhibitionEntrance.SetNumberHint(null);
+        if (visibleHint == IntroductionHint.Panel) exhibitionEntrance.SetPanelHint(null);
         visibleHint = next;
         hintLight = next switch
         {
-            IntroductionHint.Mailbox => exhibitionMailboxLight,
             IntroductionHint.Call => exhibitionCallLight,
             IntroductionHint.Home => exhibitionHomeLight,
             _ => null
         };
-        if (next == IntroductionHint.Keypad)
-            exhibitionEntrance.SetNumberHint(W("exhibition.hint.keypad", "部屋番号を入力"));
+        if (next == IntroductionHint.Panel)
+            exhibitionEntrance.SetPanelHint(W("exhibition.hint.keypad", "触れる"));
         if (hintLight != null)
         {
             hintLightIntensity = hintLight.intensity;

@@ -2,11 +2,9 @@ using System.Collections;
 using TMPro;
 using UnityEngine;
 
-// The first visit teaches the home number through the postbox and the entrance keypad.
 public sealed class EntranceAccessController : MonoBehaviour
 {
     [Header("入口の設定")]
-    [SerializeField] private string roomNumber = "805";
     [SerializeField] private TMP_Text display;
     [SerializeField] private Transform leftDoor, rightDoor, mailboxLid;
     [SerializeField, Min(.1f)] private float doorSeconds = 1.6f;
@@ -18,17 +16,12 @@ public sealed class EntranceAccessController : MonoBehaviour
     [SerializeField, Range(0, 1)] private float exhibitionDoorVolume = .12f;
     private AudioSource audioSource;
     private AudioClip generatedKeySound;
-    private string entered = "";
-    private bool rejecting;
     private string displayBeforeHint;
     private float fontSizeBeforeHint;
     public bool MailboxInspected { get; private set; }
     public bool Unlocked { get; private set; }
     public bool DoorOpen { get; private set; }
-    public string EnteredNumber => entered;
-    internal bool WaitingForNumber => MailboxInspected && !Unlocked && !rejecting && entered.Length == 0;
-
-    internal void SetNumberHint(string hint)
+    internal void SetPanelHint(string hint)
     {
         if (display == null) return;
         if (hint == null)
@@ -39,7 +32,7 @@ public sealed class EntranceAccessController : MonoBehaviour
             displayBeforeHint = null;
             return;
         }
-        if (!WaitingForNumber || displayBeforeHint != null || hint.Length == 0) return;
+        if (Unlocked || displayBeforeHint != null || hint.Length == 0) return;
         displayBeforeHint = display.text;
         fontSizeBeforeHint = display.fontSize;
         float width = display.GetPreferredValues(hint, Mathf.Infinity, Mathf.Infinity).x;
@@ -55,28 +48,17 @@ public sealed class EntranceAccessController : MonoBehaviour
         audioSource = soundObject.AddComponent<AudioSource>();
         audioSource.playOnAwake = false; audioSource.spatialBlend = 1;
         audioSource.minDistance = 1; audioSource.maxDistance = 5;
-        if (keySound == null)
-        {
-            // Quiet equipment acknowledgement, with a short ramp to avoid a click at each end.
-            const int rate = 22050, count = 1543;
-            var samples = new float[count];
-            for (int i = 0; i < count; i++)
-                samples[i] = Mathf.Sin(2 * Mathf.PI * 1100 * i / rate) *
-                    Mathf.Min(1, i / 150f, (count - 1 - i) / 250f) * .4f;
-            generatedKeySound = AudioClip.Create("EntranceKeyAcknowledgement", count, 1, rate, false);
-            generatedKeySound.SetData(samples, 0); keySound = generatedKeySound;
-        }
+        if (keySound == null) keySound = generatedKeySound = GeneratedTone.CreateEntranceAcknowledgement();
         Draw("---", new Color(.55f, .67f, .64f));
     }
 
-    internal bool CanUse(EntranceControl.Kind kind) => !Unlocked &&
-        (kind == EntranceControl.Kind.Mailbox ? !MailboxInspected : MailboxInspected && !rejecting);
+    internal bool CanUse(EntranceControl.Kind kind) =>
+        kind == EntranceControl.Kind.Mailbox ? !MailboxInspected : !Unlocked;
 
     internal void InspectMailbox()
     {
         if (!CanUse(EntranceControl.Kind.Mailbox)) return;
         MailboxInspected = true;
-        Draw("---", new Color(.82f, .96f, .84f));
         StartCoroutine(OpenMailbox());
     }
 
@@ -93,39 +75,19 @@ public sealed class EntranceAccessController : MonoBehaviour
         }
     }
 
-    internal void Press(string symbol)
+    internal void UsePanel()
     {
-        if (!CanUse(EntranceControl.Kind.Key)) return;
-        if (keySound != null) audioSource.PlayOneShot(keySound, keyVolume);
-        if (symbol == "C")
-        {
-            entered = "";
-            if (displayBeforeHint == null) Draw("---", Color.white);
-            return;
-        }
-        if (symbol.Length != 1 || symbol[0] < '0' || symbol[0] > '9') return;
-        SetNumberHint(null);
-        entered += symbol;
-        Draw(entered.PadRight(roomNumber.Length, '-'), Color.white);
-        if (entered.Length < roomNumber.Length) return;
-        if (entered == roomNumber)
-        {
-            Unlocked = true;
-            Draw(roomNumber, new Color(.64f, 1, .72f));
-            StartCoroutine(OpenDoors());
-        }
-        else StartCoroutine(Reject());
-    }
-
-    private IEnumerator Reject()
-    {
-        rejecting = true; Draw(entered, new Color(1, .45f, .35f));
-        yield return new WaitForSeconds(.65f);
-        entered = ""; rejecting = false; Draw("---", Color.white);
+        if (!CanUse(EntranceControl.Kind.Panel)) return;
+        SetPanelHint(null);
+        Unlocked = true;
+        Draw("---", new Color(.64f, 1, .72f));
+        audioSource.PlayOneShot(keySound, keyVolume);
+        StartCoroutine(OpenDoors());
     }
 
     private IEnumerator OpenDoors()
     {
+        yield return new WaitForSeconds(.7f);
         if (doorSound != null)
             audioSource.PlayOneShot(doorSound, HomecomingExhibition.Enabled ? exhibitionDoorVolume : doorVolume);
         Vector3 left = leftDoor.localPosition, right = rightDoor.localPosition;

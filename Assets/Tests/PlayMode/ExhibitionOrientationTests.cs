@@ -27,7 +27,7 @@ namespace GraduationProject.Tests
         private Light HintLight(string field) => CampaignSaveTests.Field<Light>(demo, field);
 
         [UnityTest]
-        public IEnumerator Homecoming_ZeroHasNoExhibitionObjectiveOrHint()
+        public IEnumerator Homecoming_EntrancePanelOpensWithoutMailbox_UseInputSystem()
         {
             yield return LoadPersistentScene();
             Assert.That(CampaignSaveTests.Field<Object>(demo, "exhibition"), Is.Null);
@@ -36,10 +36,38 @@ namespace GraduationProject.Tests
             Assert.That(HasExhibitionText(ExhibitionObjective), Is.False);
             yield return Until(() => !Flag("IsTransitioning"), "regular mode starts");
             Assert.That(VisibleIntroductionHint, Is.EqualTo("None"));
-            Assert.That(HintLight("exhibitionMailboxLight").enabled, Is.False);
             Assert.That(HintLight("exhibitionCallLight").enabled, Is.False);
             Assert.That(HintLight("exhibitionHomeLight").enabled, Is.False);
-            Assert.That(HasExhibitionText("部屋番号を入力"), Is.False);
+            yield return VerifyEntrancePanel();
+        }
+
+        private IEnumerator VerifyEntrancePanel()
+        {
+            var access = Find("EntranceAccessController");
+            var leftDoor = CampaignSaveTests.Field<Transform>(access, "leftDoor");
+            var original = leftDoor.localPosition;
+            yield return null;
+            Assert.That(VisibleIntroductionHint, Is.EqualTo("None"));
+            CampaignSaveTests.Set(demo, "hintElapsed", 19.65f);
+            yield return null;
+            Assert.That(HasExhibitionText("触れる"), Is.False);
+            yield return Until(() => HasExhibitionText("触れる"), "panel is the first hint after 20 seconds", 2f);
+            Assert.That(VisibleIntroductionHint, Is.EqualTo("Panel"));
+            Assert.That(CampaignSaveTests.Get(access, "MailboxInspected"), Is.False);
+            yield return WalkTo(new Vector3(1.48f, .95f, -6.2f));
+            yield return Aim(Control("パネル"));
+            var clickTime = Time.time;
+            Press(mouse.leftButton, queueEventOnly: true);
+            yield return null;
+            Assert.That(CampaignSaveTests.Get(access, "Unlocked"), Is.True);
+            Assert.That(CampaignSaveTests.Field<AudioSource>(access, "audioSource").isPlaying, Is.True);
+            Assert.That(leftDoor.localPosition, Is.EqualTo(original), "The beep precedes the opening.");
+            Assert.That(HasExhibitionText("触れる"), Is.False);
+            Release(mouse.leftButton, queueEventOnly: true);
+            yield return Until(() => leftDoor.localPosition != original, "the entrance starts opening");
+            Assert.That(Time.time - clickTime, Is.InRange(.5f, 1f));
+            yield return Until(() => (bool)CampaignSaveTests.Get(access, "DoorOpen"), "entrance doors open");
+            Assert.That(CampaignSaveTests.Get(access, "MailboxInspected"), Is.False);
         }
 
         [UnityTest, Category(SlowCategory), Timeout(180000)]
