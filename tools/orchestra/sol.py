@@ -643,6 +643,9 @@ def last_failure(events_path, offset):
 def build_command(codex, args, session, schema, report):
     common = ["-m", args.model, "-c", f'model_reasoning_effort="{args.effort}"', *NO_USER_INPUT,
               "--json", "--output-schema", str(schema), "-o", str(report)]
+    if args.speed != "standard":
+        # Codex Fast mode: about 1.5x token speed for 2x usage; only when the user has allowed it.
+        common[4:4] = ["-c", f'service_tier="{args.speed}"']
     if session:
         # resume accepts neither --sandbox nor --approve-for-me; restate the approved policy as config.
         if args.read_only:
@@ -708,7 +711,7 @@ def run(args):
         report = run_dir / "report.json"
         events = run_dir / "events.jsonl"
         meta = {
-            "task": args.task, "route": "cli", "model": args.model, "effort": args.effort,
+            "task": args.task, "route": "cli", "model": args.model, "effort": args.effort, "speed": args.speed,
             "sandbox": "read-only" if args.read_only else "workspace-write", "resume": args.resume,
             "scope": args.scope, "allow_dirty": args.allow_dirty, "timeout_min": args.timeout_min,
             "retries": args.retries, "rg": rg,
@@ -886,6 +889,8 @@ def main():
     common(start)
     start.add_argument("--model", default=DEFAULT_MODEL, help=f"{DEFAULT_MODEL} by default; {HARD_MODEL} for hard problems")
     start.add_argument("--effort", default=DEFAULT_EFFORT)
+    start.add_argument("--speed", choices=["standard", "fast"], default="standard",
+                       help="Codex service tier; fast uses 2x usage and needs the user's permission")
     start.add_argument("--read-only", action="store_true", help="investigation only; no workspace writes")
     start.add_argument("--resume", help="continue an earlier Sol session id (review feedback, follow-ups)")
     start.add_argument("--timeout-min", type=float, default=CLI_TIMEOUT_MIN, help="kill each attempt after N minutes (0 = no limit)")
