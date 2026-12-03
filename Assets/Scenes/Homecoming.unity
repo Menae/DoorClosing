@@ -53909,6 +53909,8 @@ MonoBehaviour:
   droneVolume: 0.518
   soundFadeSeconds: 1.2
   corridor: {fileID: 1444219853}
+  daylightFirstDoor: {fileID: 1723114027}
+  daylightApproachProgressLimit: 0.45
   streetlight: {fileID: 281076175}
   showcaseVistaMesh: {fileID: 4300000, guid: 90c2d35754b8a044fb374756fd454c51, type: 2}
   closedHomeFacade:

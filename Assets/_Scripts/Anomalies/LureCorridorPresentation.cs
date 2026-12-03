@@ -26,6 +26,9 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     [SerializeField, Min(0)] private float soundFadeSeconds = 1.2f;
     [Header("偽8階の見せ場")]
     [SerializeField] private Transform corridor;
+    [SerializeField] private Transform daylightFirstDoor;
+    [Tooltip("昼の偽8階で、801号室の先から802の激化境界までに進む暗さ。値を上げると境界の手前で暗くなります。")]
+    [SerializeField, Range(0, 0.9f)] private float daylightApproachProgressLimit = .45f;
     [SerializeField] private Light streetlight;
     [SerializeField] private Mesh showcaseVistaMesh;
     [Header("昼・夜景がないときの805")]
@@ -46,6 +49,7 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     private LureAnomaly owner;
     private bool hasSnapshot, revealing, overloadEscalation, escalationPaused, heldForDeathFade;
     private float elapsed;
+    private float daylightApproachProgress;
     private float daylightRevealStart;
     private float daylightOverloadDeathSeconds;
     private float soundElapsed;
@@ -125,6 +129,24 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         for (int i = 0; i < count; i++)
             if (closedHomeFacade[i] != null) closedHomeFacade[i].SetActive(closedFacadeActive[i]);
         closedFacadeActive = null;
+    }
+
+    internal void SampleDaylightApproach(Vector3 passengerPosition, Transform safetyBoundary)
+    {
+        if (showcase?.Showcase != ShowcaseWorld.Daylight || revealing || heldForDeathFade ||
+            daylightOverloadDeathSeconds > 0f || daylightFirstDoor == null || safetyBoundary == null) return;
+
+        const float pastDoorCenter = .5f;
+        var direction = safetyBoundary.forward;
+        float distanceFromDoor = Vector3.Dot(passengerPosition - daylightFirstDoor.position, direction);
+        float boundaryFromDoor = Vector3.Dot(safetyBoundary.position - daylightFirstDoor.position, direction);
+        if (boundaryFromDoor <= pastDoorCenter) return;
+
+        float progress = daylightApproachProgressLimit * Mathf.InverseLerp(pastDoorCenter, boundaryFromDoor, distanceFromDoor);
+        // Like the reveal, the daylight change does not rewind while returning to the lift.
+        if (progress <= daylightApproachProgress) return;
+        daylightApproachProgress = progress;
+        ApplyWorld(WorldProgress);
     }
 
     internal void BeginOverloadEscalation()
@@ -223,7 +245,7 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     {
         if (!hasSnapshot || source != owner || revealing) return;
         bool daylight = showcase?.Showcase == ShowcaseWorld.Daylight;
-        if (daylight) daylightRevealStart = overloadEscalation ? WorldProgress : 0f;
+        if (daylight) daylightRevealStart = WorldProgress;
         revealing = true;
         if (!overloadEscalation || daylight) elapsed = 0;
         overloadEscalation = false;
@@ -271,11 +293,12 @@ public sealed class LureCorridorPresentation : MonoBehaviour
             if (showcase.Showcase != ShowcaseWorld.Daylight) return Mathf.Clamp01(elapsed / duration);
             if (heldForDeathFade && (revealing || overloadEscalation)) return 1f;
             if (overloadEscalation && daylightOverloadDeathSeconds == 0f)
-                return Mathf.Min(elapsed, showcase.RevealSeconds) / duration;
+                return Mathf.Max(daylightApproachProgress, Mathf.Min(elapsed, showcase.RevealSeconds) / duration);
             // Only the state machine can commit to death. A close that finishes
             // during the transition can still return the player to the lift.
             const float lastLivingProgress = .9f;
-            return Mathf.Lerp(daylightRevealStart, lastLivingProgress, Mathf.Clamp01(elapsed / duration));
+            return Mathf.Max(daylightApproachProgress,
+                Mathf.Lerp(daylightRevealStart, lastLivingProgress, Mathf.Clamp01(elapsed / duration)));
         }
     }
 
@@ -325,6 +348,7 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         overloadEscalation = false;
         escalationPaused = false;
         heldForDeathFade = false;
+        daylightApproachProgress = 0f;
         daylightOverloadDeathSeconds = 0f;
         exteriorFillOpening = false;
         if (!hasSnapshot) return;

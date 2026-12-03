@@ -16,29 +16,9 @@ public sealed class EntranceAccessController : MonoBehaviour
     [SerializeField, Range(0, 1)] private float exhibitionDoorVolume = .12f;
     private AudioSource audioSource;
     private AudioClip generatedKeySound;
-    private string displayBeforeHint;
-    private float fontSizeBeforeHint;
     public bool MailboxInspected { get; private set; }
     public bool Unlocked { get; private set; }
     public bool DoorOpen { get; private set; }
-    internal void SetPanelHint(string hint)
-    {
-        if (display == null) return;
-        if (hint == null)
-        {
-            if (displayBeforeHint == null) return;
-            display.text = displayBeforeHint;
-            display.fontSize = fontSizeBeforeHint;
-            displayBeforeHint = null;
-            return;
-        }
-        if (Unlocked || displayBeforeHint != null || hint.Length == 0) return;
-        displayBeforeHint = display.text;
-        fontSizeBeforeHint = display.fontSize;
-        float width = display.GetPreferredValues(hint, Mathf.Infinity, Mathf.Infinity).x;
-        display.fontSize *= Mathf.Min(1f, display.rectTransform.rect.width * .92f / Mathf.Max(.001f, width));
-        display.text = hint;
-    }
 
     private void Awake()
     {
@@ -78,7 +58,6 @@ public sealed class EntranceAccessController : MonoBehaviour
     internal void UsePanel()
     {
         if (!CanUse(EntranceControl.Kind.Panel)) return;
-        SetPanelHint(null);
         Unlocked = true;
         Draw("---", new Color(.64f, 1, .72f));
         audioSource.PlayOneShot(keySound, keyVolume);

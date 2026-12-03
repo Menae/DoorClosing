@@ -81,25 +81,41 @@ namespace GraduationProject.Tests
         }
 
         [UnityTest]
-        public IEnumerator DaylightLure_DimsAcrossGraceAfterWalkingPast802()
+        public IEnumerator DaylightLure_DimsPast801AndAcrossGrace()
         {
             yield return BoardForDebugLure("lure_daylight");
             var corridor = GameObject.Find("HomeCorridor");
             var material = corridor.transform.Find("NightView").GetComponent<Renderer>().sharedMaterial;
             var fill = corridor.transform.Find("Exterior light 1").GetComponent<Light>();
             var fullIntensity = fill.intensity;
-            yield return WalkTo(new Vector3(0f, .95f, -5.10f), true);
+            yield return WalkTo(new Vector3(0f, .95f, -1.5f), true);
             Assert.That(EncounterState(), Is.EqualTo("Diagnosis"));
-            Assert.That(material.GetFloat("_Escalation"), Is.Zero);
+            Assert.That(material.GetFloat("_Escalation"), Is.Zero, "the corridor is still bright before 801");
+            yield return WalkTo(new Vector3(0f, .95f, -3.9f), true);
+            float justPast801 = material.GetFloat("_Escalation");
+            Assert.That(EncounterState(), Is.EqualTo("Diagnosis"));
+            Assert.That(justPast801, Is.Positive);
+            Assert.That(fill.intensity, Is.Positive.And.LessThan(fullIntensity));
+            yield return WalkTo(new Vector3(0f, .95f, -5.10f), true);
+            float before802 = material.GetFloat("_Escalation");
+            float fillBefore802 = fill.intensity;
+            Assert.That(EncounterState(), Is.EqualTo("Diagnosis"), "dimming does not trigger the reveal");
+            Assert.That(before802, Is.GreaterThan(justPast801));
+            yield return WalkTo(CabinStandingPoint, true);
+            Assert.That(EncounterState(), Is.EqualTo("Diagnosis"));
+            Assert.That(material.GetFloat("_Escalation"), Is.EqualTo(before802).Within(.001f),
+                "dimming holds when returning to the lift");
             yield return WalkTo(new Vector3(0f, .95f, -5.65f), true);
             Assert.That(EncounterState(), Is.EqualTo("Reveal"));
+            Assert.That(material.GetFloat("_Escalation"), Is.GreaterThanOrEqualTo(before802));
             yield return Until(() => EncounterState() == "Grace", "daylight grace starts");
             float early = fill.intensity;
-            Assert.That(early, Is.GreaterThan(fullIntensity * .45f).And.LessThan(fullIntensity));
+            float progressAtGraceStart = material.GetFloat("_Escalation");
+            Assert.That(early, Is.Positive.And.LessThan(fillBefore802));
             yield return new WaitForSeconds(2f);
             Assert.That(EncounterState(), Is.EqualTo("Grace"));
             Assert.That(fill.intensity, Is.GreaterThan(0f).And.LessThan(early));
-            Assert.That(material.GetFloat("_Escalation"), Is.InRange(.25f, .75f));
+            Assert.That(material.GetFloat("_Escalation"), Is.GreaterThan(progressAtGraceStart).And.LessThan(1f));
 
             var run = Find("RunManager");
             yield return Until(() => (bool)CampaignSaveTests.Get(run, "Restarting"), "daylight grace expires");

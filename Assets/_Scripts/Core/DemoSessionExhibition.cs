@@ -20,7 +20,7 @@ public sealed partial class DemoSession
     private bool visitorSettingsChanged;
     private GameObject idleWarning;
     private double lastActivity, clearStarted;
-    private enum IntroductionHint { None, Panel, Call, Home }
+    private enum IntroductionHint { None, Call, Home }
     private IntroductionHint pendingHint, visibleHint;
     private float hintElapsed;
     private Light hintLight;
@@ -240,7 +240,6 @@ public sealed partial class DemoSession
 
     private IntroductionHint FindIntroductionHint()
     {
-        if (!exhibitionEntrance.Unlocked) return IntroductionHint.Panel;
         if (!exhibitionEntrance.DoorOpen) return IntroductionHint.None;
         if (journey.State == NormalJourneyController.JourneyState.WaitingForCall) return IntroductionHint.Call;
         if (journey.State == NormalJourneyController.JourneyState.Arrived && exhibitionHomeLight != null &&
@@ -281,7 +280,6 @@ public sealed partial class DemoSession
             hintLight.enabled = false;
             hintLight.intensity = hintLightIntensity;
         }
-        if (visibleHint == IntroductionHint.Panel) exhibitionEntrance.SetPanelHint(null);
         visibleHint = next;
         hintLight = next switch
         {
@@ -289,8 +287,6 @@ public sealed partial class DemoSession
             IntroductionHint.Home => exhibitionHomeLight,
             _ => null
         };
-        if (next == IntroductionHint.Panel)
-            exhibitionEntrance.SetPanelHint(W("exhibition.hint.keypad", "触れる"));
         if (hintLight != null)
         {
             hintLightIntensity = hintLight.intensity;

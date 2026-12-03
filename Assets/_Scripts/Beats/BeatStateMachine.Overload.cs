@@ -363,6 +363,9 @@ public partial class BeatStateMachine
     {
         bool chainedOverload = overloadActive && currentBeat.Category == AnomalyCategory.Lure;
         lurePresentation?.PauseEscalation(chainedOverload && (holdingOpen || !elevatorController.IsDoorOpen));
+        if ((currentState == BeatState.Diagnosis || chainedOverload) &&
+            currentBeat?.Showcase == ShowcaseWorld.Daylight && passenger != null)
+            lurePresentation?.SampleDaylightApproach(passenger.bounds.center, lureSafetyBoundary);
     }
 
     private void OnDisable()

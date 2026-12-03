@@ -397,7 +397,7 @@ namespace GraduationProject.Tests
                 yield return LoadPersistentScene();
                 yield return Ui("はじめる");
                 yield return Until(() => !Flag("IsTransitioning"), "exhibition introduction opens");
-                yield return VerifyEntrancePanel(expectHint: true);
+                yield return VerifyEntrancePanel();
             }
             finally { ResetExhibitionFixture(); }
         }
@@ -418,17 +418,8 @@ namespace GraduationProject.Tests
             yield return Until(() => !Flag("IsTransitioning"), "exhibition introduction opens");
             var story = Find("HomecomingCampaign");
             setPlan?.Invoke(story);
-            if (verifyOrientation)
-            {
-                Assert.That(VisibleIntroductionHint, Is.EqualTo("None"), "The handoff does not immediately show the panel hint.");
-                yield return WaitForHint("Panel");
-            }
+            if (verifyOrientation) yield return WaitWithoutEntranceHint();
             yield return WalkTo(new Vector3(1.48f, .95f, -6.2f));
-            if (verifyOrientation)
-            {
-                Assert.That(HasExhibitionText("触れる"), Is.True);
-                yield return CaptureNotice(FindSceneText("入力番号"), "panel-hint.png");
-            }
             yield return ClickAt(Control("パネル"));
             if (verifyOrientation)
             {
