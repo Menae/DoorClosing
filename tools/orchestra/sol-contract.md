@@ -31,7 +31,7 @@
   - Unity EditorとローカルMCP（http://127.0.0.1:8080/mcp）は、リーダーが起動済み。2つ目のEditorやbatchを起動しない。
   - 操作前に `mcpforunity://instances` と `mcpforunity://project/info` で、projectRootがこのリポジトリと一致することを確かめる。
   - 未保存シーン・Play中の変更を守る。終了時はPlay Modeを抜けて、保存済みのEdit Modeに戻す。import／compile／Consoleを確認する。
-- **撮影**: Game View・Scene・Editorの撮影は、Unity MCPの撮影機能で行う（`capture_source=game_view`、`output_folder=artifacts/captures`）。
+- **撮影**: Game View・Scene・Editorの撮影は、Unity MCPの撮影機能で行う（`capture_source=game_view`、`output_folder=artifacts/captures`）。置き場は `artifacts/captures/<作業ID>/`。報告に書いた撮影は自分では消さない（リーダーが確かめた後に消す）。報告に使わない試し撮りは、報告の前に消す。
 - **Computer Use**: CLI実行では使えない（アプリ単位の許可に答える相手がいない）。OSレベルの操作が必要なら試さず、`questions_for_leader` に書く。リーダーが確かめる。
 
 ## 報告前の自己点検
