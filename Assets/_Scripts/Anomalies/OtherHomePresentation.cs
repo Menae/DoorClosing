@@ -9,6 +9,7 @@ public sealed class OtherHomePresentation : MonoBehaviour
     private const float RevealDoorSeconds = .4f;
     private const float FatalOpeningSeconds = .12f;
     private const float FatalViewSeconds = .10f;
+    private const float WarningLeadDistance = .5f;
     [SerializeField] private GameObject[] closedFacade;
     [SerializeField] private GameObject entrance, umbrella;
     [SerializeField] private Transform hinge;
@@ -31,6 +32,7 @@ public sealed class OtherHomePresentation : MonoBehaviour
     private bool holdingDoor;
     private bool landingAudioStopped;
     private Transform approachingPassenger;
+    private float warningDistance;
     private AudioClip warningKnock, lockedClank, lockedSlam, invitationSlam;
     private float revealAt, revealFromAngle;
     internal bool Showing => showing;
@@ -59,7 +61,10 @@ public sealed class OtherHomePresentation : MonoBehaviour
     {
         if (beat.IsLockedOtherHome)
         {
+            if (revealed || passenger == null) return;
             approachingPassenger = passenger;
+            warningDistance = passenger.TryGetComponent<InteractionRaycaster>(out var raycaster)
+                ? raycaster.InteractionDistance + WarningLeadDistance : 0f;
             return;
         }
         invitationStarted = Time.time;
@@ -75,12 +80,13 @@ public sealed class OtherHomePresentation : MonoBehaviour
     internal IEnumerator OpenFatalDoor(PlayerLook playerLook)
     {
         HoldForDeathFade();
+        System.Action<float> turnView = null;
         if (beat.IsLockedOtherHome)
         {
             lockedSlam ??= GeneratedTone.CreateEntrapmentImpact("805 heavy slam", .25f, .003f, 73f, .042f);
             PlayImpact(lockedSlam);
             if (playerLook != null)
-                playerLook.FocusOn(entrance.transform.position + Vector3.up * 1.45f);
+                turnView = playerLook.CreateFocusTransition(entrance.transform.position + Vector3.up * 1.45f);
         }
         else
         {
@@ -92,10 +98,13 @@ public sealed class OtherHomePresentation : MonoBehaviour
         float started = Time.time;
         while (Time.time - started < FatalOpeningSeconds)
         {
-            SetDoorAngle(Mathf.SmoothStep(startAngle, 88f, (Time.time - started) / FatalOpeningSeconds));
+            float progress = Mathf.SmoothStep(0f, 1f, (Time.time - started) / FatalOpeningSeconds);
+            SetDoorAngle(Mathf.Lerp(startAngle, 88f, progress));
+            turnView?.Invoke(progress);
             yield return null;
         }
         SetDoorAngle(88f);
+        turnView?.Invoke(1f);
         yield return new WaitForSeconds(FatalViewSeconds);
     }
 
@@ -109,6 +118,7 @@ public sealed class OtherHomePresentation : MonoBehaviour
     internal void Reveal()
     {
         inviting = false;
+        approachingPassenger = null;
         revealed = true;
         revealAt = Time.time;
         revealFromAngle = angle;
@@ -142,17 +152,25 @@ public sealed class OtherHomePresentation : MonoBehaviour
     }
 #endif
 
+    internal void UpdateApproachWarning()
+    {
+        if (approachingPassenger == null || abnormalNameplate == null) return;
+        Vector3 forward = entrance.transform.forward;
+        Vector3 position = approachingPassenger.position;
+        bool near805 = Vector3.Dot(position - entrance.transform.position, forward) <= warningDistance;
+        bool at804 = room804 != null && Vector3.Dot(position - room804.position, forward) <= 0f;
+        if (!near805 && !at804) return;
+
+        approachingPassenger = null;
+        abnormalNameplate.SetActive(true);
+        warningKnock ??= GeneratedTone.CreateEntrapmentImpact("805 warning knock", .28f, .006f, 60f);
+        PlayImpact(warningKnock);
+    }
+
     private void Update()
     {
         if (holdingDoor) return;
-        if (approachingPassenger != null && room804 != null && abnormalNameplate != null &&
-            Vector3.Dot(approachingPassenger.position - room804.position, entrance.transform.forward) <= 0f)
-        {
-            approachingPassenger = null;
-            abnormalNameplate.SetActive(true);
-            warningKnock ??= GeneratedTone.CreateEntrapmentImpact("805 warning knock", .28f, .006f, 60f);
-            PlayImpact(warningKnock);
-        }
+        UpdateApproachWarning();
         if (revealed && !beat.IsLockedOtherHome)
         {
             SetDoorAngle(Mathf.SmoothStep(revealFromAngle, beat.OtherHome.ajarDegrees, (Time.time - revealAt) / RevealDoorSeconds));

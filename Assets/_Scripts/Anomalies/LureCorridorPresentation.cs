@@ -27,6 +27,7 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     [Header("偽8階の見せ場")]
     [SerializeField] private Transform corridor;
     [SerializeField] private Light streetlight;
+    [SerializeField] private Mesh showcaseVistaMesh;
     [Header("昼・夜景がないときの805")]
     [SerializeField] private GameObject[] closedHomeFacade = Array.Empty<GameObject>();
     [SerializeField] private GameObject showcaseHomeFacade;
@@ -174,7 +175,7 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     internal void PrepareWorld(ShowcaseWorld world)
     {
         lightingRig ??= new ShowcaseCorridorLighting(corridor, streetlight);
-        scenery ??= new ShowcaseScenery(corridor);
+        scenery ??= new ShowcaseScenery(corridor, showcaseVistaMesh);
         lightingRig.Prepare();
         scenery.Prepare(world);
     }

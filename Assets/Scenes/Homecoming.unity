@@ -17701,7 +17701,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 240868519}
-  m_Mesh: {fileID: 4300000, guid: 90c2d35754b8a044fb374756fd454c51, type: 2}
+  m_Mesh: {fileID: 4300000, guid: 79a77debdc1f9924eafc1dbf074e7d30, type: 2}
 --- !u!1 &240903893
 GameObject:
   m_ObjectHideFlags: 0
@@ -21354,7 +21354,7 @@ Light:
   serializedVersion: 12
   m_Type: 2
   m_Color: {r: 1, g: 0.46, b: 0.21, a: 1}
-  m_Intensity: 2.4
+  m_Intensity: 0.85
   m_Range: 7.5
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -53910,6 +53910,7 @@ MonoBehaviour:
   soundFadeSeconds: 1.2
   corridor: {fileID: 1444219853}
   streetlight: {fileID: 281076175}
+  showcaseVistaMesh: {fileID: 4300000, guid: 90c2d35754b8a044fb374756fd454c51, type: 2}
   closedHomeFacade:
   - {fileID: 1798597848}
   - {fileID: 495226292}
@@ -68497,7 +68498,7 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.76, b: 0.24, a: 1}
-  m_Intensity: 4.6
+  m_Intensity: 2.2
   m_Range: 6.5
   m_SpotAngle: 102
   m_InnerSpotAngle: 60
@@ -87278,7 +87279,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 48bcd550826660d48ab76c536df2b4b9, type: 2}
+  - {fileID: 2100000, guid: 401d1844211b8fc44a4dea31baa8fe9e, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -97996,7 +97997,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 48bcd550826660d48ab76c536df2b4b9, type: 2}
+  - {fileID: 2100000, guid: 401d1844211b8fc44a4dea31baa8fe9e, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -138529,7 +138530,7 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.74, b: 0.43, a: 1}
-  m_Intensity: 3.6
+  m_Intensity: 2.15
   m_Range: 7
   m_SpotAngle: 116
   m_InnerSpotAngle: 74
@@ -147736,7 +147737,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1909200525}
-  m_Mesh: {fileID: 4300000, guid: 71e0ebe2932715248931f8a98ade7863, type: 2}
+  m_Mesh: {fileID: 4300000, guid: 9f8e305792240af4aa4747f658ba55ae, type: 2}
 --- !u!1 &1909953800
 GameObject:
   m_ObjectHideFlags: 0

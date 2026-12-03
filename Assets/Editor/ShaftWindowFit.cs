@@ -120,16 +120,13 @@ namespace GraduationProject.EditorTools
             CompleteViews();
         }
 
-        public static void CompleteViews()
+        internal static Texture2D CaptureEighthLanding(Scene scene, string path)
         {
-            var scene = SceneManager.GetActiveScene();
-            var view = new SerializedObject(Object.FindFirstObjectByType<ShaftWindowPresentation>());
             var home = scene.GetRootGameObjects().Single(o => o.name == "HomeCorridor");
             var hall = scene.GetRootGameObjects().Single(o => o.name == "EntranceHall");
             bool homeActive = home.activeSelf, hallActive = hall.activeSelf;
             var capture = new GameObject("Landing view capture", typeof(Camera));
             const int pixels = 512;
-            const string path = "Assets/Texture/VIS005EighthLanding.exr";
             var rt = RenderTexture.GetTemporary(pixels, pixels, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
             var previous = RenderTexture.active;
             var panorama = new Texture2D(pixels, pixels, TextureFormat.RGBAHalf, false, true);
@@ -164,8 +161,16 @@ namespace GraduationProject.EditorTools
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.sRGBTexture = false;
             importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        public static void CompleteViews()
+        {
+            var scene = SceneManager.GetActiveScene();
+            var view = new SerializedObject(Object.FindFirstObjectByType<ShaftWindowPresentation>());
+            var home = scene.GetRootGameObjects().Single(o => o.name == "HomeCorridor");
             var mat = CreateMaterial("EighthLanding", Shader.Find("GraduationProject/VIS005 Landing View"));
-            mat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            mat.mainTexture = CaptureEighthLanding(scene, "Assets/Texture/VIS005EighthLanding.exr");
             EditorUtility.SetDirty(mat);
             var tiles = view.FindProperty("storeys");
             var filters = new MeshFilter[tiles.arraySize];

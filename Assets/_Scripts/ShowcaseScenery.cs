@@ -4,7 +4,7 @@ using Object = UnityEngine.Object;
 
 public enum ShowcaseWorld { None, Blackout, Daylight, Snow }
 
-// Owns the exterior only. The ordinary NightView mesh and its saved material are never edited.
+// Owns the temporary exterior. The regular night vista has its own vertex colors.
 public sealed class ShowcaseScenery
 {
     private static readonly int WorldId = Shader.PropertyToID("_World");
@@ -13,15 +13,20 @@ public sealed class ShowcaseScenery
 
     private readonly Transform corridor;
     private readonly MeshRenderer vista;
+    private readonly MeshFilter vistaFilter;
+    private readonly Mesh showcaseMesh;
     private Material originalVista, exterior, deposits, spindrift;
+    private Mesh originalMesh;
     private GameObject snow;
     private bool replaced;
 
-    public ShowcaseScenery(Transform corridor)
+    public ShowcaseScenery(Transform corridor, Mesh showcaseMesh = null)
     {
         this.corridor = corridor;
         var night = corridor ? corridor.Find("NightView") : null;
         vista = night ? night.GetComponent<MeshRenderer>() : null;
+        vistaFilter = night ? night.GetComponent<MeshFilter>() : null;
+        this.showcaseMesh = showcaseMesh;
     }
 
     public void Apply(ShowcaseWorld world, float escalation, float daylightIntensity, float snowIntensity)
@@ -36,6 +41,11 @@ public sealed class ShowcaseScenery
         {
             originalVista = vista.sharedMaterial;
             vista.sharedMaterial = exterior;
+            if (vistaFilter && showcaseMesh)
+            {
+                originalMesh = vistaFilter.sharedMesh;
+                vistaFilter.sharedMesh = showcaseMesh;
+            }
             replaced = true;
         }
         float t = Mathf.Clamp01(escalation);
@@ -63,7 +73,11 @@ public sealed class ShowcaseScenery
 
     public void Restore()
     {
-        if (replaced && vista) vista.sharedMaterial = originalVista;
+        if (replaced)
+        {
+            if (vista) vista.sharedMaterial = originalVista;
+            if (vistaFilter && showcaseMesh) vistaFilter.sharedMesh = originalMesh;
+        }
         replaced = false;
         if (snow && snow.activeSelf) snow.SetActive(false);
     }

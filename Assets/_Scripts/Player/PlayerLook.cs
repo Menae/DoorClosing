@@ -140,15 +140,21 @@ public class PlayerLook : MonoBehaviour
         }
     }
 
-    internal void FocusOn(Vector3 target)
+    internal System.Action<float> CreateFocusTransition(Vector3 target)
     {
-        if (cameraTransform == null) return;
+        if (cameraTransform == null) return null;
         Vector3 direction = target - cameraTransform.position;
         Vector3 horizontal = Vector3.ProjectOnPlane(direction, Vector3.up);
-        if (horizontal.sqrMagnitude > .0001f)
-            transform.rotation = Quaternion.LookRotation(horizontal);
-        pitch = Mathf.Clamp(-Mathf.Atan2(direction.y, horizontal.magnitude) * Mathf.Rad2Deg, -pitchLimit, pitchLimit);
-        cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+        Quaternion fromRotation = transform.rotation;
+        Quaternion toRotation = horizontal.sqrMagnitude > .0001f ? Quaternion.LookRotation(horizontal) : fromRotation;
+        float fromPitch = pitch;
+        float toPitch = Mathf.Clamp(-Mathf.Atan2(direction.y, horizontal.magnitude) * Mathf.Rad2Deg, -pitchLimit, pitchLimit);
+        return progress =>
+        {
+            transform.rotation = Quaternion.Slerp(fromRotation, toRotation, progress);
+            pitch = Mathf.Lerp(fromPitch, toPitch, progress);
+            cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+        };
     }
 
     private static void LockCursor()

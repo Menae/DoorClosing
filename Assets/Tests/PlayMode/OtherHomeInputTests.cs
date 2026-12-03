@@ -6,6 +6,8 @@ using NUnit.Framework;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
 
 namespace GraduationProject.Tests
@@ -237,17 +239,34 @@ namespace GraduationProject.Tests
             AssertRestoredEntrance(set);
         }
 
-        [UnityTest, Category(SlowCategory)]
-        public IEnumerator OtherHome_FifthFloorWarnsAt804ThenSecond805ClickSlamsAndTurnsView()
+        [UnityTest]
+        public IEnumerator OtherHome_FifthFloorWarnsBeforeSprintClickAndTurnsDuringFatalOpening()
         {
+            Time.maximumDeltaTime = .02f;
             yield return BoardForDebugLure("other_home_5");
             var set = Find("OtherHomePresentation");
             var plaque = CampaignSaveTests.Field<GameObject>(set, "abnormalNameplate");
             var impact = CampaignSaveTests.Field<AudioSource>(set, "doorImpact");
             var number = CampaignSaveTests.Field<TMP_Text>(set, "number");
-            yield return WalkTo(new Vector3(0, .95f, -10.3f));
+            yield return WalkTo(new Vector3(0, .95f, -8.4f), sprint: true);
             Assert.That(plaque.activeSelf, Is.False);
-            yield return WalkTo(new Vector3(0, .95f, -10.86f));
+            Vector3 doorPoint = Control("MovingHomeDoor");
+            yield return Aim(doorPoint);
+            var raycaster = Find("InteractionRaycaster");
+            bool DoorTargeted() => (CampaignSaveTests.Get(raycaster, "CurrentTarget") as Component)?.name == "MovingHomeDoor";
+            bool warnedBeforeTargeting = false;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftShift, Key.W));
+            yield return Until(() =>
+            {
+                if (DoorTargeted()) return true;
+                warnedBeforeTargeting |= plaque.activeInHierarchy && impact.clip != null &&
+                    impact.clip.name == "805 warning knock";
+                var wanted = Quaternion.LookRotation(doorPoint - camera.transform.position).eulerAngles;
+                var actual = camera.transform.eulerAngles;
+                QueueLook(Mathf.DeltaAngle(actual.y, wanted.y), Mathf.DeltaAngle(actual.x, wanted.x));
+                return false;
+            }, "the running player's ray first reaches 805", 3f);
+            Assert.That(warnedBeforeTargeting, Is.True);
             Assert.That(plaque.activeInHierarchy, Is.True);
             Assert.That(plaque.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("尹淘"));
             Assert.That(impact.clip.name, Is.EqualTo("805 warning knock"));
@@ -255,10 +274,13 @@ namespace GraduationProject.Tests
             Assert.That(EncounterState(), Is.EqualTo("Diagnosis"));
             Assert.That(CampaignSaveTests.Field<float>(set, "angle"), Is.Zero);
 
-            yield return ClickAt(Control("MovingHomeDoor"));
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            Press(mouse.leftButton, queueEventOnly: true);
+            Release(mouse.leftButton, queueEventOnly: true);
             yield return Until(() => EncounterState() == "Grace", "the first 805 click gives grace");
             Assert.That(impact.clip.name, Is.EqualTo("805 locked latch"));
             AssertOtherHomeReveal(set, 5);
+            yield return WalkTo(new Vector3(0, .95f, -10.86f), sprint: true);
             var aimedPoint = Control("MovingHomeDoor") + new Vector3(-.24f, -.20f, 0);
             yield return Aim(aimedPoint);
             Vector3 before = camera.transform.forward;
@@ -267,15 +289,40 @@ namespace GraduationProject.Tests
             var run = Find("RunManager");
             yield return Until(() => (bool)CampaignSaveTests.Get(run, "LocksGameplayForDeath"), "the second click locks the view");
             Assert.That(impact.clip.name, Is.EqualTo("805 heavy slam"));
-            Assert.That(Vector3.Angle(before, camera.transform.forward), Is.GreaterThan(10));
             var entrance = CampaignSaveTests.Field<GameObject>(set, "entrance");
             Vector3 direction = entrance.transform.position + Vector3.up * 1.45f - camera.transform.position;
+            float turn = Vector3.Angle(before, direction);
+            Assert.That(turn, Is.GreaterThan(10));
+            Assert.That(Vector3.Angle(before, camera.transform.forward), Is.LessThan(turn * .5f));
+            yield return Until(() =>
+            {
+                float moved = Vector3.Angle(before, camera.transform.forward);
+                float angle = CampaignSaveTests.Field<float>(set, "angle");
+                return moved > turn * .2f && moved < turn * .8f && angle > 0f && angle < 88f;
+            }, "the camera turns partway while the door is still opening", 1f);
+            yield return Until(() => CampaignSaveTests.Field<float>(set, "angle") >= 88f, "the fatal door reaches the end of its turn", 1f);
             Assert.That(Vector3.Angle(direction, camera.transform.forward), Is.LessThan(.5f));
             yield return Until(() => (bool)CampaignSaveTests.Get(run, "SilencesDeathAudio"), "the slam gives way to the death fade", 1f);
             Assert.That(CampaignSaveTests.Field<float>(set, "angle"), Is.EqualTo(88f));
             Assert.That(plaque.activeInHierarchy, Is.True);
             yield return Until(() => State == "WaitingForCall" && !OtherHomeShowing(), "death restores the landing");
             AssertRestoredEntrance(set);
+        }
+
+        [UnityTest]
+        public IEnumerator OtherHome_FifthFloorDoesNotWarnAfterEmergencyReveal()
+        {
+            yield return BoardForDebugLure("other_home_5");
+            var set = Find("OtherHomePresentation");
+            var plaque = CampaignSaveTests.Field<GameObject>(set, "abnormalNameplate");
+            var impact = CampaignSaveTests.Field<AudioSource>(set, "doorImpact");
+            yield return ClickAt(Control("SideRightEmergency"));
+            yield return Until(() => EncounterState() == "Grace", "emergency reveals the fifth floor before approaching 805");
+            AssertOtherHomeReveal(set, 5);
+            yield return WalkTo(new Vector3(0, .95f, -10.86f), sprint: true);
+            Assert.That(EncounterState(), Is.EqualTo("Grace"));
+            Assert.That(plaque.activeSelf, Is.False);
+            Assert.That(impact.clip == null || impact.clip.name != "805 warning knock", Is.True);
         }
 
         [UnityTest]

@@ -120,7 +120,12 @@ public partial class BeatStateMachine : MonoBehaviour
 
     public void SubmitAction(PlayerAction action, int floorNumber = -1) => ApplyAction(action, floorNumber, null);
 
-    internal void SubmitInteraction(Interactable target) => ApplyAction(target.ActionType, target.FloorNumber, target);
+    internal void SubmitInteraction(Interactable target)
+    {
+        // A sprint and click can be processed before the presentation's Update.
+        if (target.ActionType == PlayerAction.TouchHomeDoor) otherHome?.UpdateApproachWarning();
+        ApplyAction(target.ActionType, target.FloorNumber, target);
+    }
 
     private void ApplyAction(PlayerAction action, int floorNumber, Interactable button)
     {
