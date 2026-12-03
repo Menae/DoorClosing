@@ -36,11 +36,17 @@ namespace GraduationProject.Tests
                 double started = CampaignSaveTests.Field<double>(demo, "clearStarted");
                 yield return new WaitForSecondsRealtime(3f);
                 Assert.That(old != null && Flag("IsComplete"), Is.True);
-                yield return Escape();
+                Press(keyboard.escapeKey, queueEventOnly: true);
                 yield return Until(() => old == null, "the clear key starts a scene reload", 6);
                 Assert.That(Time.unscaledTimeAsDouble - started, Is.LessThan(15d));
                 RebindPersistentScene();
+                yield return null;
                 AssertTitleOpening();
+                Release(keyboard.escapeKey, queueEventOnly: true);
+                yield return Until(() => TitleCard.alpha is > .2f and < 1f, "the returned title fades in", 4);
+                var leftVisual = CampaignSaveTests.Field<Transform>(TitleShot, "leftVisual");
+                var closedDoor = CampaignSaveTests.Field<Transform>(TitleShot, "leftDoor");
+                Assert.That(leftVisual.localPosition, Is.Not.EqualTo(closedDoor.localPosition));
             }
             finally { ResetExhibitionFixture(); }
         }

@@ -3,19 +3,22 @@ using UnityEngine.InputSystem;
 
 public class PlayerLook : MonoBehaviour
 {
-    [Header("References")]
+    [Header("参照")]
     [SerializeField] private Transform cameraTransform;
     [SerializeField] private CharacterController characterController;
 
-    [Header("Look")]
+    [Header("視点")]
     [SerializeField, Min(0f)] private float mouseSensitivity = 0.12f;
     [SerializeField, Range(0f, 89f)] private float pitchLimit = 80f;
 
-    [Header("Movement")]
-    [SerializeField, Min(0f)] private float moveSpeed = 2.5f;
-    [SerializeField] private bool lockCursorOnStart = true;
+    [Header("移動の速さ")]
+    [SerializeField, Min(0f), InspectorName("歩き（m/秒）")] private float moveSpeed = 2.5f;
+    [SerializeField, Min(0f), InspectorName("走り（m/秒）")] private float sprintSpeed = 4f;
+    [InspectorName("Shift で走る")]
     [SerializeField] private bool enableSprint;
-    [SerializeField, Min(0f)] private float sprintSpeed = 4f;
+
+    [Header("操作と物理")]
+    [SerializeField] private bool lockCursorOnStart = true;
     [SerializeField] private bool applyGravity;
 
     private float pitch;
@@ -94,20 +97,22 @@ public class PlayerLook : MonoBehaviour
 
     private void Move()
     {
-        if (Keyboard.current == null || moveSpeed <= 0f)
+        var keyboard = Keyboard.current;
+        if (keyboard == null)
         {
             return;
         }
 
         Vector2 input = Vector2.zero;
-        if (Keyboard.current.aKey.isPressed) input.x -= 1f;
-        if (Keyboard.current.dKey.isPressed) input.x += 1f;
-        if (Keyboard.current.sKey.isPressed) input.y -= 1f;
-        if (Keyboard.current.wKey.isPressed) input.y += 1f;
+        if (keyboard.aKey.isPressed) input.x -= 1f;
+        if (keyboard.dKey.isPressed) input.x += 1f;
+        if (keyboard.sKey.isPressed) input.y -= 1f;
+        if (keyboard.wKey.isPressed) input.y += 1f;
 
         input = Vector2.ClampMagnitude(input, 1f);
         Vector3 move = transform.right * input.x + transform.forward * input.y;
-        float speed = enableSprint && Keyboard.current.leftShiftKey.isPressed ? sprintSpeed : moveSpeed;
+        bool sprinting = enableSprint && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
+        float speed = sprinting ? sprintSpeed : moveSpeed;
         move *= speed * Time.deltaTime;
 
         if (characterController != null)

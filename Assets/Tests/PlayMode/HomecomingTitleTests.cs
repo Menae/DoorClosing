@@ -19,6 +19,7 @@ namespace GraduationProject.Tests
         private Component TitleShot => CampaignSaveTests.Field<Component>(demo, "titleShot");
         private static bool CaptureTitleEvidence => SessionState.GetBool("TITLE-001.Capture", false);
         private double TitleShotStarted => CampaignSaveTests.Field<double>(TitleShot, "shotStarted");
+        private float TitleShotElapsed => CampaignSaveTests.Field<float>(TitleShot, "shotElapsed");
         private CanvasGroup TitleCard => CampaignSaveTests.Field<CanvasGroup>(demo, "titleCard");
 
         [UnityTest]
@@ -141,6 +142,21 @@ namespace GraduationProject.Tests
         }
 
         [UnityTest]
+        public IEnumerator Homecoming_TitleLongFrameStillShowsOpening()
+        {
+            yield return LoadPersistentScene();
+            AssertTitleOpening();
+
+            // Model a single blocked main-thread frame after the scene has initialized.
+            // The old wall-clock timeline consumed the whole 4.4-second shot here.
+            System.Threading.Thread.Sleep(4600);
+            yield return null;
+            yield return null;
+
+            AssertTitleOpening();
+        }
+
+        [UnityTest]
         public IEnumerator Homecoming_TitleDoorsCloseAndRevealTitleWithoutInput()
         {
             yield return LoadPersistentScene();
@@ -149,22 +165,20 @@ namespace GraduationProject.Tests
             var copy = CampaignSaveTests.Field<Transform>(TitleShot, "leftVisual");
             var opened = copy.localPosition;
             var closed = original.localPosition;
-            double start = CampaignSaveTests.Field<double>(TitleShot, "shotStarted");
-            yield return Until(() => Time.unscaledTimeAsDouble - start >= .75, "open hold", 2);
+            yield return Until(() => TitleShotElapsed >= .75f, "open hold", 2);
             Assert.That(TitleCard.alpha, Is.Zero);
             Assert.That(copy.localPosition, Is.EqualTo(opened));
             yield return Until(() => TitleCard.alpha >= .25f, "title begins fading at the start of closing", 3);
-            double closingAge = Time.unscaledTimeAsDouble - start - 1d;
-            Assert.That(TitleCard.alpha, Is.EqualTo(Mathf.Clamp01((float)closingAge / 1.5f)).Within(.04f));
+            Assert.That(TitleCard.alpha, Is.EqualTo(Mathf.Clamp01((TitleShotElapsed - 1f) / 1.5f)).Within(.04f));
             Assert.That(TitleCard.alpha, Is.LessThan(1f));
             Assert.That(TitleOpening && copy.localPosition.x < closed.x, Is.True);
             Assert.That(original.localPosition, Is.EqualTo(closed));
             if (CaptureTitleEvidence) yield return CaptureGameViewEvidence("title-fading.png");
             yield return Until(() => TitleCard.alpha == 1f, "the card reaches full opacity", 3);
-            Assert.That(Time.unscaledTimeAsDouble - start, Is.InRange(2.49, 2.85));
+            Assert.That(TitleShotElapsed, Is.InRange(2.49f, 2.61f));
             Assert.That(copy.localPosition.x, Is.LessThan(closed.x), "The doors continue closing after the fade");
             yield return Until(() => !TitleOpening, "the title doors fully close", 6);
-            Assert.That(Time.unscaledTimeAsDouble - start, Is.GreaterThanOrEqualTo(4.39));
+            Assert.That(TitleShotElapsed, Is.GreaterThanOrEqualTo(4.39f));
             Assert.That(copy.localPosition, Is.EqualTo(closed));
             Assert.That(HasExhibitionText(TitleCopy), Is.True);
             Assert.That(TitleShot.GetComponent<AudioSource>(), Is.Null);

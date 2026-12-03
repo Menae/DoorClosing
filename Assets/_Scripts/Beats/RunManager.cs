@@ -42,10 +42,12 @@ public class RunManager : MonoBehaviour
     private Coroutine deathRoutine;
     private bool runClearInProgress;
     private bool deathRestartInProgress;
+    private bool audioPausedBeforeDeath;
     private bool awaitingHomeReturn;
     private HomecomingCampaign campaign;
     private IList<BeatDefinition> ActiveDefinitions => beatDefinitions;
     internal bool Restarting => deathRestartInProgress;
+    internal bool SilencesDeathAudio { get; private set; }
     internal bool LocksGameplayForDeath => beatStateMachine != null && beatStateMachine.HomeDoorDeathActive;
     internal event System.Action HomeRunCompleted;
     internal event System.Action PlayerDied;
@@ -71,6 +73,7 @@ public class RunManager : MonoBehaviour
     {
         GameEvents.OnBeatStateChanged -= HandleBeatStateChanged;
         GameEvents.OnBeatResolved -= HandleBeatResolved;
+        RestoreDeathAudio();
     }
 
     private void Start()
@@ -336,6 +339,9 @@ public class RunManager : MonoBehaviour
     private void BeginDeathRestart()
     {
         deathRestartInProgress = true;
+        audioPausedBeforeDeath = AudioListener.pause;
+        SilencesDeathAudio = true;
+        AudioListener.pause = true;
         PlayerDied?.Invoke();
         campaign?.ResetAttempt();
 
@@ -357,6 +363,7 @@ public class RunManager : MonoBehaviour
             beatStateMachine?.ResetLure();
             beatStateMachine?.FinishHomeDoorDeath();
             StartRunFromBeginning();
+            RestoreDeathAudio();
             deathRoutine = null;
             yield break;
         }
@@ -397,7 +404,15 @@ public class RunManager : MonoBehaviour
 
         deathRestartInProgress = false;
         beatStateMachine?.FinishHomeDoorDeath();
+        RestoreDeathAudio();
         deathRoutine = null;
+    }
+
+    private void RestoreDeathAudio()
+    {
+        if (!SilencesDeathAudio) return;
+        SilencesDeathAudio = false;
+        AudioListener.pause = DemoSession.AudioPauseAfterDeath(this, audioPausedBeforeDeath);
     }
 
     private IEnumerator ShowNightClear()

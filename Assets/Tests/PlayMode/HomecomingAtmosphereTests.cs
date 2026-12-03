@@ -45,9 +45,7 @@ namespace GraduationProject.Tests
         {
             const string path = "Assets/Scenes/Homecoming.unity";
             yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(path, new LoadSceneParameters(LoadSceneMode.Single));
-            fixtureScene = SceneManager.GetSceneByPath(path); SceneManager.SetActiveScene(fixtureScene);
-            player = fixtureScene.GetRootGameObjects().Single(r => r.name == "Player").transform;
-            camera = player.GetComponentInChildren<Camera>(); journey = Find("NormalJourneyController"); demo = Find("DemoSession");
+            RebindPersistentScene();
             string evidence = TestShots.Folder;
             yield return Ui("はじめる");
             yield return Until(() => !Flag("IsPaused") && !Flag("IsTransitioning"), "zero-night card and opening fade complete");

@@ -102,6 +102,12 @@
   - Windows Playerを操作するときは、そのexeにも許可を求める。
 - **長い自動実行の前**: `request_keep_awake` でスリープを防ぐ。
 
+## 怪異確認シーン
+
+`Assets/Scenes/Debug/AnomalyDebug.unity` を開き、Hierarchy の「★怪異の確認」を選ぶ。Inspector で「最初の乗車に出す怪異」と「夜（猶予など）」を選び、Play を押す。入口ロビーでエレベーターを呼んで乗ると、選んだ怪異が最初の乗車で出る。死亡後のやり直しも同じ怪異になる。怪異を切り替えるときは Play を止めて選び直す。
+
+怪異の選択は確認シーンに保存される。Homecoming は Play Mode に読み込み、確認中は本編のセーブを使わない。このシーンは製品のビルド対象外で、起動処理も Editor 限定。
+
 ## リーダーの補助スクリプト（`tools/leader/`）
 
 Computer Useを使わずに、Windows Playerを確かめるための道具。PowerShellから `& tools\leader\<名前>` で呼ぶ。

@@ -26,6 +26,7 @@ public sealed partial class DemoSession : MonoBehaviour
     internal static float UnscaledTimeMultiplierForTests = 1f;
     internal static System.Func<string, AsyncOperation> LoadSceneForTests;
     private int previousQualityLevel;
+    private bool anomalyDebug;
 #endif
     private int blockedFrame;
     private bool pauseAfterHomeDoorDeath;
@@ -59,6 +60,9 @@ public sealed partial class DemoSession : MonoBehaviour
         journey.SetDemoNight(false);
         campaign = run.GetComponent<HomecomingCampaign>();
         campaign?.ResetStory();
+#if UNITY_EDITOR
+        anomalyDebug = AnomalyDebugStart.TryConfigure(campaign);
+#endif
         exhibition = campaign?.Exhibition;
         if (exhibition != null) campaign.ExhibitionAttemptStarted += ShowExhibitionNotice;
         journey.IntroductionCompleted += AfterIntroduction;
@@ -71,6 +75,9 @@ public sealed partial class DemoSession : MonoBehaviour
         view.GetUniversalAdditionalCameraData().renderPostProcessing = true;
         CreateCanvas();
         InitializeDisplaySettings();
+#if UNITY_EDITOR
+        if (anomalyDebug) return;
+#endif
 #if VIS_BENCHMARK || UNITY_EDITOR
         if (VisualBenchmark.Active)
         {
@@ -85,6 +92,17 @@ public sealed partial class DemoSession : MonoBehaviour
         SetMenu(true);
         StartTitle();
     }
+
+#if UNITY_EDITOR
+    private void Start()
+    {
+        if (!anomalyDebug) return;
+        introduction = false;
+        opening?.PrepareFollowingNight(journey);
+        journey.SetDemoNight(true);
+        Resume();
+    }
+#endif
 
     private void Update()
     {
@@ -166,7 +184,7 @@ public sealed partial class DemoSession : MonoBehaviour
         if (open) PersistSession();
         menuOpen = open; blockedFrame = Time.frameCount + 1;
         Time.timeScale = open ? 0 : oldTimeScale;
-        AudioListener.pause = open || oldAudioPause;
+        AudioListener.pause = open || oldAudioPause || run.SilencesDeathAudio;
         overlay.SetActive(open);
         Cursor.lockState = open ? CursorLockMode.None : CursorLockMode.Locked;
         Cursor.visible = open;
@@ -177,6 +195,13 @@ public sealed partial class DemoSession : MonoBehaviour
         if (UsesTitleLayout) ResetTitleLayout();
         page = "Playing";
         SetMenu(false);
+    }
+
+    internal static bool AudioPauseAfterDeath(RunManager owner, bool previousPause)
+    {
+        if (instance == null) return previousPause;
+        return (instance.menuOpen && !instance.reloading) || instance.oldAudioPause ||
+            (instance.run != owner && instance.run.SilencesDeathAudio);
     }
     private void Begin()
     {
@@ -273,7 +298,7 @@ public sealed partial class DemoSession : MonoBehaviour
         if (exhibition != null) SetIdleWarning(false);
         PersistSession(); transition = true;
         Clear("Loading"); Heading(W("menu.Restart.1", "読み込み中"));
-        Time.timeScale = oldTimeScale; AudioListener.pause = oldAudioPause;
+        Time.timeScale = oldTimeScale; AudioListener.pause = oldAudioPause || run.SilencesDeathAudio;
         string path = gameObject.scene.path;
         try
         {
@@ -315,6 +340,8 @@ public sealed partial class DemoSession : MonoBehaviour
     private void ShowPause()
     {
         Clear("Pause"); Heading(W("menu.ShowPause.1", "一時停止"));
+        if (campaign != null && campaign.FullStory)
+            Copy(GameTextCollection.NightName(this, campaign.CurrentNight), 32);
         Copy(W("menu.ShowPause.2", "WASD：移動　Shift：走る　左クリック：操作\n掲示は入口のエレベーター横にあります。"), 24);
         Button(W("menu.ShowPause.3", "再開"), Resume); Button(W("menu.ShowPause.4", "設定"), ShowSettings);
         if (save != null) { PersistentPause(); return; }

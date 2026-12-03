@@ -16,7 +16,7 @@ namespace GraduationProject.Tests.Editor
             .Single(a => a.GetName().Name == "Assembly-CSharp");
 
         [Test]
-        public void Homecoming_StoresElevatorTuningOnTheFirstRoot()
+        public void Homecoming_GroupsAuthorTuningUnderTheFirstRoot()
         {
             const string scenePath = "Assets/Scenes/Homecoming.unity";
             var yamlComponents = Regex.Split(File.ReadAllText(scenePath), @"(?m)^--- ")
@@ -27,9 +27,13 @@ namespace GraduationProject.Tests.Editor
                 var roots = scene.GetRootGameObjects();
                 var tuningType = GameAssembly.GetType("ElevatorTuning", true);
                 var tuning = roots.SelectMany(root => root.GetComponentsInChildren(tuningType, true)).Single();
-                Assert.That(tuning.gameObject, Is.SameAs(roots[0]));
+                Assert.That(roots[0].name, Is.EqualTo("★調整"));
+                Assert.That(roots[0].transform.Cast<Transform>().Select(child => child.name), Is.EqualTo(new[]
+                {
+                    "★エレベーターの調整", "Player", "演出調整_偽8階の廊下", "演出調整_空間ごとの設備音", "Homecoming Global Volume"
+                }));
+                Assert.That(tuning.transform, Is.SameAs(roots[0].transform.GetChild(0)));
                 Assert.That(tuning.name, Is.EqualTo("★エレベーターの調整"));
-                Assert.That(roots.Select(root => root.name), Does.Contain("演出調整_偽8階の廊下"));
                 Assert.That(roots.Select(root => root.name), Does.Not.Contain("音・動作調整"));
                 using (var serialized = new SerializedObject(tuning))
                 {

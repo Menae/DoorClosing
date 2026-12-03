@@ -342,7 +342,7 @@ public class NormalJourneyController : MonoBehaviour
     private void StartFirstTravel()
     {
         travelStartFloor = 1;
-        travelEndFloor = campaign?.Exhibition != null ? campaign.NextEncounterFloor : 8;
+        travelEndFloor = campaign?.FirstRideFloor ?? 8;
         StartTravel(0f, shaft != null ? shaft.ReleasedFloor : null);
     }
 

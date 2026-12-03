@@ -22,9 +22,10 @@ public sealed class HomecomingTitle : MonoBehaviour
     private Volume grade;
     private VolumeProfile gradeProfile;
     private double shotStarted;
+    private double sampledShotAge;
+    private float shotElapsed;
     private float openingSeconds;
-    internal float SecondsSinceClosingStarted =>
-        (float)(Time.unscaledTimeAsDouble - shotStarted) - openingSeconds - openSeconds;
+    internal float SecondsSinceClosingStarted => shotElapsed - openingSeconds - openSeconds;
 
     internal void BeginShot(Camera gameplayView)
     {
@@ -59,16 +60,22 @@ public sealed class HomecomingTitle : MonoBehaviour
     internal void StartDoorAnimation(float opening)
     {
         shotStarted = Time.unscaledTimeAsDouble;
+        sampledShotAge = 0;
+        shotElapsed = 0f;
         openingSeconds = opening;
         PositionDoors(opening > 0 ? 1f : 0f);
     }
 
     internal bool AdvanceShot()
     {
-        float elapsed = (float)(Time.unscaledTimeAsDouble - shotStarted);
-        if (elapsed < openingSeconds)
+        // A load or a stalled render can leave several seconds between updates.
+        // Advance only a visible step of the shot on that frame.
+        double age = Time.unscaledTimeAsDouble - shotStarted;
+        shotElapsed += Mathf.Clamp((float)(age - sampledShotAge), 0f, .1f);
+        sampledShotAge = age;
+        if (shotElapsed < openingSeconds)
         {
-            PositionDoors(Mathf.SmoothStep(1f, 0f, elapsed / openingSeconds));
+            PositionDoors(Mathf.SmoothStep(1f, 0f, shotElapsed / openingSeconds));
             return false;
         }
         float progress = Mathf.Clamp01(SecondsSinceClosingStarted / closingSeconds);

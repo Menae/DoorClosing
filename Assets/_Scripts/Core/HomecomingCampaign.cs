@@ -81,11 +81,19 @@ public sealed class HomecomingCampaign : MonoBehaviour
     private BeatDefinition[][] exhibitionPlan;
 
     public bool FullStory => enabled && playFullStory;
-    internal HomecomingExhibition Exhibition => HomecomingExhibition.Enabled ? exhibition : null;
+    internal HomecomingExhibition Exhibition =>
+#if UNITY_EDITOR
+        debugAnomaly == null &&
+#endif
+        HomecomingExhibition.Enabled ? exhibition : null;
     internal IReadOnlyList<BeatDefinition> ExhibitionEncounters => exhibitionPlan?[CurrentNight] ?? Array.Empty<BeatDefinition>();
     internal event Action ExhibitionAttemptStarted;
     public int CurrentNight { get; private set; }
-    public bool HasFollowingNight => CurrentNight < (Exhibition != null ? Exhibition.NightCount - 1 : LastNight);
+    public bool HasFollowingNight =>
+#if UNITY_EDITOR
+        debugAnomaly == null &&
+#endif
+        CurrentNight < (Exhibition != null ? Exhibition.NightCount - 1 : LastNight);
     public int Attempt { get; private set; }
     public int CurrentRide { get; private set; }
     public int HomeRide { get; private set; }
@@ -96,8 +104,32 @@ public sealed class HomecomingCampaign : MonoBehaviour
     internal int NextEncounterFloor => upcoming.Count == 0 || NextEncounterStopsDuringTravel ? 8 : upcoming.Peek().DisplayFloor;
     internal bool NextEncounterStopsDuringTravel => upcoming.Count != 0 && upcoming.Peek().Category == AnomalyCategory.Entrapment;
     internal WireCreakAnomaly NextWireCreak => upcoming.Count == 0 ? null : upcoming.Peek().WireCreak;
-    internal bool IntroducesEntrapment => Attempt == 1 && CurrentRide == 1 && nights[CurrentNight].firstEntrapment != null;
-    internal bool HasFirstDeparture => Exhibition == null && nights[CurrentNight].firstDeparture != null;
+    internal bool IntroducesEntrapment => Attempt == 1 && CurrentRide == 1 &&
+        nights[CurrentNight].firstEntrapment != null
+#if UNITY_EDITOR
+        && (debugAnomaly == null || debugAnomaly == nights[CurrentNight].firstEntrapment)
+#endif
+        ;
+    private BeatDefinition DepartureDefinition =>
+#if UNITY_EDITOR
+        debugAnomaly != null ? (debugAnomaly.Category == AnomalyCategory.Overload ? debugAnomaly : null) :
+#endif
+        Exhibition == null ? nights[CurrentNight].firstDeparture : null;
+    internal bool HasFirstDeparture => DepartureDefinition != null;
+    internal int FirstRideFloor =>
+#if UNITY_EDITOR
+        debugAnomaly != null ? NextEncounterFloor :
+#endif
+        Exhibition != null ? NextEncounterFloor : 8;
+#if UNITY_EDITOR
+    private BeatDefinition debugAnomaly;
+
+    internal void ConfigureAnomalyDebug(BeatDefinition definition, int night)
+    {
+        debugAnomaly = definition;
+        RestoreNight(night);
+    }
+#endif
 #if VIS_BENCHMARK || UNITY_EDITOR
     internal BeatDefinition BenchmarkOtherHome => Array.Find(otherHomes, IsOtherHomeCandidate);
     internal BeatDefinition BenchmarkShowcase(ShowcaseWorld world) =>
@@ -130,6 +162,14 @@ public sealed class HomecomingCampaign : MonoBehaviour
     {
         ResetAttempt();
         Attempt++;
+#if UNITY_EDITOR
+        if (debugAnomaly != null)
+        {
+            if (!HasFirstDeparture) upcoming.Enqueue(debugAnomaly);
+            HomeRide = upcoming.Count + 1;
+            return;
+        }
+#endif
         var exhibitionSettings = Exhibition;
         if (exhibitionSettings != null)
         {
@@ -306,10 +346,13 @@ public sealed class HomecomingCampaign : MonoBehaviour
         return upcoming.Count == 0 ? null : GetRunCopy(upcoming.Dequeue());
     }
 
-    internal BeatDefinition FirstDeparture() => GetRunCopy(nights[CurrentNight].firstDeparture);
+    internal BeatDefinition FirstDeparture() => GetRunCopy(DepartureDefinition);
 
     internal BeatDefinition GetLureFollowUp(BeatDefinition lure)
     {
+#if UNITY_EDITOR
+        if (debugAnomaly != null) return null;
+#endif
         if (Exhibition != null) return null;
         var definition = nights[CurrentNight].lureFollowUp;
         return !usedLureFollowUp && definition != null && lure.LureCueVisibleOnOpening ? GetRunCopy(definition) : null;
@@ -380,6 +423,9 @@ public sealed class HomecomingCampaign : MonoBehaviour
 
     internal void ExtendReturn(int rides)
     {
+#if UNITY_EDITOR
+        if (debugAnomaly != null) return;
+#endif
         if (CurrentNight == 0 || Exhibition != null) return;
         HomeRide += rides;
         // At an already-open true arrival, that ride has been used. Only the

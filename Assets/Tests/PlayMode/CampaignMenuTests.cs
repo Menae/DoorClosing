@@ -27,7 +27,7 @@ namespace GraduationProject.Tests
   private void RebindPersistentScene()
   {
    fixtureScene=SceneManager.GetSceneByPath("Assets/Scenes/Homecoming.unity"); SceneManager.SetActiveScene(fixtureScene);
-   player=fixtureScene.GetRootGameObjects().Single(g=>g.name=="Player").transform;
+   player=Find("PlayerLook").transform;
    camera=player.GetComponentInChildren<Camera>(); journey=Find("NormalJourneyController"); demo=Find("DemoSession");
   }
   private IEnumerator Escape()

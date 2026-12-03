@@ -22,7 +22,8 @@ namespace GraduationProject.EditorTools
             var roots = scene.GetRootGameObjects();
             var hall = roots.Single(r => r.name == "EntranceHall").transform;
             var vestibule = hall.Find("入口_集合ポストとオートロック");
-            var player = roots.Single(r => r.name == "Player").GetComponent<CharacterController>();
+            var player = roots.SelectMany(r => r.GetComponentsInChildren<PlayerLook>(true))
+                .Single().GetComponent<CharacterController>();
             var text = new GameObject("12_退出・階段の案内", typeof(GameTextCollection));
             text.transform.SetParent(roots.Single(r => r.name == "テキスト編集").transform, false);
             var copy = text.GetComponent<GameTextCollection>();

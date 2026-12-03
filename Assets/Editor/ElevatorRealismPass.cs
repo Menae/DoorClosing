@@ -82,7 +82,7 @@ namespace GraduationProject.EditorTools
             for(int i=1;i<displays.Count;i++)additional.GetArrayElementAtIndex(i-1).objectReferenceValue=displays[i];
             indicator.ApplyModifiedPropertiesWithoutUndo();
             var elevator=system.GetComponent<ElevatorController>();
-            if(!roots.Any(r=>r.GetComponent<ElevatorTuning>()!=null))
+            if(!roots.Any(r=>r.GetComponentInChildren<ElevatorTuning>(true)!=null))
                 new GameObject(ElevatorTuning.RootName,typeof(ElevatorTuning)).transform.SetAsFirstSibling();
             foreach(var button in b.GetComponentsInChildren<Interactable>(true).Where(i=>i.ActionType==PlayerAction.PressFloor && i.FloorNumber==8))
             {
