@@ -109,6 +109,10 @@ namespace GraduationProject.Tests
             yield return Until(() => EncounterState() == "Grace", "wrong call leads to grace");
             Assert.That(DisplayedFloor(), Is.EqualTo(8));
             Assert.That(light.enabled, Is.False);
+            Assert.That(CampaignSaveTests.Get(journey, "EmergencyBlackout"), Is.False);
+            yield return Aim(Control("SideRightEmergency"));
+            yield return Until(() => GameObject.Find("SideRightEmergency_▲") != null,
+                "the emergency interaction marker is visible during ceiling grace");
             yield return ClickAt(Control("SideRightEmergency"));
             yield return WaitState("Arrived");
             Assert.That(DisplayedFloor(), Is.EqualTo(8));
@@ -141,7 +145,7 @@ namespace GraduationProject.Tests
             }
             Assert.That(Time.time - arrived, Is.InRange(7.90f, 8.35f));
             Assert.That(light.enabled, Is.False);
-            Assert.That(CampaignSaveTests.Get(journey, "EmergencyBlackout"), Is.True);
+            Assert.That(CampaignSaveTests.Get(journey, "EmergencyBlackout"), Is.False);
             float grace = Time.time;
             yield return Until(() => AudioListener.pause, "ignored ceiling times out and silences the death fade", 4);
             Assert.That(Time.time - grace, Is.InRange(2.9f, 3.2f));
@@ -156,6 +160,73 @@ namespace GraduationProject.Tests
             Assert.That(light.intensity, Is.EqualTo(normalLight).Within(.001f));
             Assert.That(AudioListener.pause, Is.True);
             yield return Until(() => !AudioListener.pause, "audio resumes after the entrance fade");
+        }
+
+        [UnityTest, Category(SlowCategory)]
+        public IEnumerator Homecoming_SecondNightShortOrderOpensAfterRunaway_UseInputSystem()
+        {
+            yield return LoadSavedNight(2);
+            var story = Find("HomecomingCampaign");
+            int seed = Enumerable.Range(0, 32).First(value => new System.Random(value).Next(4, 6) == 4);
+            CampaignSaveTests.Set(story, "random", new System.Random(seed));
+            ShortenHijackTestTrip();
+            yield return BoardFromHall();
+            Assert.That(StoryInt(story, "HomeRide"), Is.EqualTo(4));
+            for (int ride = 1; ride <= 2; ride++)
+            {
+                yield return Until(() => EncounterState() == "Diagnosis" && StoryInt(story, "CurrentRide") == ride,
+                    "provocation before the runaway");
+                var beat = CampaignSaveTests.Field<UnityEngine.Object>(Find("BeatStateMachine"), "currentBeat");
+                Assert.That(CampaignSaveTests.Get(beat, "Category").ToString(), Is.EqualTo("Provocation"));
+                yield return FinishEncounter();
+            }
+            yield return FinishEncounter();
+            yield return WaitState("Arrived");
+            Assert.That(StoryInt(story, "CurrentRide"), Is.EqualTo(4));
+            Assert.That(DisplayedFloor(), Is.EqualTo(8));
+            Assert.That(DoorOpen(), Is.True);
+        }
+
+        [UnityTest, Category(SlowCategory)]
+        public IEnumerator Homecoming_FourthNightCeilingOpensWithOneChime_UseInputSystem()
+        {
+            yield return LoadSavedNight(4);
+            var story = Find("HomecomingCampaign");
+            SelectWireCreakPair(story, allowOtherHome: false);
+            var chime = CampaignSaveTests.Field<AudioSource>(Find("ElevatorController"), "arrivalAudioSource");
+            var shaft = Find("ShaftWindowPresentation");
+            int ceilingRide = 0;
+            for (int seed = 0; seed < 32; seed++)
+            {
+                CampaignSaveTests.Set(story, "random", new System.Random(seed));
+                CampaignSaveTests.Call(story, "StartAttempt");
+                var queued = CampaignSaveTests.Field<IEnumerable>(story, "upcoming").Cast<UnityEngine.Object>().ToArray();
+                int index = System.Array.FindIndex(queued, beat => beat.name == "hijack_space");
+                CampaignSaveTests.Call(story, "RestoreNight", 4);
+                if (index < 2 || index + 1 == queued.Length) continue;
+                ceilingRide = index + 1;
+                CampaignSaveTests.Set(story, "random", new System.Random(seed));
+                break;
+            }
+            Assert.That(ceilingRide, Is.GreaterThan(2), "the fourth-night draw has a false landing after the ceiling");
+            yield return BoardFromHall();
+            for (int ride = 1; ride < ceilingRide; ride++) yield return FinishEncounter();
+            yield return Until(() => EncounterState() == "Diagnosis" && Find("SpatialCabinPresentation") != null,
+                "the ceiling has arrived at the eighth floor");
+            Assert.That(DisplayedFloor(), Is.EqualTo(8));
+            Assert.That(chime.isPlaying, Is.True);
+            Assert.That(DoorOpen() || DoorMoving(), Is.False);
+            yield return Until(() => !chime.isPlaying, "the first chime finishes");
+            Assert.That(CampaignSaveTests.Get(shaft, "LandingInView"), Is.False);
+            yield return ClickAt(Control("SideRightEmergency"));
+            yield return Until(() =>
+            {
+                Assert.That(chime.isPlaying, Is.False, "opening the doors does not replay the arrival");
+                return DoorOpen() && !DoorMoving();
+            }, "recovery opens at the prepared false floor");
+            Assert.That(StoryInt(story, "CurrentRide"), Is.EqualTo(ceilingRide + 1));
+            Assert.That(DisplayedFloor(), Is.EqualTo(8));
+            Assert.That(Find("LureAnomaly"), Is.Not.Null);
         }
 
         [UnityTest, Category(SlowCategory)]

@@ -206,22 +206,24 @@ namespace GraduationProject.Tests
             }
             yield return ClickAt(Control("SideRightClose"));
             yield return Until(() => OverloadCue() && !DoorMoving(), "eligible fake arrival chains an overload");
-            yield return Until(() => farLamp.intensity < farOriginal * .65f, "the far corridor darkens during the chain");
-            Assert.That(farLamp.intensity / farOriginal, Is.LessThan(nearLamp.intensity / nearOriginal));
+            yield return Until(() => CampaignSaveTests.Field<AudioSource>(Find("LureAnomaly"), "wetSplash") != null,
+                "the wet chain gives a splash cue");
+            Assert.That(farLamp.intensity, Is.EqualTo(farOriginal).Within(.001f));
+            Assert.That(nearLamp.intensity, Is.EqualTo(nearOriginal).Within(.001f));
             var presentation = Find("OverloadPresentation");
             var prints = CampaignSaveTests.Field<GameObject[]>(presentation, "wetPrints");
             yield return Until(() => prints.Count(print => print.activeSelf) >= 4, "wet footprints accumulate after a retry");
             if (CaptureOverloadGameView)
             {
-                yield return Until(() => DoorOpen() && !DoorMoving(), "the darkened corridor is visible through the open doors");
+                yield return Until(() => DoorOpen() && !DoorMoving(), "the wet corridor is visible through the open doors");
                 yield return Aim(new Vector3(0, 1.5f, -8f));
-                yield return CaptureOverload("fix1-corridor-darkened.png");
+                yield return CaptureOverload("fix1-corridor-lit.png");
             }
             int original = prints.Count(print => print.activeSelf);
             Assert.That(original, Is.GreaterThan(0));
             yield return Aim(Control("SideRightOpen"));
             Press(mouse.leftButton, queueEventOnly: true);
-            yield return Until(OpenHeld, "the continuous press freezes corridor darkening");
+            yield return Until(OpenHeld, "the continuous press pauses the escalation clock");
             yield return null;
             var hallway = Find("LureCorridorPresentation");
             float heldElapsed = CampaignSaveTests.Field<float>(hallway, "elapsed");
@@ -236,8 +238,8 @@ namespace GraduationProject.Tests
             yield return Until(() => !OverloadCue(), "wet overload clears during continuous hold", 5);
             Release(mouse.leftButton, queueEventOnly: true);
             yield return WaitState("Travelling");
-            yield return Until(() => Mathf.Approximately(farLamp.intensity, farOriginal), "the shaft covers the chained landing");
             Assert.That(farLamp.intensity, Is.EqualTo(farOriginal).Within(.001f));
+            Assert.That(nearLamp.intensity, Is.EqualTo(nearOriginal).Within(.001f));
         }
 
         [UnityTest, Category(SlowCategory)]
@@ -245,7 +247,7 @@ namespace GraduationProject.Tests
         {
             yield return StartThirdNightOverload(firstWetArrival: true);
             yield return CompleteOverloadHold("SideRightOpen");
-            yield return StartWetOverloadChain();
+            yield return StartMarkedOverloadChain();
             yield return WalkTo(new Vector3(0, .95f, 1.25f));
             yield return WalkTo(new Vector3(0, .95f, -5.65f), true);
             yield return Until(() => EncounterState() == "Grace", "passing 802 returns to lure grace");
@@ -254,6 +256,35 @@ namespace GraduationProject.Tests
             yield return WalkTo(CabinStandingPoint, true);
             yield return ClickAt(Control("SideRightClose"));
             yield return WaitState("Travelling");
+        }
+
+        [UnityTest, Category(SlowCategory)]
+        public IEnumerator Homecoming_DaylightOverloadChainReachesBlackOnDeath_UseInputSystem()
+        {
+            yield return LoadSavedNight(3);
+            ConfigureMarkedArrival(Find("HomecomingCampaign"), "lure_daylight");
+            ShortenHijackTestTrip();
+            yield return BoardFromHall(waitForTravel: false);
+            yield return Until(OverloadCue, "the first departure overload");
+            yield return CompleteOverloadHold("SideRightOpen");
+            yield return StartMarkedOverloadChain();
+            var corridor = Find("LureCorridorPresentation");
+            var fill = GameObject.Find("HomeCorridor/Exterior light 1").GetComponent<Light>();
+            float Progress() => (float)CampaignSaveTests.Get(corridor, "WorldProgress");
+            yield return Until(() => Progress() > .02f, "the chain starts to dim the daylight");
+            yield return WalkTo(new Vector3(0, .95f, 1.25f));
+            yield return WalkTo(new Vector3(0, .95f, -5.65f), true);
+            yield return Until(() => EncounterState() == "Grace", "passing 802 starts daylight grace");
+            Assert.That(Progress(), Is.InRange(.02f, .99f));
+            yield return Until(() =>
+            {
+                if (AudioListener.pause) return true;
+                Assert.That(Progress(), Is.LessThan(1f), "daylight remains before the death decision");
+                Assert.That(fill.intensity, Is.Positive);
+                return false;
+            }, "daylight grace expires");
+            Assert.That(Progress(), Is.EqualTo(1f));
+            Assert.That(fill.intensity, Is.Zero);
         }
 
         [UnityTest, Category(SlowCategory)]
@@ -327,33 +358,35 @@ namespace GraduationProject.Tests
             AssertOverloadCue(true);
         }
 
-        private IEnumerator StartWetOverloadChain()
+        private IEnumerator StartMarkedOverloadChain()
         {
-            yield return Until(() => Find("LureAnomaly") != null && EncounterState() == "Diagnosis", "wet corridor arrival", 45);
+            yield return Until(() => Find("LureAnomaly") != null && EncounterState() == "Diagnosis", "marked false-floor arrival", 45);
             yield return ClickAt(Control("SideRightClose"));
             yield return Until(() => OverloadCue() && DoorOpen() && !DoorMoving(), "the marked fake arrival chains an overload");
         }
 
-        private static void ConfigureWetArrival(Component story)
+        private static void ConfigureMarkedArrival(Component story, string variant)
         {
             using var settings = new UnityEditor.SerializedObject(story);
             var night = settings.FindProperty("nights").GetArrayElementAtIndex(3);
+            night.FindPropertyRelative("homeRideRange").vector2IntValue = Vector2Int.one * 2;
+            settings.FindProperty("showcaseChance").floatValue = 0;
             foreach (var name in new[] { "shortOrder", "longOrder" })
             {
                 var order = night.FindPropertyRelative(name);
                 order.arraySize = 1;
                 order.GetArrayElementAtIndex(0).enumValueIndex = 0;
             }
-            var wet = UnityEditor.AssetDatabase.LoadMainAssetAtPath("Assets/Data/lure_wet.asset");
-            settings.FindProperty("firstNight").GetArrayElementAtIndex(0).objectReferenceValue = wet;
-            settings.FindProperty("secondNight").GetArrayElementAtIndex(0).objectReferenceValue = wet;
+            var marked = UnityEditor.AssetDatabase.LoadMainAssetAtPath($"Assets/Data/{variant}.asset");
+            settings.FindProperty("firstNight").GetArrayElementAtIndex(0).objectReferenceValue = marked;
+            settings.FindProperty("secondNight").GetArrayElementAtIndex(0).objectReferenceValue = marked;
             settings.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private IEnumerator StartThirdNightOverload(bool captureCue = false, bool firstWetArrival = false)
         {
             yield return LoadSavedNight(3);
-            if (firstWetArrival) ConfigureWetArrival(Find("HomecomingCampaign"));
+            if (firstWetArrival) ConfigureMarkedArrival(Find("HomecomingCampaign"), "lure_wet");
             yield return BoardFromHall(waitForTravel: false);
             if (captureCue && CaptureOverloadGameView)
             {

@@ -45,13 +45,19 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     private LureAnomaly owner;
     private bool hasSnapshot, revealing, overloadEscalation, escalationPaused, heldForDeathFade;
     private float elapsed;
+    private float daylightRevealStart;
     private float soundElapsed;
     private float previousVolume;
     private float exteriorFillBlend;
     private bool exteriorFillOpening;
     public bool IsRevealing => revealing;
     internal void PauseEscalation(bool paused) => escalationPaused = paused;
-    internal void HoldForDeathFade() => heldForDeathFade = true;
+    internal void HoldForDeathFade()
+    {
+        heldForDeathFade = true;
+        if (showcase?.Showcase == ShowcaseWorld.Daylight && (revealing || overloadEscalation))
+            ApplyWorld(1f);
+    }
     internal bool HasFatalHomeDoor => showcase != null &&
         showcase.Showcase is ShowcaseWorld.Daylight or ShowcaseWorld.Blackout && HasHomeFacade;
 
@@ -137,6 +143,7 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         }
         RestoreState();
         owner = source; hasSnapshot = true; revealing = false;
+        elapsed = daylightRevealStart = 0f;
         foreach (var lamp in lamps)
         {
             if (lamp == null) continue;
@@ -205,8 +212,10 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     internal void Reveal(LureAnomaly source)
     {
         if (!hasSnapshot || source != owner || revealing) return;
+        bool daylight = showcase?.Showcase == ShowcaseWorld.Daylight;
+        if (daylight) daylightRevealStart = overloadEscalation ? WorldProgress : 0f;
         revealing = true;
-        if (!overloadEscalation) elapsed = 0;
+        if (!overloadEscalation || daylight) elapsed = 0;
         overloadEscalation = false;
         soundElapsed = 0;
         if (owner.IsWet) return;
@@ -222,7 +231,13 @@ public sealed class LureCorridorPresentation : MonoBehaviour
             ApplyWorld(WorldProgress);
         }
         if ((!revealing && !overloadEscalation) || escalationPaused || heldForDeathFade) return;
-        if (revealing && owner != null && owner.IsWet) return;
+        if (owner != null && owner.IsWet)
+        {
+            if (overloadEscalation && elapsed == 0f)
+                owner.PlayWetOverloadSplash(FindFirstObjectByType<PlayerLook>()?.transform);
+            elapsed += Time.deltaTime;
+            return;
+        }
         elapsed += Time.deltaTime;
         UpdateLighting();
         if (revealing)
@@ -235,7 +250,20 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     private float EscalationDuration => showcase.Showcase == ShowcaseWorld.Daylight
         ? showcase.RevealSeconds + showcase.GraceSeconds : showcase.EscalationSeconds;
 
-    private float WorldProgress => Mathf.Clamp01(elapsed / Mathf.Max(.001f, EscalationDuration));
+    private float WorldProgress
+    {
+        get
+        {
+            float duration = Mathf.Max(.001f, EscalationDuration);
+            if (showcase.Showcase != ShowcaseWorld.Daylight) return Mathf.Clamp01(elapsed / duration);
+            if (heldForDeathFade && (revealing || overloadEscalation)) return 1f;
+            if (overloadEscalation) return Mathf.Min(elapsed, showcase.RevealSeconds) / duration;
+            // Only the state machine can commit to death. A close that finishes
+            // during the transition can still return the player to the lift.
+            const float lastLivingProgress = .9f;
+            return Mathf.Lerp(daylightRevealStart, lastLivingProgress, Mathf.Clamp01(elapsed / duration));
+        }
+    }
 
     private void UpdateLighting()
     {
@@ -247,18 +275,12 @@ public sealed class LureCorridorPresentation : MonoBehaviour
             if (showcase.Showcase == ShowcaseWorld.Daylight) return;
             lampTime = progress * (Mathf.Max(0, lamps.Length - 1) * lampInterval + fadeSeconds);
         }
-        float originalOutput = 0, currentOutput = 0;
         for (int i = 0; i < lamps.Length; i++)
         {
             var lamp = lamps[i]; if (lamp == null) continue;
             float t = Progress(lampTime - i * lampInterval, fadeSeconds);
             float scale = Mathf.Lerp(1, remainingLight, t);
-            if (lamp.light != null)
-            {
-                lamp.light.intensity = lamp.intensity * scale;
-                originalOutput += lamp.intensity;
-                currentOutput += lamp.light.intensity;
-            }
+            if (lamp.light != null) lamp.light.intensity = lamp.intensity * scale;
             if (lamp.diffuser != null)
             {
                 lamp.diffuser.GetPropertyBlock(lamp.working);
@@ -267,9 +289,6 @@ public sealed class LureCorridorPresentation : MonoBehaviour
                 lamp.diffuser.SetPropertyBlock(lamp.working);
             }
         }
-        // The puddle's authored cubemap contains bright images of the overhead tubes.
-        if (owner != null && owner.IsWet && originalOutput > 0)
-            owner.SetWetReflectionScale(currentOutput / originalOutput);
     }
 
     private static float Progress(float elapsed, float seconds) => elapsed < 0 ? 0 :
@@ -279,6 +298,11 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     {
         // A destroyed earlier encounter must never restore over a newer encounter's state.
         if (source == owner) RestoreState();
+    }
+
+    internal void StopLandingAudio(LureAnomaly source)
+    {
+        if (source == owner && drone != null) drone.Stop();
     }
 
     private void RestoreState()

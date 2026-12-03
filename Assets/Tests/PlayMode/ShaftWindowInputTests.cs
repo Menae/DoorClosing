@@ -10,6 +10,58 @@ namespace GraduationProject.Tests
     public partial class PlayableDemoTests
     {
         [UnityTest, Category(SlowCategory)]
+        public IEnumerator Homecoming_FalseLandingCleansUpAndStopsAudio_UseInputSystem() =>
+            VerifyFollowingFalseLanding(slowShaft: false);
+
+        [UnityTest, Category(SlowCategory)]
+        public IEnumerator Homecoming_SlowTravelClearsFalseLanding_UseInputSystem() =>
+            VerifyFollowingFalseLanding(slowShaft: true);
+
+        private IEnumerator VerifyFollowingFalseLanding(bool slowShaft)
+        {
+            yield return LoadSavedNight(1);
+            var story = Find("HomecomingCampaign");
+            using (var settings = new SerializedObject(story))
+            {
+                var night = settings.FindProperty("nights").GetArrayElementAtIndex(1);
+                night.FindPropertyRelative("homeRideRange").vector2IntValue = Vector2Int.one * 3;
+                var order = night.FindPropertyRelative("longOrder");
+                order.arraySize = 2;
+                for (int i = 0; i < order.arraySize; i++) order.GetArrayElementAtIndex(i).enumValueIndex = 0;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+            }
+            yield return BoardFromHall();
+            yield return Until(() => EncounterState() == "Diagnosis", "the first false floor appears", 45f);
+            var first = Find("LureAnomaly");
+            var corridor = Find("LureCorridorPresentation");
+            var drone = CampaignSaveTests.Field<AudioSource>(corridor, "drone");
+            var shaft = Find("ShaftWindowPresentation");
+            var tuning = Find("ElevatorTuning");
+            if (slowShaft)
+            {
+                GameAccess.Set(tuning, "speedMetresPerMinute", 26f);
+                GameAccess.Set(tuning, "rampSeconds", 2.2f);
+            }
+
+            yield return ClickAt(Control("SideRightEmergency"));
+            yield return Until(() => EncounterState() == "Grace" && drone.isPlaying, "wrong input starts the corridor equipment sound");
+            yield return ClickAt(Control("SideRightClose"));
+            yield return WaitState("Travelling");
+            Assert.That(drone.isPlaying, Is.False, "landing sound stops on departure");
+            Assert.That(first != null, Is.True, "the previous visuals are held until the window clears");
+            Assert.That(CampaignSaveTests.Get(shaft, "LandingInView"), Is.True);
+            float travel = CampaignSaveTests.Field<float>(journey, "activeTravelSeconds");
+            if (slowShaft) Assert.That(travel, Is.GreaterThan(2f));
+            yield return Until(() => !(bool)CampaignSaveTests.Get(shaft, "LandingInView"), "the window clears while travelling");
+            yield return Until(() => first == null, "the previous false floor is cleaned up");
+            yield return Until(() => EncounterState() == "Diagnosis" && StoryInt(story, "CurrentRide") == 2,
+                "the second false floor opens");
+            Assert.That(DisplayedFloor(), Is.EqualTo(8));
+            Assert.That(DoorOpen(), Is.True);
+            Assert.That(Find("LureAnomaly"), Is.Not.Null);
+        }
+
+        [UnityTest, Category(SlowCategory)]
         public IEnumerator Homecoming_ChangingSpeedAppliesToTheNextRide_UseInputSystem()
         {
             yield return LoadSavedNight(1);

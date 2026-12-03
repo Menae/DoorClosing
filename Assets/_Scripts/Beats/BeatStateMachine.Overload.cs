@@ -364,6 +364,7 @@ public partial class BeatStateMachine
 
     private void OnDisable()
     {
+        shaft?.FlushLandingCleanup();
         ResetOverload();
         if (entrapmentActive && beatRoutine != null)
         {

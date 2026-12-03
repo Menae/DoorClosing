@@ -88,12 +88,98 @@ namespace GraduationProject.Tests.Editor
                 Assert.That(names, Is.Unique);
                 Assert.That(names.All(supported.Contains), Is.True);
                 Assert.That(names.Count(name => name == "lure" || name == "lure_wet"), Is.LessThanOrEqualTo(1));
+                Assert.That(names.Count(name => name is "hijack" or "hijack2"), Is.LessThanOrEqualTo(1));
+                AssertRecoveryLandings(plan[2]);
                 var families = names.Select(name => name.Split('_')[0]).ToArray();
                 Assert.That(families[1], Is.Not.EqualTo(families[0]));
                 Assert.That(families[2], Is.Not.EqualTo(families[1]));
                 observed.UnionWith(names);
             }
             Assert.That(observed, Is.EquivalentTo(supported));
+        }
+
+        [Test]
+        public void HomecomingDraw_KeepsRecoveryLandingsAcrossAuthoredMixedAndExtendedNights()
+        {
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenPreviewScene("Assets/Scenes/Homecoming.unity");
+            try
+            {
+                const BindingFlags enabled = BindingFlags.Instance | BindingFlags.NonPublic;
+                var campaignType = GameAssembly.GetType("HomecomingCampaign", true);
+                var campaign = scene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren(campaignType, true)).Single();
+                campaignType.GetField("random", enabled).SetValue(campaign, new System.Random(216));
+                var queue = (System.Collections.IEnumerable)campaignType.GetField("upcoming", enabled).GetValue(campaign);
+                void Invoke(string method, params object[] arguments) =>
+                    campaignType.GetMethod(method, enabled).Invoke(campaign, arguments);
+                for (int night = 1; night <= 4; night++)
+                {
+                    Invoke("RestoreNight", night);
+                    for (int draw = 0; draw < 128; draw++)
+                    {
+                        Invoke("StartAttempt");
+                        var plan = queue.Cast<UnityEngine.Object>().ToArray();
+                        AssertRecoveryLandings(plan);
+                        if (night == 2 && plan.Length == 3)
+                            Assert.That(plan.Select(Category), Is.EqualTo(new[] { "Provocation", "Provocation", "Hijack" }));
+                        Invoke("BeginRide");
+                        var currentTarget = plan[0];
+                        for (int extension = 0; extension < 4; extension++)
+                        {
+                            int count = queue.Cast<UnityEngine.Object>().Count();
+                            Invoke("ExtendReturn", 1);
+                            var extended = queue.Cast<UnityEngine.Object>().ToArray();
+                            Assert.That(extended, Has.Length.EqualTo(count + 1));
+                            if (Category(currentTarget) != "Hijack")
+                                Assert.That(extended[0], Is.SameAs(currentTarget));
+                            AssertRecoveryLandings(extended);
+                        }
+                    }
+                }
+                Invoke("RestoreNight", 2);
+                var dequeue = queue.GetType().GetMethod("Dequeue");
+                bool provocationMovedBeforeRecovery = false;
+                for (int draw = 0; draw < 48; draw++)
+                {
+                    Invoke("StartAttempt");
+                    while (queue.Cast<UnityEngine.Object>().Count() > 1)
+                    {
+                        Invoke("BeginRide");
+                        dequeue.Invoke(queue, null);
+                    }
+                    Invoke("BeginRide");
+                    var recovery = queue.Cast<UnityEngine.Object>().Single();
+                    Invoke("ExtendReturn", 1);
+                    var extended = queue.Cast<UnityEngine.Object>().ToArray();
+                    Assert.That(extended, Does.Contain(recovery));
+                    AssertRecoveryLandings(extended);
+                    if (Category(extended[0]) == "Provocation")
+                    {
+                        Assert.That(extended[1], Is.SameAs(recovery));
+                        provocationMovedBeforeRecovery = true;
+                    }
+                }
+                Assert.That(provocationMovedBeforeRecovery, Is.True);
+            }
+            finally
+            {
+                UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(scene);
+            }
+        }
+
+        private static string Category(UnityEngine.Object beat) =>
+            beat.GetType().GetProperty("Category").GetValue(beat).ToString();
+
+        private static void AssertRecoveryLandings(UnityEngine.Object[] plan)
+        {
+            for (int i = 1; i < plan.Length; i++)
+            {
+                if (Category(plan[i - 1]) != "Hijack") continue;
+                var next = plan[i];
+                Assert.That(Category(next), Is.EqualTo("Lure"), $"{plan[i - 1].name} → {next.name}");
+                Assert.That(next.GetType().GetProperty("DisplayFloor").GetValue(next), Is.EqualTo(8));
+                Assert.That(next.GetType().GetProperty("DoorsStayClosed").GetValue(next), Is.False);
+            }
         }
 
         [Test]

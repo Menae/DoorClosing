@@ -43,6 +43,15 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
     internal bool HideEighthLanding { get; set; }
     internal bool HideRecoveryLandings { get; set; }
     internal float? ReleasedFloor => (float?)releasedCarFloor;
+    internal float DepartureWindowClearanceSeconds
+    {
+        get
+        {
+            const float floors = LandingWindowClearance / Pitch;
+            return elevator.Tuning?.Travel(floors, false).Seconds ?? new ElevatorTuning.TravelProfile(
+                floors, ElevatorTuning.DefaultSpeedMetresPerMinute, ElevatorTuning.DefaultRampSeconds, false).Seconds;
+        }
+    }
 
     private void Awake()
     {
@@ -63,6 +72,13 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
     {
         if (LandingInView) landingCleanup += cleanup;
         else cleanup();
+    }
+
+    internal void FlushLandingCleanup()
+    {
+        var cleanup = landingCleanup;
+        landingCleanup = null;
+        cleanup?.Invoke();
     }
 
     // A caller-owned, positioned view (for example a hand behind the car glass).
@@ -189,8 +205,9 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
             }
             coastSeconds += Time.deltaTime;
             var tuning = elevator.Tuning;
-            float ramp = tuning?.RampSeconds ?? 1f;
-            float speed = (tuning?.CruiseFloorsPerSecond ?? .42f) * (ramp > 0f ? Mathf.Clamp01(coastSeconds / ramp) : 1f);
+            float ramp = tuning?.RampSeconds ?? ElevatorTuning.DefaultRampSeconds;
+            float speed = (tuning?.CruiseFloorsPerSecond ?? ElevatorTuning.DefaultSpeedMetresPerMinute / (60f * Pitch)) *
+                (ramp > 0f ? Mathf.Clamp01(coastSeconds / ramp) : 1f);
             carFloor += speed * elevator.EntrapmentBrakeScale * Time.deltaTime;
         }
         wasDrifting = direction != 0;
@@ -241,17 +258,12 @@ public sealed class ShaftWindowPresentation : MonoBehaviour
             leaf.localPosition = landingOrigins[i] + leaf.parent.InverseTransformVector(offset);
         }
         LandingInView = visible && (!showShaft || !beyondWindows);
-        if (!LandingInView && landingCleanup != null)
-        {
-            var cleanup = landingCleanup;
-            landingCleanup = null;
-            cleanup();
-        }
+        if (!LandingInView) FlushLandingCleanup();
     }
 
     private void OnDisable()
     {
-        landingCleanup = null;
+        FlushLandingCleanup();
         // Scene unload can destroy the hall and its fittings before disabling this component.
         if (landingOrigins != null && indicator != null) Pose(false, indicator.CurrentDisplayedFloor);
         if (insert) insert.SetActive(false);

@@ -129,8 +129,9 @@ public class NormalJourneyController : MonoBehaviour
             UpdateMovingFloorDisplay();
             PrepareApproachingEncounter();
             bool playWire = wireCreakLeadSeconds > 0f && travelRemaining <= wireCreakLeadSeconds;
-            if (playWire || travelRemaining <= 0f || (stopsDuringTravel &&
-                travelRemaining <= activeTravelSeconds * .5f))
+            bool arrived = travelRemaining <= 0f || (stopsDuringTravel && travelRemaining <= activeTravelSeconds * .5f);
+            bool waitingForWindow = !movingBetweenFloors && shaft != null && shaft.isActiveAndEnabled && shaft.LandingInView;
+            if ((playWire || arrived) && !waitingForWindow)
             {
                 if (FullStory)
                 {
@@ -172,7 +173,7 @@ public class NormalJourneyController : MonoBehaviour
             encounterRun.PrepareCampaignEncounter(next);
         }
         if (next.Category == AnomalyCategory.Lure && !preparedEnvironment &&
-            (shaft != null ? !shaft.LandingInView : travelRemaining <= activeTravelSeconds * .3f))
+            (shaft != null && shaft.isActiveAndEnabled ? !shaft.LandingInView : travelRemaining <= activeTravelSeconds * .3f))
         {
             // Swap the floor while the car is still between landings.
             preparedEnvironment = true;
@@ -281,7 +282,10 @@ public class NormalJourneyController : MonoBehaviour
         if (response == ResponseEvaluator.Response.StopAndExtend || response == ResponseEvaluator.Response.RingAndExtend ||
             response == ResponseEvaluator.Response.Extend)
         {
+            var previousTarget = campaign.NextEncounter;
             campaign.ExtendReturn(1);
+            if (previousTarget?.RecoversAtEight == true && previousTarget != campaign.NextEncounter)
+                RetargetRecoveryApproach(previousTarget);
             if (response != ResponseEvaluator.Response.StopAndExtend) panelFeedback?.PlayPenalty(1);
         }
     }
@@ -331,26 +335,36 @@ public class NormalJourneyController : MonoBehaviour
         else StartCoroutine(CompleteIntroduction());
     }
 
-    internal void BeginFollowingRide(bool atRecoveredLanding = false)
+    internal void PrepareRecoveryLanding()
+    {
+        var next = campaign?.NextEncounter;
+        if (next != null && !next.CanOpenAtRecoveredLanding) return;
+        PrepareEncounterEnvironment();
+        if (next == null) return;
+        encounterRun.PrepareCampaignEncounter(next);
+        encounterRun.PrepareLureArrival(next);
+    }
+
+    internal void BeginFollowingRide(bool atRecoveredLanding = false, bool arrivalAlreadyAnnounced = false)
     {
         enabled = true;
         campaign.BeginRide();
         var next = campaign.NextEncounter;
-        if (atRecoveredLanding && campaign.NextEncounterFloor == 8 && !campaign.NextEncounterStopsDuringTravel &&
-            (next == null || (!next.DoorsStayClosed && next.WireCreak == null)))
+        if (atRecoveredLanding && (next == null || next.CanOpenAtRecoveredLanding))
         {
             ChangeState(JourneyState.Closing);
             var definition = campaign.TakeEncounter();
             if (definition != null)
             {
                 enabled = false;
-                encounterRun.BeginCampaignEncounter(definition, recoveredLanding: true);
+                encounterRun.BeginCampaignEncounter(definition, recoveredLanding: true,
+                    arrivalAlreadyAnnounced: arrivalAlreadyAnnounced);
             }
             else
             {
                 campaign.OfferReturn();
                 encounterRun.OfferCampaignHome();
-                StartCoroutine(ArriveHome());
+                StartCoroutine(ArriveHome(arrivalAlreadyAnnounced));
             }
             return;
         }
@@ -471,16 +485,50 @@ public class NormalJourneyController : MonoBehaviour
         travelStartPosition = resumedPosition ?? travelStartFloor;
         float floors = travelEndFloor - travelStartPosition;
         bool runaway = FullStory && campaign.NextEncounter?.IsRunaway == true;
-        HideEighthLanding(runaway);
-        travelProfile = elevator.Tuning?.Travel(floors, !runaway) ?? new ElevatorTuning.TravelProfile(
-            floors, ElevatorTuning.DefaultSpeedMetresPerMinute, ElevatorTuning.DefaultRampSeconds, !runaway);
-        activeTravelSeconds = movingBetweenFloors ? travelProfile.Seconds : sameFloorSeconds;
+        HideEighthLanding(FullStory && campaign.NextEncounter?.RecoversAtEight == true);
+        travelProfile = MakeTravelProfile(floors, !runaway);
+        activeTravelSeconds = movingBetweenFloors ? travelProfile.Seconds : SameFloorTravelSeconds(sameFloorSeconds);
         // A very short physical trip can start after the authored wire cue.
         // Keep the cue's lead-in without slowing the car between landings.
         travelRemaining = movingBetweenFloors ? Mathf.Max(activeTravelSeconds, wireCreakLeadSeconds) : activeTravelSeconds;
         elevator.BeginTravel();
         UpdateMovingFloorDisplay();
         ChangeState(JourneyState.Travelling);
+    }
+
+    private float SameFloorTravelSeconds(float seconds)
+    {
+        if (shaft == null || !shaft.isActiveAndEnabled) return seconds;
+        float clearWindowSeconds = shaft.DepartureWindowClearanceSeconds;
+        if (campaign?.NextEncounterStopsDuringTravel == true) clearWindowSeconds *= 2f;
+        return Mathf.Max(seconds, clearWindowSeconds);
+    }
+
+    private ElevatorTuning.TravelProfile MakeTravelProfile(float floors, bool stopAtDestination) =>
+        elevator.Tuning?.Travel(floors, stopAtDestination) ?? new ElevatorTuning.TravelProfile(
+            floors, ElevatorTuning.DefaultSpeedMetresPerMinute, ElevatorTuning.DefaultRampSeconds, stopAtDestination);
+
+    private void RetargetRecoveryApproach(BeatDefinition previous)
+    {
+        var next = campaign.NextEncounter;
+        encounterRun.DiscardPreparedCampaignEncounter();
+        preparedEncounter = preparedEnvironment = false;
+        HideEighthLanding(next.RecoversAtEight);
+        float elapsed = Mathf.Clamp(activeTravelSeconds - travelRemaining, 0f, activeTravelSeconds);
+        if (movingBetweenFloors)
+        {
+            if (previous.IsRunaway == next.IsRunaway) return;
+            float position = travelProfile.Position(elapsed);
+            travelProfile = MakeTravelProfile(travelEndFloor - travelStartPosition, !next.IsRunaway);
+            activeTravelSeconds = travelProfile.Seconds;
+            elapsed = travelProfile.ElapsedAtPosition(position);
+        }
+        else
+        {
+            float lead = next.TravelSeconds > 0f ? next.TravelSeconds : elevator.Tuning?.SameFloorReturnSeconds ?? 4f;
+            activeTravelSeconds = SameFloorTravelSeconds(lead);
+        }
+        travelRemaining = Mathf.Max(0f, activeTravelSeconds - elapsed);
     }
 
     private void UpdateMovingFloorDisplay()
@@ -528,13 +576,16 @@ public class NormalJourneyController : MonoBehaviour
         ChangeState(homePresented ? JourneyState.Arrived : JourneyState.Boarding);
     }
 
-    private IEnumerator ArriveHome()
+    private IEnumerator ArriveHome(bool arrivalAlreadyAnnounced = false)
     {
         ChangeState(JourneyState.Closing); // Discard arrival-transition clicks.
         elevator.SetTravelling(false);
         indicator?.SetFloor(8);
-        elevator.PlayArrival();
-        yield return new WaitForSeconds(elevator.ArrivalDoorDelay);
+        if (!arrivalAlreadyAnnounced)
+        {
+            elevator.PlayArrival();
+            yield return new WaitForSeconds(elevator.ArrivalDoorDelay);
+        }
         homePresented = true;
         if (entranceHall != null) entranceHall.SetActive(false);
         if (homeCorridor != null) homeCorridor.SetActive(true);

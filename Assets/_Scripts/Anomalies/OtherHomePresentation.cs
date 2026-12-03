@@ -29,6 +29,7 @@ public sealed class OtherHomePresentation : MonoBehaviour
     private MaterialPropertyBlock lampBeforeReveal, darkLamp;
     private bool revealed;
     private bool holdingDoor;
+    private bool landingAudioStopped;
     private Transform approachingPassenger;
     private AudioClip warningKnock, lockedClank, lockedSlam, invitationSlam;
     private float revealAt, revealFromAngle;
@@ -43,6 +44,7 @@ public sealed class OtherHomePresentation : MonoBehaviour
         }
         beat = definition;
         showing = true;
+        landingAudioStopped = false;
         originalLandingText = landingSign.text;
         foreach (var part in closedFacade) part.SetActive(false);
         entrance.SetActive(true);
@@ -163,7 +165,7 @@ public sealed class OtherHomePresentation : MonoBehaviour
         float target = elapsed < settings.finalInvitationSeconds ? settings.ajarDegrees : settings.finalDegrees;
         angle = Mathf.MoveTowards(angle, target, Time.deltaTime * 12f);
         ApplyOpening();
-        if (!domesticSound.isPlaying && domesticSound.clip != null) domesticSound.Play();
+        if (!landingAudioStopped && !domesticSound.isPlaying && domesticSound.clip != null) domesticSound.Play();
     }
 
     private void ApplyOpening()
@@ -190,8 +192,7 @@ public sealed class OtherHomePresentation : MonoBehaviour
         approachingPassenger = null;
         holdingDoor = false;
         if (abnormalNameplate != null) abnormalNameplate.SetActive(false);
-        if (doorImpact != null) doorImpact.Stop();
-        domesticSound.Stop();
+        StopLandingAudio();
         domesticSound.clip = null;
         angle = 0;
         ApplyOpening();
@@ -202,6 +203,13 @@ public sealed class OtherHomePresentation : MonoBehaviour
         entrance.SetActive(false);
         foreach (var part in closedFacade) part.SetActive(true);
         beat = null;
+    }
+
+    internal void StopLandingAudio()
+    {
+        landingAudioStopped = true;
+        if (doorImpact != null) doorImpact.Stop();
+        if (domesticSound != null) domesticSound.Stop();
     }
 
     private void OnDestroy()

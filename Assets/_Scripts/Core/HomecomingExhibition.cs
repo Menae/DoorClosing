@@ -93,14 +93,22 @@ public sealed class HomecomingExhibition : ScriptableObject
         }
 
         var encounters = new BeatDefinition[encountersPerNight[night]];
+        int familyAtNightStart = previousFamily;
         for (int ride = 0; ride < encounters.Length; ride++)
         {
+            if (ride == 1 && encounters[0].RecoversAtEight && familyAtNightStart == 2 &&
+                available.Exists(entry => entry.encounter.CanOpenAtRecoveredLanding))
+                available.RemoveAll(entry => !entry.encounter.CanOpenAtRecoveredLanding);
             bool separate = available.Exists(entry => Family(entry.encounter) != previousFamily);
             var selected = Pick(random, available, separate ? previousFamily : -1);
             encounters[ride] = selected.encounter;
             previousFamily = Family(selected.encounter);
             ExcludeDrawn(available, selected);
         }
+        // The two selected encounters retain their weights. If the second one
+        // needs a fresh trip, play it before the recovery instead.
+        if (encounters.Length == 2 && !BeatDefinition.CanFollow(encounters[0], encounters[1]))
+            (encounters[0], encounters[1]) = (encounters[1], encounters[0]);
         return encounters;
     }
 
@@ -113,8 +121,9 @@ public sealed class HomecomingExhibition : ScriptableObject
 
     private static void ExcludeDrawn(List<Candidate> available, Candidate selected)
     {
-        available.Remove(selected);
-        if (selected.subtle) available.RemoveAll(entry => entry.subtle);
+        available.RemoveAll(entry => entry == selected || selected.subtle && entry.subtle ||
+            selected.encounter.IsRunaway && entry.encounter.IsRunaway &&
+            selected.encounter.AnomalyPrefab == entry.encounter.AnomalyPrefab);
     }
 
     private static int Family(BeatDefinition encounter) =>

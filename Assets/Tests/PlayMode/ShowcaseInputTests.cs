@@ -291,7 +291,7 @@ namespace GraduationProject.Tests
             Assert.That(DoorOpen(), Is.False);
             AssertShowcaseLighting();
             if (variant == "lure_daylight") Assert.That(lamps.All(l => !l.enabled), Is.True);
-            yield return Until(() => EncounterState() == "Diagnosis", "doors open at the false eighth floor");
+            yield return Until(() => EncounterState() == "Diagnosis", "doors open at the false eighth floor", 30f);
             Assert.That(DisplayedFloor(), Is.EqualTo(8));
             Assert.That(DoorOpen(), Is.True);
             var presentation = Find("LureCorridorPresentation");

@@ -52,7 +52,7 @@ public sealed class HomecomingCampaign : MonoBehaviour
         new Night
         {
             homeRideRange = new Vector2Int(4, 5), graceScale = .9f,
-            shortOrder = new[] { AnomalyCategory.Provocation, AnomalyCategory.Hijack, AnomalyCategory.Provocation },
+            shortOrder = new[] { AnomalyCategory.Provocation, AnomalyCategory.Provocation, AnomalyCategory.Hijack },
             longOrder = new[] { AnomalyCategory.Provocation, AnomalyCategory.Lure, AnomalyCategory.Provocation, AnomalyCategory.Hijack },
             extensionPool = new[] { AnomalyCategory.Provocation, AnomalyCategory.Lure, AnomalyCategory.Hijack }
         },
@@ -75,6 +75,7 @@ public sealed class HomecomingCampaign : MonoBehaviour
     // Keep the draw independent of visual jitter and Editor tooling.
     private readonly System.Random random = new System.Random();
     private BeatDefinition lastPlanned;
+    private int baseEncounterCount;
     private bool returnOffered;
     private bool usedLureFollowUp;
     private int intercomAnswers;
@@ -184,6 +185,7 @@ public sealed class HomecomingCampaign : MonoBehaviour
         HomeRide = random.Next(night.homeRideRange.x, night.homeRideRange.y + 1);
         var order = HomeRide == night.homeRideRange.y ? night.longOrder : night.shortOrder;
         int encounterCount = HomeRide - 1;
+        baseEncounterCount = encounterCount;
         var required = night.firstEntrapment == null ? Array.Empty<BeatDefinition>() : DrawConfusablePair(night);
         confusableVariants.UnionWith(required);
         var otherHomeCandidates = CurrentNight >= 2 ? Array.FindAll(otherHomes, IsOtherHomeCandidate) : Array.Empty<BeatDefinition>();
@@ -208,6 +210,134 @@ public sealed class HomecomingCampaign : MonoBehaviour
             lastPlanned = null;
         }
         PlaceShowcase();
+        OrderRecoveryLandings(night);
+    }
+
+    private void OrderRecoveryLandings(Night night, bool keepNext = false, int newEncounters = 0)
+    {
+        var drawn = upcoming.ToArray();
+        if (Array.FindIndex(drawn, beat => beat.RecoversAtEight) < 0) return;
+        bool valid = true;
+        for (int i = 1; i < drawn.Length; i++)
+            valid &= BeatDefinition.CanFollow(drawn[i - 1], drawn[i]);
+        if (valid) return;
+
+        var ordered = new BeatDefinition[drawn.Length];
+        var used = new bool[drawn.Length];
+        int firstRide = CurrentRide == 0 ? 1 : CurrentRide + (returnOffered ? 1 : 0);
+        int baseSlots = Mathf.Clamp(baseEncounterCount - firstRide + 1, 0, drawn.Length);
+        bool keepMarkedArrival = night.lureFollowUp != null &&
+            Array.FindIndex(drawn, 0, baseSlots, beat => beat.LureCueVisibleOnOpening) >= 0;
+        if (keepNext)
+        {
+            ordered[0] = drawn[0];
+            used[0] = true;
+        }
+        int start = keepNext ? 1 : 0;
+        bool retargetingRecovery = false;
+        bool preserveBase = true;
+        bool arranged = TryKeepOrRetarget();
+        if (!arranged && (keepMarkedArrival || confusableVariants.Count > 0))
+        {
+            // The penalty can move an existing encounter past the original
+            // return. Keep that encounter in the draw when its old slot is lost.
+            preserveBase = false;
+            arranged = TryKeepOrRetarget();
+        }
+        if (!arranged)
+        {
+            // If there are more recoveries than landing slots even after
+            // reordering, the contradicting extra ride needs a false landing.
+            for (int i = drawn.Length - 1; i >= Mathf.Max(start, drawn.Length - newEncounters); i--)
+            {
+                if (drawn[i].CanOpenAtRecoveredLanding) continue;
+                var substitute = Array.Find(firstNight, b => b != null && b.CanOpenAtRecoveredLanding && b != lastPlanned)
+                    ?? Array.Find(secondNight, b => b != null && b.CanOpenAtRecoveredLanding && b != lastPlanned)
+                    ?? Array.Find(firstNight, b => b != null && b.CanOpenAtRecoveredLanding);
+                if (substitute == null) break;
+                drawn[i] = substitute;
+                if (TryOrder())
+                {
+                    SaveOrder();
+                    return;
+                }
+            }
+            throw new InvalidOperationException("The night plan cannot open at every recovered landing.");
+        }
+        SaveOrder();
+
+        bool TryKeepOrRetarget()
+        {
+            if (TryOrder()) return true;
+            if (!keepNext || !drawn[0].RecoversAtEight) return false;
+            // A penalty can put a different eighth-floor encounter before
+            // an impending recovery. The journey still approaches floor 8.
+            start = 0;
+            used[0] = false;
+            retargetingRecovery = true;
+            if (TryOrder()) return true;
+            start = 1;
+            ordered[0] = drawn[0];
+            used[0] = true;
+            retargetingRecovery = false;
+            return false;
+        }
+
+        bool TryOrder() => Place(start, separateFamilies: true, separateVariants: true) ||
+            Place(start, separateFamilies: false, separateVariants: true) ||
+            Place(start, separateFamilies: false, separateVariants: false);
+
+        void SaveOrder()
+        {
+            upcoming.Clear();
+            foreach (var beat in ordered) upcoming.Enqueue(beat);
+            lastPlanned = ordered[ordered.Length - 1];
+        }
+
+        bool Place(int index, bool separateFamilies, bool separateVariants)
+        {
+            if (preserveBase && index == baseSlots && keepMarkedArrival &&
+                Array.FindIndex(ordered, 0, baseSlots, beat => beat.LureCueVisibleOnOpening) < 0)
+                return false;
+            if (index == drawn.Length) return true;
+            var previous = index == 0 ? null : ordered[index - 1];
+            int recoveries = previous?.RecoversAtEight == true ? 1 : 0;
+            int falseLandings = 0;
+            for (int i = start; i < drawn.Length; i++)
+            {
+                if (used[i]) continue;
+                if (drawn[i].RecoversAtEight) recoveries++;
+                if (drawn[i].CanOpenAtRecoveredLanding) falseLandings++;
+            }
+            if (recoveries > falseLandings + 1) return false;
+
+            int ride = firstRide + index;
+            var tried = new HashSet<BeatDefinition>();
+            for (int i = start; i < drawn.Length; i++)
+            {
+                var beat = drawn[i];
+                if (used[i] || !tried.Add(beat) || !BeatDefinition.CanFollow(previous, beat)) continue;
+                if (separateVariants && beat == previous) continue;
+                if (index == 0 && retargetingRecovery &&
+                    (beat.DisplayFloor != 8 || beat.Category == AnomalyCategory.Entrapment || beat.WireCreak != null))
+                    continue;
+                if (beat == night.firstEntrapment && ride != 1 ||
+                    beat == night.laterEntrapment && (ride <= (baseEncounterCount + 1) / 2 || ride > baseEncounterCount) ||
+                    preserveBase && ride > baseEncounterCount && confusableVariants.Contains(beat) &&
+                        !(retargetingRecovery && beat == drawn[0]) ||
+                    beat.WireCreak != null && ride != 2 ||
+                    ride == 1 && night.firstDeparture != null && beat.LureCueVisibleOnOpening ||
+                    beat.IsOtherHome && (ride <= 1 || ride > baseEncounterCount)) continue;
+                if (separateFamilies && previous != null && previous.Category == beat.Category &&
+                    (night.firstEntrapment != null || previous.IsOtherHome || beat.IsOtherHome)) continue;
+
+                used[i] = true;
+                ordered[index] = beat;
+                if (Place(index + 1, separateFamilies, separateVariants)) return true;
+                used[i] = false;
+            }
+            return false;
+        }
     }
 
     private void PlaceShowcase()
@@ -432,8 +562,11 @@ public sealed class HomecomingCampaign : MonoBehaviour
         // newly inserted rides strictly before the next true arrival get encounters.
         int desired = returnOffered ? HomeRide - CurrentRide - 1 : upcoming.Count + rides;
         var night = nights[CurrentNight];
+        int newEncounters = desired - upcoming.Count;
+        bool keepNext = CurrentRide > 0 && !returnOffered && upcoming.Count > 0;
         while (upcoming.Count < desired)
             Enqueue(night, null, avoidAdjacentCategories: night.firstEntrapment != null || lastPlanned?.IsOtherHome == true);
+        OrderRecoveryLandings(night, keepNext, newEncounters);
     }
 
     internal void OfferReturn() => returnOffered = true;
@@ -447,6 +580,7 @@ public sealed class HomecomingCampaign : MonoBehaviour
         mixedThisRound.Clear();
         confusableVariants.Clear();
         lastPlanned = null;
+        baseEncounterCount = 0;
         returnOffered = false;
         CurrentRide = HomeRide = 0;
     }

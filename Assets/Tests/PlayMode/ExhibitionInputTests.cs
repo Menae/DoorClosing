@@ -151,7 +151,7 @@ namespace GraduationProject.Tests
             try
             {
                 yield return LoadPersistentScene();
-                yield return PlayExhibitionZero(story => SetExhibitionFirstNightEncounter(story, floor, retryAfterDeath));
+                yield return PlayExhibitionZero(story => SetExhibitionFirstNightEncounter(story, $"other_home_{floor}", retryAfterDeath));
                 var story = Find("HomecomingCampaign");
                 var start = player.position;
                 Assert.That(ExhibitionNoticeBody(), Does.Contain("廊下がいつもどおり"));
@@ -245,7 +245,7 @@ namespace GraduationProject.Tests
             try
             {
                 yield return LoadPersistentScene();
-                yield return PlayExhibitionZero();
+                yield return PlayExhibitionZero(story => SetExhibitionFirstNightEncounter(story, "lure"));
                 var story = Find("HomecomingCampaign");
                 var feedback = Find("CabinPowerPresentation");
                 var lamp = CampaignSaveTests.Field<Light>(feedback, "cabinLight");
@@ -488,7 +488,7 @@ namespace GraduationProject.Tests
             ((System.Collections.IEnumerable)CampaignSaveTests.Get(story, "ExhibitionEncounters"))
                 .Cast<UnityEngine.Object>().Select(encounter => encounter.name).ToArray();
 
-        private static void SetExhibitionFirstNightEncounter(Component story, int floor, bool retryAfterDeath)
+        private static void SetExhibitionFirstNightEncounter(Component story, string variant, bool retryAfterDeath = false)
         {
             var settings = CampaignSaveTests.Get(story, "Exhibition");
             var sample = (UnityEngine.Object[][])CampaignSaveTests.Call(settings, "Draw", new System.Random(0));
@@ -496,7 +496,7 @@ namespace GraduationProject.Tests
             {
                 var random = new System.Random(seed);
                 var first = (UnityEngine.Object[])CampaignSaveTests.Call(settings, "DrawNight", random, 1, sample);
-                if (first[0].name != $"other_home_{floor}") continue;
+                if (first[0].name != variant) continue;
                 if (retryAfterDeath)
                 {
                     sample[1] = first;

@@ -86,7 +86,7 @@ public partial class BeatStateMachine : MonoBehaviour
     public void BeginBeat(BeatDefinition def) => BeginBeat(def, false);
 
     internal void BeginBeat(BeatDefinition def, bool travelAlreadyCompleted, HomecomingCampaign story = null,
-        NormalJourneyController movingJourney = null, bool recoveredLanding = false)
+        NormalJourneyController movingJourney = null, bool recoveredLanding = false, bool arrivalAlreadyAnnounced = false)
     {
         if (def == null)
         {
@@ -99,6 +99,7 @@ public partial class BeatStateMachine : MonoBehaviour
             StopCoroutine(beatRoutine);
         }
 
+        shaft?.FlushLandingCleanup();
         CleanupCurrentAnomaly();
         FinishHomeDoorDeath();
         ResetOverload();
@@ -113,7 +114,7 @@ public partial class BeatStateMachine : MonoBehaviour
         {
             AnomalyCategory.Overload => RunDepartureOverload(def),
             AnomalyCategory.Entrapment => RunEntrapment(def),
-            _ => RunBeat(def, travelAlreadyCompleted, recoveredLanding)
+            _ => RunBeat(def, travelAlreadyCompleted, recoveredLanding, arrivalAlreadyAnnounced)
         });
     }
 
@@ -177,7 +178,7 @@ public partial class BeatStateMachine : MonoBehaviour
         DeathFadeColor = Color.black;
     }
 
-    private IEnumerator RunBeat(BeatDefinition def, bool travelAlreadyCompleted, bool recoveredLanding)
+    private IEnumerator RunBeat(BeatDefinition def, bool travelAlreadyCompleted, bool recoveredLanding, bool arrivalAlreadyAnnounced)
     {
         if (!travelAlreadyCompleted)
         {
@@ -193,8 +194,9 @@ public partial class BeatStateMachine : MonoBehaviour
         bool reArrive = true;
         while (true)
         {
-            if (reArrive) yield return ArriveForDiagnosis(def, recoveredLanding);
+            if (reArrive) yield return ArriveForDiagnosis(def, recoveredLanding, arrivalAlreadyAnnounced);
             recoveredLanding = false;
+            arrivalAlreadyAnnounced = false;
             SetState(BeatState.Diagnosis);
             if (reArrive)
             {
@@ -286,7 +288,6 @@ public partial class BeatStateMachine : MonoBehaviour
             {
                 spatial.SetBrakeBlackout(true);
                 panelFeedback?.SetBrakeBlackout(true);
-                encounterJourney?.SetHijackBlackout(true);
             }
             SetState(BeatState.Grace);
             currentAnomaly?.OnGraceStart();
@@ -314,7 +315,7 @@ public partial class BeatStateMachine : MonoBehaviour
         }
     }
 
-    private IEnumerator ArriveForDiagnosis(BeatDefinition def, bool recoveredLanding)
+    private IEnumerator ArriveForDiagnosis(BeatDefinition def, bool recoveredLanding, bool arrivalAlreadyAnnounced)
     {
         cueReady = false;
         SetState(BeatState.Arrive);
@@ -337,8 +338,11 @@ public partial class BeatStateMachine : MonoBehaviour
 
         if (!recoveredLanding && !def.IsOtherHome) floorIndicator?.Flicker();
         elevatorController?.SetTravelling(false);
-        elevatorController?.PlayArrival();
-        if(elevatorController!=null) yield return WaitForSecondsFromDefinition(elevatorController.ArrivalDoorDelay);
+        if (elevatorController != null && !arrivalAlreadyAnnounced)
+        {
+            elevatorController.PlayArrival();
+            yield return WaitForSecondsFromDefinition(elevatorController.ArrivalDoorDelay);
+        }
         if (def.Showcase != ShowcaseWorld.None) lurePresentation?.BeginDoorOpening();
         elevatorController?.OpenDoors();
         // Main's standalone prototype has a one-second minimum even without a door rig.
@@ -418,6 +422,8 @@ public partial class BeatStateMachine : MonoBehaviour
             panelFeedback?.SetBrakeBlackout(false);
             encounterJourney?.SetHijackBlackout(false);
             elevatorController?.PlayCeilingImpact();
+            encounterJourney?.PrepareRecoveryLanding();
+            encounterJourney?.HideEighthLanding(false);
             yield break;
         }
 
@@ -426,6 +432,7 @@ public partial class BeatStateMachine : MonoBehaviour
         encounterJourney?.SetHijackBlackout(true);
         panelFeedback?.SetBrakeBlackout(true);
         hijack.RestoreCabinPower();
+        encounterJourney?.PrepareRecoveryLanding();
         yield return WaitForSecondsFromDefinition(blackoutSeconds);
         panelFeedback?.SetBrakeBlackout(false);
         encounterJourney?.SetHijackBlackout(false);
@@ -668,6 +675,7 @@ public partial class BeatStateMachine : MonoBehaviour
 
     private void SpawnAnomaly(BeatDefinition def)
     {
+        shaft?.FlushLandingCleanup();
         CleanupCurrentAnomaly();
 
         if (def.AnomalyPrefab == null)
@@ -729,7 +737,11 @@ public partial class BeatStateMachine : MonoBehaviour
 
         if (afterLandingDeparture && shaft != null && shaft.isActiveAndEnabled && campaign != null && campaign.FullStory &&
             (anomaly is LureAnomaly || restoreOtherHome))
+        {
+            if (anomaly is LureAnomaly lure) lure.StopLandingAudio();
+            if (restoreOtherHome) otherHome.StopLandingAudio();
             shaft.DeferLandingCleanup(RestorePresentation);
+        }
         else RestorePresentation();
     }
 

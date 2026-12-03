@@ -382,9 +382,22 @@ namespace GraduationProject.Tests
                     Assert.That(labels.Take(homeRide - 1).Count(label => label == Label(wireDrawn ? originals[5] : originals[2])),
                         Is.EqualTo(1));
                     Assert.That(labels.Skip(homeRide - 1), Does.Not.Contain(Label(wireDrawn ? originals[5] : originals[2])));
+                    var families = chosen.Select(Category).ToArray();
+                    var floors = chosen.Select(beat => (int)CampaignSaveTests.Get(beat, "DisplayFloor")).ToArray();
                     for (int i = 1; i < chosen.Count; i++)
-                        Assert.That(Category(chosen[i]), Is.Not.EqualTo(Category(chosen[i - 1])),
-                            $"Consecutive families on ride {i + 1}: {string.Join(", ", labels)}");
+                        if (families[i - 1] == "Hijack")
+                            Assert.That(families[i] == "Lure" && floors[i] == 8, Is.True,
+                                $"No eighth-floor landing after ride {i}: {string.Join(", ", labels)}");
+                    if (families.Zip(families.Skip(1), (a, b) => a == b).Any(repeated => repeated))
+                    {
+                        // The extension can leave two calls and a recovery after
+                        // all reserved slots have been filled. Keep separation
+                        // whenever the same draws permit it.
+                        int requiredHijack = labels.IndexOf(Label(wireDrawn ? originals[5] : originals[2]));
+                        Assert.That(CanSeparateFamilies(labels, families, floors, homeRide - 1,
+                            labels.IndexOf(Label(slow)), labels.IndexOf(Label(wire)), requiredHijack,
+                            labels.IndexOf(Label(originals[3]))), Is.False, string.Join(", ", labels));
+                    }
                 }
                 Assert.That(unselectedInPlan, Is.True, "The other hijack can fill a scheduled ride");
                 Assert.That(unselectedInExtension, Is.True, "The other hijack can fill an extra ride");
@@ -397,6 +410,30 @@ namespace GraduationProject.Tests
                 }
                 else if (weights.y == 0) Assert.That(wires, Is.Zero);
                 else Assert.That(wires, Is.InRange(36, 92));
+            }
+        }
+
+        private static bool CanSeparateFamilies(IReadOnlyList<string> labels, string[] families, int[] floors,
+            int baseCount, int laterStop, int wire, int requiredHijack, int markedLure)
+        {
+            return Place(1, 0, 1); // The introductory entrapment stays on ride one.
+
+            bool Place(int slot, int previous, int placed)
+            {
+                if (slot == baseCount && (placed & (1 << markedLure)) == 0) return false;
+                if (slot == labels.Count) return true;
+                for (int candidate = 1; candidate < labels.Count; candidate++)
+                {
+                    int bit = 1 << candidate;
+                    if ((placed & bit) != 0 || families[candidate] == families[previous]) continue;
+                    if (families[previous] == "Hijack" && (families[candidate] != "Lure" || floors[candidate] != 8)) continue;
+                    if (candidate == wire && slot != 1 ||
+                        candidate == laterStop && (slot < (baseCount + 1) / 2 || slot >= baseCount) ||
+                        slot >= baseCount && (candidate == requiredHijack || families[candidate] == "Lure" && floors[candidate] != 8))
+                        continue;
+                    if (Place(slot + 1, candidate, placed | bit)) return true;
+                }
+                return false;
             }
         }
 

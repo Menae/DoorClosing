@@ -108,6 +108,20 @@ public sealed class ElevatorTuning : MonoBehaviour
             ? peak * Mathf.Clamp01((stopAtDestination ? Mathf.Min(elapsed, Seconds - elapsed) : elapsed) / ramp)
             : (!stopAtDestination || elapsed < Seconds ? peak : 0f);
 
+        internal float ElapsedAtPosition(float fraction)
+        {
+            if (fraction <= 0f || distance <= 0f) return 0f;
+            if (fraction >= 1f) return Seconds;
+            float cruiseSpeed = speed * peak;
+            float fromStart = distance * fraction;
+            float rampDistance = cruiseSpeed * ramp * .5f;
+            if (fromStart < rampDistance) return Mathf.Sqrt(2f * fromStart * ramp / cruiseSpeed);
+            float toEnd = distance - fromStart;
+            if (stopAtDestination && toEnd < rampDistance)
+                return Seconds - Mathf.Sqrt(2f * toEnd * ramp / cruiseSpeed);
+            return fromStart / cruiseSpeed + ramp * .5f;
+        }
+
         private float RampDistance(float time) => speed * peak * time * time / (2f * ramp);
     }
 }

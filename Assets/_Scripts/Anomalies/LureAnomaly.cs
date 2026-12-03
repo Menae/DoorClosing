@@ -129,18 +129,26 @@ public class LureAnomaly : AnomalyBehaviour
         if (presentation != null) presentation.Restore(this);
         base.OnCleanup();
         SetActiveIfPresent(hallwayRoot, nameof(hallwayRoot), false);
-        if (IsWet)
-        {
-            if (footsteps != null) footsteps.ClearWetFloor(this);
-            if (wetSplash != null) wetSplash.Stop();
-        }
-        else StopAudioIfPresent(revealDrone, nameof(revealDrone));
+        StopLandingAudio();
+        if (footsteps != null) footsteps.ClearWetFloor(this);
 
         if (generatedRevealClip != null)
         {
             Destroy(generatedRevealClip);
             generatedRevealClip = null;
         }
+    }
+
+    internal void StopLandingAudio()
+    {
+        presentation?.StopLandingAudio(this);
+        if (wetSplash != null) wetSplash.Stop();
+        if (revealDrone != null) revealDrone.Stop();
+    }
+
+    internal void PlayWetOverloadSplash(Transform player)
+    {
+        if (wetSplash == null) PlayWetBoundarySplash(player);
     }
 
     protected override void OnDestroy()

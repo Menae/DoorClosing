@@ -142,7 +142,8 @@ public class RunManager : MonoBehaviour
 
     internal void PrepareLureArrival(BeatDefinition definition) => beatStateMachine.PrepareLureArrival(definition);
 
-    internal void BeginCampaignEncounter(BeatDefinition definition, bool recoveredLanding = false)
+    internal void BeginCampaignEncounter(BeatDefinition definition, bool recoveredLanding = false,
+        bool arrivalAlreadyAnnounced = false)
     {
         awaitingHomeReturn = false;
         bool inMotion = nightJourney.EncounterInMotion;
@@ -151,7 +152,8 @@ public class RunManager : MonoBehaviour
             nightJourney.PrepareEncounterEnvironment();
         currentBeat = definition;
         Debug.Log($"[Run] Night {campaign.CurrentNight}, ride {campaign.CurrentRide}: {definition.DebugLabel}", this);
-        beatStateMachine.BeginBeat(definition, true, campaign, inMotion || rideWithDoorsClosed ? nightJourney : null, recoveredLanding);
+        beatStateMachine.BeginBeat(definition, true, campaign, inMotion || rideWithDoorsClosed ? nightJourney : null,
+            recoveredLanding, arrivalAlreadyAnnounced);
     }
 
     internal void BeginCampaignDeparture(BeatDefinition definition)
@@ -278,10 +280,11 @@ public class RunManager : MonoBehaviour
         if (campaign != null && campaign.FullStory && nightJourney != null)
         {
             bool firstDeparture = currentBeat != null && currentBeat.Category == AnomalyCategory.Overload;
-            bool atRecoveredLanding = currentBeat != null && currentBeat.Category == AnomalyCategory.Hijack;
+            bool atRecoveredLanding = currentBeat?.RecoversAtEight == true;
+            bool arrivalAlreadyAnnounced = currentBeat?.IsCeiling == true;
             currentBeat = null;
             if (firstDeparture) nightJourney.ResumeFirstRide();
-            else nightJourney.BeginFollowingRide(atRecoveredLanding);
+            else nightJourney.BeginFollowingRide(atRecoveredLanding, arrivalAlreadyAnnounced);
             return;
         }
 

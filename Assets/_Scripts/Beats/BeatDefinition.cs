@@ -88,8 +88,14 @@ public class BeatDefinition : ScriptableObject
     public Vector3 PresentationLocalPosition => presentationLocalPosition;
     public Vector3 PresentationLocalScale => presentationLocalScale == Vector3.zero ? Vector3.one : presentationLocalScale;
     public bool HasHijackDeadline => category == AnomalyCategory.Hijack && hijackDeadlineSeconds > 0f;
+    internal bool RecoversAtEight => category == AnomalyCategory.Hijack;
+    internal bool CanOpenAtRecoveredLanding => category == AnomalyCategory.Lure &&
+        displayFloor == 8 && !doorsStayClosed;
+    internal static bool CanFollow(BeatDefinition previous, BeatDefinition next) =>
+        previous == null || !previous.RecoversAtEight || next == null || next.CanOpenAtRecoveredLanding;
     internal bool IsRunaway => category == AnomalyCategory.Hijack &&
         anomalyPrefab != null && anomalyPrefab.GetComponentInChildren<SpatialCabinPresentation>(true) == null;
+    internal bool IsCeiling => RecoversAtEight && anomalyPrefab != null && !IsRunaway;
     public bool HasPassiveSuccess => category == AnomalyCategory.Provocation && PassiveSuccessSeconds > 0f;
     [System.NonSerialized] private GameObject cachedWirePrefab;
     [System.NonSerialized] private WireCreakAnomaly cachedWire;
