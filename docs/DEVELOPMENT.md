@@ -122,6 +122,7 @@ Computer Useを使わずに、Windows Playerを確かめるための道具。Pow
 - **`capture_window.ps1 -ProcessId <pid> -OutPath <png>`**: Playerのウィンドウを撮る。ほかの窓に隠れていても撮れる。
 - **`click_window.ps1 -ProcessId <pid> -FracX <0-1> -FracY <0-1>`**: OSの本物のクリックを送る（Input System → Raycastの経路を通る）。
   - 窓を前面に出してマウスを動かすので、ユーザーのフォーカスを一瞬奪う。
+  - Playerが前面にあり、押す位置の窓がPlayerだと確かめてから押す。確かめられなければ押さずに止まる（12/4、前面にできずにClaudeアプリの窓を2回押した）。
   - 1280×800のタイトルの「はじめる」は (0.234, 0.4375)。
 - **`sol_watch.py`**: 最新のSol実行を日本語の1行ずつで追う。終わると自分で止まる。
   - ユーザーに見せる端末で `python tools/leader/sol_watch.py` として動かす。
