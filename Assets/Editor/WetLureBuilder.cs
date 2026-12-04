@@ -36,7 +36,7 @@ namespace GraduationProject.EditorTools
                 hall.SetActive(false);
                 capture = new GameObject("Wet reflection capture (temporary)");
                 capture.transform.position = new Vector3(0, 1.45f, -5);
-                CaptureCubeFaces(capture.AddComponent<Camera>());
+                CaptureCubeFaces(capture.AddComponent<Camera>(), ReflectionPath, 128, Quaternion.identity);
             }
             finally
             {
@@ -79,33 +79,40 @@ namespace GraduationProject.EditorTools
 
         // A normal URP camera sees the same lights and materials as the floor. A six-face
         // EXR also avoids submitting a synthetic probe with no component to the Forward+ atlas.
-        private static void CaptureCubeFaces(Camera camera)
+        internal static void CaptureCubeFaces(Camera camera, string path, int side, Quaternion basis)
         {
-            const int side = 128;
-            camera.enabled = false;
             camera.fieldOfView = 90;
+            var directions = new[] { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back };
+            CaptureHdrAtlas(camera, path, side, 6, 1, i =>
+            {
+                var up = i == 2 ? Vector3.back : i == 3 ? Vector3.forward : Vector3.up;
+                camera.transform.rotation = basis * Quaternion.LookRotation(directions[i], up);
+            });
+        }
+
+        internal static void CaptureHdrAtlas(Camera camera, string path, int side, int columns, int rows, Action<int> prepareTile)
+        {
+            camera.enabled = false;
             camera.aspect = 1;
             camera.nearClipPlane = .03f;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = Color.black;
             camera.allowHDR = true;
-            var directions = new[] { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back };
-            var strip = new Texture2D(side * 6, side, TextureFormat.RGBAHalf, false, true);
+            var strip = new Texture2D(side * columns, side * rows, TextureFormat.RGBAHalf, false, true);
             var target = RenderTexture.GetTemporary(side, side, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
             var previous = RenderTexture.active;
             try
             {
                 var request = new UnityEngine.Rendering.Universal.UniversalRenderPipeline.SingleCameraRequest { destination = target };
-                for (int i = 0; i < directions.Length; ++i)
+                for (int i = 0; i < columns * rows; ++i)
                 {
-                    var up = i == 2 ? Vector3.back : i == 3 ? Vector3.forward : Vector3.up;
-                    camera.transform.rotation = Quaternion.LookRotation(directions[i], up);
+                    prepareTile(i);
                     RenderPipeline.SubmitRenderRequest(camera, request);
                     RenderTexture.active = target;
-                    strip.ReadPixels(new Rect(0, 0, side, side), i * side, 0, false);
+                    strip.ReadPixels(new Rect(0, 0, side, side), (i % columns) * side, (i / columns) * side, false);
                 }
                 strip.Apply(false);
-                System.IO.File.WriteAllBytes(ReflectionPath, strip.EncodeToEXR(Texture2D.EXRFlags.CompressZIP));
+                System.IO.File.WriteAllBytes(path, strip.EncodeToEXR(Texture2D.EXRFlags.CompressZIP));
             }
             finally
             {

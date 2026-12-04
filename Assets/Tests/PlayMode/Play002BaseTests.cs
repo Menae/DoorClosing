@@ -51,10 +51,10 @@ namespace GraduationProject.Tests
         {
             yield return LoadSavedNight(2);
             yield return Escape();
-            AssertPauseNight("2夜");
+            AssertPauseNight("二夜");
             yield return Escape();
             Assert.That(Flag("IsPaused"), Is.False);
-            Assert.That(HasExhibitionText("2夜"), Is.False);
+            Assert.That(HasExhibitionText("二夜"), Is.False);
         }
 
         [UnityTest]
@@ -306,7 +306,7 @@ namespace GraduationProject.Tests
         }
 
         [UnityTest]
-        public IEnumerator Homecoming_TitleAcceptsNewKeyWhileAnotherKeyStaysHeld_UseInputSystem()
+        public IEnumerator Homecoming_TitleIgnoresNewKeyWhileAnotherKeyStaysHeld_UseInputSystem()
         {
             Press(keyboard.capsLockKey, queueEventOnly: true);
             Press(mouse.leftButton, queueEventOnly: true);
@@ -318,7 +318,7 @@ namespace GraduationProject.Tests
             yield return null;
             Assert.That(TitleOpening, Is.True, "The mouse release from the previous screen does not skip");
             yield return Escape();
-            Assert.That(TitleOpening, Is.False);
+            Assert.That(TitleOpening, Is.True);
             Release(keyboard.capsLockKey, queueEventOnly: true);
         }
 

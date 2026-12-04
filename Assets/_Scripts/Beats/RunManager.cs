@@ -344,8 +344,9 @@ public class RunManager : MonoBehaviour
     {
         deathRestartInProgress = true;
         audioPausedBeforeDeath = AudioListener.pause;
-        SilencesDeathAudio = true;
-        AudioListener.pause = true;
+        var doorway = beatStateMachine != null && nightJourney != null ? beatStateMachine.ReturningThroughDoor : null;
+        SilencesDeathAudio = doorway == null;
+        if (SilencesDeathAudio) AudioListener.pause = true;
         PlayerDied?.Invoke();
         campaign?.ResetAttempt();
 
@@ -354,7 +355,17 @@ public class RunManager : MonoBehaviour
             StopCoroutine(deathRoutine);
         }
 
-        deathRoutine = StartCoroutine(RestartAfterDeathFade());
+        deathRoutine = StartCoroutine(doorway != null ? ReturnThroughDoor(doorway) : RestartAfterDeathFade());
+    }
+
+    private IEnumerator ReturnThroughDoor(DoorwayReturn doorway)
+    {
+        bool preparedRetry = nightJourney.PrepareExhibitionRetry();
+        yield return doorway.WalkIntoDoor();
+        yield return doorway.WalkIntoHall(() => ResetLandingAfterDeath(preparedRetry, placeAtNightStart: false));
+        deathRestartInProgress = false;
+        beatStateMachine.FinishHomeDoorDeath();
+        deathRoutine = null;
     }
 
     private IEnumerator RestartAfterDeathFade()
@@ -381,28 +392,10 @@ public class RunManager : MonoBehaviour
         Color deathColor = beatStateMachine != null ? beatStateMachine.DeathFadeColor : Color.black;
         blackFadeImage.color = deathColor;
         blackFadeImage.gameObject.SetActive(true);
-        yield return FadeBlackImage(0f, 1f, deathFadeOutSeconds);
+        if (beatStateMachine == null || !beatStateMachine.CrushDeath)
+            yield return FadeBlackImage(0f, 1f, deathFadeOutSeconds);
         yield return WaitForSecondsFromDefinition(deathBlackHoldSeconds);
-        beatStateMachine?.ResetEntrapment();
-        beatStateMachine?.ResetOtherHome();
-        beatStateMachine?.ResetLure();
-        beatStateMachine?.ResetHijack();
-
-        if (nightJourney != null)
-        {
-            runClearInProgress = false;
-            awaitingHomeReturn = false;
-            currentBeatIndex = -1;
-            currentBeat = null;
-            PrepareClearUi();
-            nightJourney.RestartNightAtEntrance();
-        }
-        else
-        {
-            StartRunFromBeginning();
-        }
-        deathRestartInProgress = true;
-
+        ResetLandingAfterDeath();
         blackFadeImage.color = deathColor;
         blackFadeImage.gameObject.SetActive(true);
         yield return FadeBlackImage(1f, 0f, deathFadeInSeconds);
@@ -412,6 +405,21 @@ public class RunManager : MonoBehaviour
         beatStateMachine?.FinishHomeDoorDeath();
         RestoreDeathAudio();
         deathRoutine = null;
+    }
+
+    private void ResetLandingAfterDeath(bool preparedRetry = false, bool placeAtNightStart = true)
+    {
+        beatStateMachine?.ResetEntrapment();
+        beatStateMachine?.ResetOtherHome();
+        beatStateMachine?.ResetLure();
+        beatStateMachine?.ResetHijack();
+        if (nightJourney != null)
+        {
+            PrepareFollowingNight();
+            nightJourney.ResetJourneyAtEntrance(preparedRetry, placeAtNightStart);
+        }
+        else StartRunFromBeginning();
+        deathRestartInProgress = true;
     }
 
     private void RestoreDeathAudio()

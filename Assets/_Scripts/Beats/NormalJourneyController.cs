@@ -44,8 +44,7 @@ public class NormalJourneyController : MonoBehaviour
     private int travelStartFloor, travelEndFloor;
     private float stopRemaining;
     private bool specialEmergencyStop, emergencyBlackout, emergencyStopPenaltyPending;
-    private bool hijackBlackout;
-    internal bool EmergencyBlackout => emergencyBlackout || hijackBlackout;
+    internal bool EmergencyBlackout => emergencyBlackout;
     internal bool EmergencyStopSilent { get; private set; }
     private bool homePresented;
     private Vector3 nightStartPosition;
@@ -310,12 +309,6 @@ public class NormalJourneyController : MonoBehaviour
         panelFeedback?.SetBrakeBlackout(dark);
     }
 
-    // A runaway stop also suppresses panel markers during the two-second recovery.
-    internal void SetHijackBlackout(bool dark)
-    {
-        hijackBlackout = dark;
-    }
-
     internal void HideEighthLanding(bool hide)
     {
         if (shaft != null) shaft.HideEighthLanding = hide;
@@ -406,13 +399,21 @@ public class NormalJourneyController : MonoBehaviour
         if (homeCorridor != null) homeCorridor.SetActive(true);
     }
 
-    public void RestartNightAtEntrance()
+    internal bool PrepareExhibitionRetry()
+    {
+        if (!routeThroughEncounterRun || !FullStory || campaign.Exhibition == null) return false;
+        campaign.StartAttempt();
+        return true;
+    }
+
+    public void RestartNightAtEntrance() => ResetJourneyAtEntrance(false);
+
+    internal void ResetJourneyAtEntrance(bool preparedRetry, bool placeAtNightStart = true)
     {
         StopAllCoroutines();
         emergencyStopPenaltyPending = false;
         SetEmergencyStopSilence(false);
         SetEmergencyBlackout(false);
-        SetHijackBlackout(false);
         HideEighthLanding(false);
         HideRecoveryLandings(false);
         encounterRun?.DiscardPreparedCampaignEncounter();
@@ -430,7 +431,7 @@ public class NormalJourneyController : MonoBehaviour
         if (homeCorridor != null) homeCorridor.SetActive(false);
         if (completionText != null) completionText.gameObject.SetActive(false);
 
-        if (passenger != null)
+        if (placeAtNightStart && passenger != null)
         {
             bool wasEnabled = passenger.enabled;
             passenger.enabled = false;
@@ -439,9 +440,8 @@ public class NormalJourneyController : MonoBehaviour
             Physics.SyncTransforms();
         }
 
-        playerLook?.ResetView(nightStartRotation);
-        if (routeThroughEncounterRun && FullStory && campaign.Exhibition != null)
-            campaign.StartAttempt();
+        if (placeAtNightStart) playerLook?.ResetView(nightStartRotation);
+        if (!preparedRetry) PrepareExhibitionRetry();
         ChangeState(JourneyState.WaitingForCall);
     }
 

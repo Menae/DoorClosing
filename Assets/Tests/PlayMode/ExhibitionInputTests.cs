@@ -43,10 +43,10 @@ namespace GraduationProject.Tests
                 yield return null;
                 AssertTitleOpening();
                 Release(keyboard.escapeKey, queueEventOnly: true);
-                yield return Until(() => TitleCard.alpha is > .2f and < 1f, "the returned title fades in", 4);
+                yield return Until(() => TitleCard.alpha is > .2f and < 1f, "the returned title fades in", 12);
                 var leftVisual = CampaignSaveTests.Field<Transform>(TitleShot, "leftVisual");
                 var closedDoor = CampaignSaveTests.Field<Transform>(TitleShot, "leftDoor");
-                Assert.That(leftVisual.localPosition, Is.Not.EqualTo(closedDoor.localPosition));
+                Assert.That(leftVisual.localPosition, Is.EqualTo(closedDoor.localPosition));
             }
             finally { ResetExhibitionFixture(); }
         }

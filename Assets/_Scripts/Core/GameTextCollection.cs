@@ -19,7 +19,7 @@ public sealed class GameTextCollection : MonoBehaviour
     [HideInInspector] public EditableNotice[] notices = new EditableNotice[0];
     private static readonly List<GameTextCollection> active = new List<GameTextCollection>();
     private bool pending;
-    private static readonly string[] nightNames = { "零夜", "1夜", "2夜", "3夜", "4夜" };
+    private static readonly string[] nightNames = { "零夜", "一夜", "二夜", "三夜", "四夜" };
     internal static string NightName(Component owner, int night) => Get(owner, "night." + night, nightNames[night]);
     public void AddNightNames()
     {

@@ -1,23 +1,19 @@
 using TMPro;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 public sealed partial class DemoSession
 {
     [SerializeField] private HomecomingTitle titleShot;
     private bool titleOpening;
-    private int titleOpeningFrame;
-    private bool titleMousePressed;
+    private float titleFadeElapsed;
     private bool titleDoorsCycling;
     private double titleActivity;
-    private GameObject titleSkip;
     private CanvasGroup titleCard;
     private static readonly Color MenuDimmer = new(.018f, .025f, .022f, .96f);
     private static readonly Color TitleInk = new(.93f, .93f, .88f);
     internal const string TitleName = "ドアが閉まります";
     internal const string TitleEnglish = "The Doors Are Closing";
-    internal const string TitleSkipHint = "クリック・キーでスキップ";
     private const int TitleWidth = 636, PlatePadding = 34, TitleTextWidth = TitleWidth - PlatePadding * 2;
     private const float TitleFadeSeconds = 1.5f;
     private bool UsesTitleLayout => titleShot != null && page == "Title";
@@ -34,13 +30,10 @@ public sealed partial class DemoSession
         titleShot.BeginShot(view);
         ShowTitleMenu();
         titleOpening = true;
-        titleOpeningFrame = Time.frameCount;
-        titleMousePressed = false;
+        titleFadeElapsed = 0f;
         titleCard.interactable = false;
         titleCard.blocksRaycasts = false;
         SetTitleFade(0f);
-        if (titleSkip == null) CreateTitleSkip();
-        titleSkip.SetActive(true);
     }
 
     private void ShowTitle()
@@ -66,52 +59,12 @@ public sealed partial class DemoSession
         ShowTitleMenu();
     }
 
-    private void CreateTitleSkip()
-    {
-        titleSkip = new GameObject("タイトル演出をスキップ", typeof(RectTransform), typeof(Image), typeof(Button));
-        var hitArea = (RectTransform)titleSkip.transform;
-        hitArea.SetParent(overlay.transform, false);
-        hitArea.anchorMin = Vector2.zero;
-        hitArea.anchorMax = Vector2.one;
-        hitArea.sizeDelta = Vector2.zero;
-        titleSkip.GetComponent<Image>().color = Color.clear;
-        var button = titleSkip.GetComponent<Button>();
-        button.transition = Selectable.Transition.None;
-        button.navigation = new Navigation { mode = Navigation.Mode.None };
-        button.onClick.AddListener(() => { if (titleMousePressed) FinishTitleOpening(); });
-
-        var hint = Text(hitArea, W("menu.ShowTitle.skip", TitleSkipHint), 21);
-        hint.alignment = TextAlignmentOptions.BottomRight;
-        hint.color = new Color(.88f, .89f, .84f, .85f);
-        var rect = hint.rectTransform;
-        rect.anchorMin = rect.anchorMax = Vector2.right;
-        rect.pivot = Vector2.right;
-        rect.sizeDelta = new Vector2(420, 32);
-        rect.anchoredPosition = new Vector2(-50, 34);
-    }
-
     private void TickTitleOpening()
     {
-        // A held key has no new press edge. Ignore the frame that opened the shot.
-        if (Time.frameCount > titleOpeningFrame)
-        {
-            if (Mouse.current?.leftButton.wasPressedThisFrame == true) titleMousePressed = true;
-            if (!titleCard.interactable && AnyKeyPressed(Keyboard.current))
-            {
-                FinishTitleOpening();
-                return;
-            }
-        }
-
-        if (titleShot.AdvanceShot())
-        {
-            FinishTitleOpening();
-            return;
-        }
-
-        float alpha = Mathf.Clamp01(titleShot.SecondsSinceClosingStarted / TitleFadeSeconds);
-        SetTitleFade(alpha);
-        if (alpha >= 1f && !titleCard.interactable) EnableTitleButtons();
+        if (!titleShot.AdvanceShot()) return;
+        titleFadeElapsed += Mathf.Min(Time.unscaledDeltaTime, .1f);
+        SetTitleFade(Mathf.Clamp01(titleFadeElapsed / TitleFadeSeconds));
+        if (titleFadeElapsed >= TitleFadeSeconds) FinishTitleOpening();
     }
 
     private void FinishTitleOpening()
@@ -126,7 +79,6 @@ public sealed partial class DemoSession
 
     private void EnableTitleButtons()
     {
-        titleSkip.SetActive(false);
         titleCard.interactable = true;
         titleCard.blocksRaycasts = true;
     }
@@ -261,7 +213,6 @@ public sealed partial class DemoSession
             titleShot.FinishShot();
             titleDoorsCycling = false;
         }
-        if (titleSkip != null) titleSkip.SetActive(false);
         dimmer.color = MenuDimmer;
         copyScroll.gameObject.SetActive(true);
         var viewport = copyScroll.viewport;

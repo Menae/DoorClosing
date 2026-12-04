@@ -22,6 +22,15 @@ public sealed class ApartmentFootsteps : MonoBehaviour
     private float distance;
     private int index;
 
+    internal bool GuidedWalk { get; set; }
+    internal void CrossDoorThreshold(Vector3 arrival)
+    {
+        foot.Stop();
+        if (wetFoot != null) wetFoot.Stop();
+        previous = arrival;
+        distance = 0;
+    }
+
     internal void SetWetFloor(LureAnomaly lure) => wetFloor = lure;
     internal void ClearWetFloor(LureAnomaly lure)
     {
@@ -48,12 +57,13 @@ public sealed class ApartmentFootsteps : MonoBehaviour
         if(tuning!=null) { foot.volume=tuning.足音; room.volume=tuning.換気音; }
         Vector3 delta=transform.position-previous;previous=transform.position;delta.y=0;
         float moved=delta.magnitude;
-        if(DemoSession.BlocksGameplay || !movement.enabled || !body.isGrounded || moved>1.5f)
+        if((!GuidedWalk && (DemoSession.BlocksGameplay || !movement.enabled || !body.isGrounded)) || moved>1.5f)
         { distance=0;return; }
         if(moved<.0001f)return;
         distance+=moved;
-        if(distance<1.1f || steps==null || steps.Length==0)return;
-        distance%=1.1f;
+        float stride = GuidedWalk ? .58f : 1.1f;
+        if(distance<stride || steps==null || steps.Length==0)return;
+        distance%=stride;
         if (wetFloor != null && wetFloor.HasWaterAt(new Vector3(transform.position.x, body.bounds.min.y, transform.position.z)))
         {
             if (wetFoot == null)

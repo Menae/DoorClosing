@@ -100,8 +100,7 @@ public class HijackAnomaly : AnomalyBehaviour
             spatialPresentation.Reveal();
             return;
         }
-        if (mountedPower != null) mountedPower.Reveal(this);
-        else base.OnReveal();
+        if (mountedPower == null) base.OnReveal();
 
         FloorIndicator floorIndicator = FloorIndicator.Instance;
         if (floorIndicator != null)
@@ -128,14 +127,11 @@ public class HijackAnomaly : AnomalyBehaviour
         if (spatialPresentation == null && mountedPower == null) base.OnGraceEnd(recovered);
     }
 
-    internal void BeginCabinPower() => mountedPower?.Begin(this);
-    internal void RestoreCabinPower() => mountedPower?.Restore(this);
 
     internal void HoldForDeathFade()
     {
         if (ownsDisplay) FloorIndicator.Instance?.StopDrift();
         spatialPresentation?.FreezeRise();
-        mountedPower?.HoldForDeathFade(this);
     }
 
     internal void Brake()
@@ -148,9 +144,8 @@ public class HijackAnomaly : AnomalyBehaviour
 
     public override void OnCleanup()
     {
-        if (mountedPower != null) mountedPower.Restore(this);
-        else if (spatialPresentation == null) base.OnCleanup();
-        else spatialPresentation.Restore();
+        if (spatialPresentation != null) spatialPresentation.Restore();
+        else if (mountedPower == null) base.OnCleanup();
         EndMix();
         StopJitterRoutine();
         if (spatialPresentation == null) StopMotor();
@@ -226,7 +221,6 @@ public class HijackAnomaly : AnomalyBehaviour
     protected override void OnDestroy()
     {
         EndMix();
-        if (mountedPower != null) mountedPower.Restore(this);
         if (generatedMotorClip != null) Destroy(generatedMotorClip);
         base.OnDestroy();
     }

@@ -111,11 +111,19 @@ public class ElevatorController : MonoBehaviour
         }
     }
 
+    [SerializeField, AudioLabel("暴走のガコン")] private AudioClip runawayClunk;
+    [SerializeField, Range(0, 1)] private float runawayClunkVolume = .36f;
+
     internal void PlayHijackBrake(bool descendingCeiling)
     {
         brakeShakeStarted = Time.time;
         brakeShakeActive = true;
         if (doorAudioSource == null) return;
+        if (!descendingCeiling && runawayClunk != null)
+        {
+            StopFeedback().PlayOneShot(runawayClunk, runawayClunkVolume);
+            return;
+        }
         StopFeedback().PlayOneShot(brakeImpact, .9f);
         if (descendingCeiling) StopFeedback().PlayOneShot(ceilingDescent, .65f);
     }

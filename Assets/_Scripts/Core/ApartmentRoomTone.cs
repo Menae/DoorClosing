@@ -22,6 +22,7 @@ public sealed class ApartmentRoomTone : MonoBehaviour
     [SerializeField, Min(.05f)] private float blendSeconds = .8f;
     [SerializeField, Min(.1f)] private float boundaryBlend = 1f;
     private bool powerCut;
+    internal bool GuidedWalk { get; set; }
 
     internal bool UsesConcreteFootsteps(Vector3 position)
     {
@@ -50,7 +51,8 @@ public sealed class ApartmentRoomTone : MonoBehaviour
             float proximity = available ? 1 - Mathf.Clamp01(Mathf.Sqrt(zone.listeningArea.SqrDistance(listener.position)) / boundaryBlend) : 0;
             float target = proximity * zone.level * (tuning != null ? tuning.換気音 : .2f);
             // Muted title / transitions remain deterministic. AudioListener.pause handles pause.
-            if (DemoSession.BlocksGameplay) target = 0;
+            if (DemoSession.BlocksGameplay && !GuidedWalk) target = 0;
+            if (GuidedWalk && !available) { zone.source.Stop(); zone.source.volume = 0; continue; }
 #if UNITY_EDITOR
             zone.source.volume = Mathf.MoveTowards(zone.source.volume, target, Time.unscaledDeltaTime * DemoSession.UnscaledTimeMultiplierForTests / blendSeconds);
 #else

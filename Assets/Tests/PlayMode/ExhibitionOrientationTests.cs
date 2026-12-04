@@ -150,7 +150,7 @@ namespace GraduationProject.Tests
             try
             {
                 yield return LoadPersistentScene();
-                yield return Until(() => !TitleOpening, "the natural first closing finishes", 6f);
+                yield return Until(() => !TitleOpening, "the natural first closing finishes", 12f);
                 Assert.That(TitleShot.GetComponent<AudioSource>(), Is.Null);
                 var left = CampaignSaveTests.Field<Transform>(TitleShot, "leftVisual");
                 var closed = left.localPosition;
@@ -319,7 +319,7 @@ namespace GraduationProject.Tests
 
         private IEnumerator VerifyExhibitionNightTitle(int night)
         {
-            var name = night == 0 ? "零夜" : $"{night}夜";
+            var name = new[]{"零夜","一夜","二夜","三夜","四夜"}[night];
             yield return Until(() => HasExhibitionText(name), "night title appears for " + name);
             Assert.That(HasExhibitionText(ExhibitionObjective), Is.True);
             Assert.That(VisibleIntroductionHint, Is.EqualTo("None"));

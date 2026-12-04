@@ -8,7 +8,14 @@ public sealed class OtherHomePresentation : MonoBehaviour
     internal const string DefaultRevealFloorText = "{0}階";
     private const float RevealDoorSeconds = .4f;
     private const float FatalOpeningSeconds = .12f;
-    private const float FatalViewSeconds = .10f;
+    [SerializeField, Min(.1f)] private float fatalViewSeconds = 1f;
+    [SerializeField] private GameObject decay;
+    [SerializeField] private Renderer hallView;
+    [SerializeField] private GameObject genkan;
+    [SerializeField, Min(0)] private float hallViewSeconds = .35f;
+    [SerializeField, AudioLabel("住民の扉の鍵")] private AudioClip residentLock;
+    private bool wetDoor;
+    private bool genkanWasActive;
     private const float WarningLeadDistance = .5f;
     [SerializeField] private GameObject[] closedFacade;
     [SerializeField] private GameObject entrance, umbrella;
@@ -49,7 +56,7 @@ public sealed class OtherHomePresentation : MonoBehaviour
 
     internal void Prepare(BeatDefinition definition)
     {
-        if (showing && beat.DisplayFloor == definition.DisplayFloor)
+        if (showing && beat != null && beat.DisplayFloor == definition.DisplayFloor)
         {
             beat = definition;
             return;
@@ -65,6 +72,28 @@ public sealed class OtherHomePresentation : MonoBehaviour
         domesticSound.clip = beat.OtherHome.domesticLoop;
         angle = 0;
         ApplyOpening();
+    }
+
+    internal void PrepareWetDoor(int night)
+    {
+        wetDoor = showing = true;
+        originalLandingText = landingSign.text;
+        foreach (var part in closedFacade) part.SetActive(false);
+        genkanWasActive = genkan.activeSelf;
+        genkan.SetActive(false);
+        var properties = new MaterialPropertyBlock();
+        properties.SetMatrix("_WorldToDoor", entrance.transform.worldToLocalMatrix);
+        properties.SetFloat("_MailNight", night);
+        hallView.SetPropertyBlock(properties);
+        hallView.gameObject.SetActive(true);
+        entrance.SetActive(true);
+        umbrella.SetActive(false);
+    }
+
+    internal void PlayResidentLock(Interactable door)
+    {
+        if (door == null || residentLock == null) return;
+        AudioSource.PlayClipAtPoint(residentLock, door.transform.position, .15f);
     }
 
     internal void StartInvitation(Transform passenger)
@@ -89,17 +118,20 @@ public sealed class OtherHomePresentation : MonoBehaviour
     internal IEnumerator OpenFatalDoor(PlayerLook playerLook)
     {
         HoldForDeathFade();
-        System.Action<float> turnView = null;
-        if (beat.IsLockedOtherHome)
+        var turnView = playerLook?.CreateFocusTransition(entrance.transform.position + Vector3.up * 1.45f);
+        bool quietInvitation = !wetDoor && beat.IsFatalOtherHome;
+        PlayImpact(quietInvitation ? sharpSlamSound : heavySlamSound);
+        warmLight.intensity = thresholdLight.intensity = 0;
+        domesticSound.Stop();
+        if (!revealed)
         {
-            PlayImpact(heavySlamSound);
-            if (playerLook != null)
-                turnView = playerLook.CreateFocusTransition(entrance.transform.position + Vector3.up * 1.45f);
+            lampBeforeReveal ??= new MaterialPropertyBlock();
+            lampDiffuser.GetPropertyBlock(lampBeforeReveal);
+            darkLamp ??= new MaterialPropertyBlock();
+            darkLamp.SetColor("_EmissionColor", Color.black);
+            lampDiffuser.SetPropertyBlock(darkLamp);
         }
-        else
-        {
-            PlayImpact(sharpSlamSound);
-        }
+        if (!wetDoor && decay != null) decay.SetActive(true);
 
         float startAngle = angle;
         float started = Time.time;
@@ -112,7 +144,7 @@ public sealed class OtherHomePresentation : MonoBehaviour
         }
         SetDoorAngle(88f);
         turnView?.Invoke(1f);
-        yield return new WaitForSeconds(FatalViewSeconds);
+        yield return new WaitForSeconds(wetDoor ? hallViewSeconds : fatalViewSeconds);
     }
 
     private void PlayImpact(AudioClip clip)
@@ -215,7 +247,7 @@ public sealed class OtherHomePresentation : MonoBehaviour
     private void SetDoorAngle(float degrees)
     {
         angle = degrees;
-        if (hinge != null) hinge.localRotation = Quaternion.Euler(0, -angle, 0);
+        if (hinge != null) hinge.localRotation = Quaternion.Euler(0, wetDoor ? angle : -angle, 0);
     }
 
     internal void Restore()
@@ -237,7 +269,14 @@ public sealed class OtherHomePresentation : MonoBehaviour
             landingSign.gameObject.SetActive(false);
         }
         if (number != null) number.text = GameTextCollection.Get(this, "residence.805", "805");
-        if (revealed && lampDiffuser != null) lampDiffuser.SetPropertyBlock(lampBeforeReveal.isEmpty ? null : lampBeforeReveal);
+        if (decay != null) decay.SetActive(false);
+        if (wetDoor)
+        {
+            hallView.gameObject.SetActive(false);
+            genkan.SetActive(genkanWasActive);
+        }
+        wetDoor = false;
+        if (lampBeforeReveal != null && lampDiffuser != null) lampDiffuser.SetPropertyBlock(lampBeforeReveal.isEmpty ? null : lampBeforeReveal);
         revealed = false;
         if (entrance != null) entrance.SetActive(false);
         foreach (var part in closedFacade)

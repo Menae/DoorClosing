@@ -49,7 +49,7 @@ public class LureAnomaly : AnomalyBehaviour
             if (wetReflection != null) wetReflection.enabled = false;
             SetWetReflectionScale(1f);
         }
-        else EnsurePrototypeRevealPresentation();
+        else if (!TryGetComponent<PillarBlockade>(out _)) EnsurePrototypeRevealPresentation();
 
         if (hallwayRoot != null)
         {
@@ -86,8 +86,13 @@ public class LureAnomaly : AnomalyBehaviour
 
     public override void OnReveal()
     {
-        if (presentation != null) { presentation.Reveal(this); return; }
+        if (presentation != null)
+        {
+            if (IsShowcase || !TryGetComponent<PillarBlockade>(out _)) presentation.Reveal(this);
+            return;
+        }
         if (IsWet) return;
+        EnsurePrototypeRevealPresentation();
         base.OnReveal();
 
         if (HasReference(hallwayLight, nameof(hallwayLight)))

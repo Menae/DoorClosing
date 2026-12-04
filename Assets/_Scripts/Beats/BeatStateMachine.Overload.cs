@@ -52,7 +52,7 @@ public partial class BeatStateMachine
     {
         overloadActive = true;
         float footstepScale = introduction ? definition.OverloadIntroductionMultiplier : 1f;
-        if (atLure) lurePresentation?.BeginOverloadEscalation();
+        if (atLure && pillar == null) lurePresentation?.BeginOverloadEscalation();
         PlayerAction wrongAction = PlayerAction.None;
         while (true)
         {

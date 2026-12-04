@@ -8,9 +8,6 @@ public sealed class CabinPowerPresentation : MonoBehaviour
     [Tooltip("消灯中に外部の照明を受けない、かご内の仕上げと操作盤")]
     [SerializeField] private Transform[] cabinFinishRoots;
     [SerializeField] private MeshRenderer unlitCapacityLegend;
-    [SerializeField, Range(.35f, 1)] private float diagnosisBrightness = .85f;
-    [SerializeField, Range(0, 1)] private float revealedBrightness = .65f;
-    [SerializeField, Min(.1f)] private float fadeSeconds = 1.1f;
     [Header("通話とダメだった合図")]
     [SerializeField] private AudioSource callAudio;
     [SerializeField] private AudioSource penaltyAudio;
@@ -29,8 +26,6 @@ public sealed class CabinPowerPresentation : MonoBehaviour
     private AudioClip callSound;
     [SerializeField, AudioLabel("帰りが遠のく音"), Tooltip("照明の明滅に合わせて鳴らす低い衝撃。")]
     private AudioClip penaltySound;
-    private HijackAnomaly owner;
-    private float originalIntensity, scale = 1, target = 1;
     private readonly Queue<int> pendingPenalties = new Queue<int>();
     private AudioClip callTone, penaltyTone;
     private float cachedCallSeconds;
@@ -39,7 +34,6 @@ public sealed class CabinPowerPresentation : MonoBehaviour
     private Light[] brakeLights;
     private bool[] brakeLightEnabled;
     private bool brakeBlackout;
-    private bool holdForDeathFade;
     private CabinIndirectLight cabinSurfaces;
 
     private void Awake()
@@ -120,7 +114,7 @@ public sealed class CabinPowerPresentation : MonoBehaviour
 
     internal void FinishPenaltyPulse()
     {
-        if (pulsing && owner == null && cabinLight != null) cabinLight.intensity = restingIntensity;
+        if (pulsing && cabinLight != null) cabinLight.intensity = restingIntensity;
         pulsing = false;
         pendingPenalties.Clear();
     }
@@ -131,37 +125,12 @@ public sealed class CabinPowerPresentation : MonoBehaviour
         if (callAudio != null) callAudio.Stop();
         if (penaltyAudio != null) penaltyAudio.Stop();
     }
-    internal void Begin(HijackAnomaly source)
-    {
-        Restore(owner); owner = source; scale = 1; target = diagnosisBrightness;
-        if (cabinLight != null) originalIntensity = pulsing ? restingIntensity : cabinLight.intensity;
-    }
-    internal void Reveal(HijackAnomaly source) { if (source == owner) target = revealedBrightness; }
-    internal void HoldForDeathFade(HijackAnomaly source)
-    {
-        if (source == owner) holdForDeathFade = true;
-    }
-    internal void Restore(HijackAnomaly source)
-    {
-        if (owner == null || source != owner) return;
-        if (cabinLight != null) cabinLight.intensity = originalIntensity;
-        if (pulsing) restingIntensity = originalIntensity;
-        owner = null; scale = target = 1;
-        holdForDeathFade = false;
-    }
     private void Update()
     {
-        if (holdForDeathFade) return;
-        if (owner != null)
-            scale = Mathf.MoveTowards(scale, target, Time.deltaTime / Mathf.Max(.1f, fadeSeconds));
-        if (!pulsing)
-        {
-            if (owner != null && cabinLight != null) cabinLight.intensity = originalIntensity * scale;
-            return;
-        }
+        if (!pulsing) return;
         pulseTime += Time.deltaTime;
         float phase = Mathf.Clamp01(pulseTime / penaltySeconds);
-        float baseline = owner != null ? originalIntensity * scale : restingIntensity;
+        float baseline = restingIntensity;
         if (cabinLight != null) cabinLight.intensity = phase < 1 ? baseline * (1 - pulseDepth * Mathf.Sin(Mathf.PI * phase)) : baseline;
         if (phase < 1) return;
         pulsing = false;
@@ -171,7 +140,6 @@ public sealed class CabinPowerPresentation : MonoBehaviour
     {
         SetBrakeBlackout(false);
         ClearFeedback();
-        Restore(owner);
     }
     private void OnDestroy()
     {

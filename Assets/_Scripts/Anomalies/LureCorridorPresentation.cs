@@ -405,6 +405,7 @@ public sealed class LureCorridorPresentation : MonoBehaviour
             if (lamp.diffuser != null) lamp.diffuser.SetPropertyBlock(lamp.original);
         }
         if (drone != null) { drone.Stop(); drone.volume = previousVolume; }
+        if (owner != null && owner.TryGetComponent<PillarBlockade>(out var pillar)) pillar.Clear();
         if (owner != null && owner.IsWet) owner.SetWetReflectionScale(1f);
         hasSnapshot = false; owner = null;
     }

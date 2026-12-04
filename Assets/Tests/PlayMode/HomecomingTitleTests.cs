@@ -26,7 +26,7 @@ namespace GraduationProject.Tests
         public IEnumerator Homecoming_TitleSettingsReturnKeepsClosedDoorsAndFullCard()
         {
             yield return LoadPersistentScene();
-            yield return Until(() => !TitleOpening, "the title shot closes naturally", 6);
+            yield return Until(() => !TitleOpening, "the title shot closes naturally", 12);
             Assert.That(TitleShot.GetComponent<AudioSource>(), Is.Null);
             yield return VerifyTitleSettingsReturn("main-menu.png");
         }
@@ -38,7 +38,7 @@ namespace GraduationProject.Tests
             try
             {
                 yield return LoadPersistentScene();
-                yield return ClickUi(TitleSkipControl);
+                yield return SkipTitleForMenu();
                 yield return VerifyTitleSettingsReturn("exhibition-menu.png");
                 AssertExhibitionTitle();
             }
@@ -71,7 +71,7 @@ namespace GraduationProject.Tests
         }
 
         [UnityTest]
-        public IEnumerator Homecoming_TitleClickSkipStartsZero_UseInputSystem()
+        public IEnumerator Homecoming_TitleClickCannotSkipOpening_UseInputSystem()
         {
             yield return LoadPersistentScene();
             AssertTitleOpening();
@@ -81,10 +81,11 @@ namespace GraduationProject.Tests
             Assert.That(renderer.forceRenderingOff, Is.True);
             var copy = CampaignSaveTests.Field<Transform>(TitleShot, "leftVisual");
             Assert.That(copy.GetComponentsInChildren<Collider>(true), Is.Empty);
-            yield return Until(() => TitleCard.alpha is > .25f and < 1f, "title card is partly visible", 3);
             yield return ClickUi("はじめる");
-            Assert.That(HasExhibitionText(TitleCopy), Is.True);
-            Assert.That(Flag("IsPaused"), Is.True, "The skip click does not start the run.");
+            Assert.That(TitleOpening, Is.True);
+            Assert.That(TitleCard.interactable, Is.False);
+            Assert.That(Flag("IsPaused"), Is.True);
+            yield return SkipTitleForMenu();
             Assert.That(original.localPosition, Is.EqualTo(pose));
             Assert.That(copy.localPosition, Is.EqualTo(pose));
             Assert.That(TitleShot.GetComponent<AudioSource>(), Is.Null);
@@ -101,20 +102,20 @@ namespace GraduationProject.Tests
         public IEnumerator Homecoming_TitleFullyVisibleStartsWithOneClick_UseInputSystem()
         {
             yield return LoadPersistentScene();
-            yield return Until(() => TitleCard.alpha is > .4f and < 1f, "title card is fading", 3);
+            yield return Until(() => TitleCard.alpha is > .4f and < 1f, "title card is fading", 12);
             var button = UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Single(b => b.name == "はじめる");
             var disabledTint = button.targetGraphic.canvasRenderer.GetColor();
             Assert.That(button.IsInteractable(), Is.False);
             Assert.That(button.colors.disabledColor, Is.EqualTo(button.colors.normalColor));
             yield return CapturePolish("title-fading.png");
             yield return Until(() => TitleCard.alpha == 1f, "title card is fully visible", 3);
-            Assert.That(TitleOpening, Is.True, "Door animation continues after the card is visible.");
+            Assert.That(TitleOpening, Is.False);
             Assert.That(button.IsInteractable(), Is.True);
             Assert.That(button.targetGraphic.canvasRenderer.GetColor(), Is.EqualTo(disabledTint));
             yield return CapturePolish("title-full.png");
             var copy = CampaignSaveTests.Field<Transform>(TitleShot, "leftVisual");
             var original = CampaignSaveTests.Field<Transform>(TitleShot, "leftDoor");
-            Assert.That(copy.localPosition, Is.Not.EqualTo(original.localPosition));
+            Assert.That(copy.localPosition, Is.EqualTo(original.localPosition));
             yield return ClickUi("はじめる");
             Assert.That(TitleOpening, Is.False);
             Assert.That(Flag("IsTransitioning"), Is.True, "The first click on the finished card begins the opening.");
@@ -122,7 +123,7 @@ namespace GraduationProject.Tests
         }
 
         [UnityTest]
-        public IEnumerator Exhibition_TitleKeyboardSkipStartsZero_UseInputSystem()
+        public IEnumerator Exhibition_TitleKeyboardCannotSkipOpening_UseInputSystem()
         {
             SessionState.SetBool(ExhibitionPreviewKey, true);
             try
@@ -130,10 +131,18 @@ namespace GraduationProject.Tests
                 yield return LoadPersistentScene();
                 AssertTitleOpening();
                 yield return Escape();
-                Assert.That(TitleOpening, Is.False);
+                Assert.That(TitleOpening, Is.True);
+                Assert.That(TitleCard.interactable, Is.False);
+                yield return SkipTitleForMenu();
                 Assert.That(HasExhibitionText(TitleCopy), Is.True);
                 Assert.That(TitleCard.alpha, Is.EqualTo(1f));
                 AssertExhibitionTitle();
+                Play005Shot("11-title.png");
+                var nights = new[]{"零夜","一夜","二夜","三夜","四夜"};
+                for (int i=0;i<nights.Length;i++)
+                    Assert.That(GameAccess.Type("GameTextCollection").GetMethod("NightName",
+                        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+                        .Invoke(null,new object[]{demo,i}), Is.EqualTo(nights[i]));
                 if (CaptureTitleEvidence) yield return CaptureGameViewEvidence("04-exhibition-menu.png");
                 yield return AssertTitleStartsZero();
                 Assert.That(Save, Is.Null);
@@ -168,16 +177,11 @@ namespace GraduationProject.Tests
             yield return Until(() => TitleShotElapsed >= .75f, "open hold", 2);
             Assert.That(TitleCard.alpha, Is.Zero);
             Assert.That(copy.localPosition, Is.EqualTo(opened));
-            yield return Until(() => TitleCard.alpha >= .25f, "title begins fading at the start of closing", 3);
-            Assert.That(TitleCard.alpha, Is.EqualTo(Mathf.Clamp01((TitleShotElapsed - 1f) / 1.5f)).Within(.04f));
-            Assert.That(TitleCard.alpha, Is.LessThan(1f));
-            Assert.That(TitleOpening && copy.localPosition.x < closed.x, Is.True);
+            yield return Until(() => TitleCard.alpha >= .25f, "the title follows the closed doors", 12);
+            Assert.That(copy.localPosition, Is.EqualTo(closed));
             Assert.That(original.localPosition, Is.EqualTo(closed));
-            if (CaptureTitleEvidence) yield return CaptureGameViewEvidence("title-fading.png");
-            yield return Until(() => TitleCard.alpha == 1f, "the card reaches full opacity", 3);
-            Assert.That(TitleShotElapsed, Is.InRange(2.49f, 2.61f));
-            Assert.That(copy.localPosition.x, Is.LessThan(closed.x), "The doors continue closing after the fade");
-            yield return Until(() => !TitleOpening, "the title doors fully close", 6);
+            Assert.That(TitleCard.interactable, Is.False);
+            yield return SkipTitleForMenu();
             Assert.That(TitleShotElapsed, Is.GreaterThanOrEqualTo(4.39f));
             Assert.That(copy.localPosition, Is.EqualTo(closed));
             Assert.That(HasExhibitionText(TitleCopy), Is.True);
@@ -203,12 +207,12 @@ namespace GraduationProject.Tests
             Assert.That(CampaignSaveTests.Field<Canvas>(TitleShot, "gameplayHud").enabled, Is.False);
             Assert.That(TitleCard.alpha, Is.Zero);
             var activeButtons = UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Where(b => b.IsInteractable()).Select(b => b.name);
-            Assert.That(activeButtons, Does.Contain(TitleSkipControl).And.Not.Contain("はじめる"));
+            Assert.That(activeButtons, Does.Not.Contain(TitleSkipControl).And.Not.Contain("はじめる"));
         }
 
         private IEnumerator SkipTitleForMenu()
         {
-            if (TitleOpening) yield return ClickUi(TitleSkipControl);
+            if (TitleOpening) yield return Until(() => !TitleOpening, "title finishes without input", 15);
         }
 
         private IEnumerator AssertTitleStartsZero()

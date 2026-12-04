@@ -245,9 +245,9 @@ namespace GraduationProject.Tests
             yield return Until(() =>
             {
                 Assert.That(EncounterState(), Is.EqualTo("Committed"), "The door kill skips reveal and grace");
-                return (bool)CampaignSaveTests.Get(run, "SilencesDeathAudio");
-            }, "the first click starts the death fade", 1f);
-            Assert.That(CampaignSaveTests.Field<float>(set, "angle"), Is.EqualTo(88f));
+                return CampaignSaveTests.Field<GameObject>(set, "decay").activeSelf;
+            }, "the first click exposes the abandoned entrance", 1f);
+            yield return Until(() => CampaignSaveTests.Field<float>(set, "angle") == 88f, "opening finishes on the abandoned home");
             Assert.That(CampaignSaveTests.Field<TMP_Text>(set, "number").text, Is.EqualTo("805"));
             yield return Until(() => State == "WaitingForCall" && !OtherHomeShowing(), "death restarts the night");
             AssertRestoredEntrance(set);
@@ -318,7 +318,7 @@ namespace GraduationProject.Tests
             }, "the camera turns partway while the door is still opening", 1f);
             yield return Until(() => CampaignSaveTests.Field<float>(set, "angle") >= 88f, "the fatal door reaches the end of its turn", 1f);
             Assert.That(Vector3.Angle(direction, camera.transform.forward), Is.LessThan(.5f));
-            yield return Until(() => (bool)CampaignSaveTests.Get(run, "SilencesDeathAudio"), "the slam gives way to the death fade", 1f);
+            Assert.That((bool)CampaignSaveTests.Get(run, "SilencesDeathAudio"), Is.False);
             Assert.That(CampaignSaveTests.Field<float>(set, "angle"), Is.EqualTo(88f));
             Assert.That(plaque.activeInHierarchy, Is.True);
             yield return Until(() => State == "WaitingForCall" && !OtherHomeShowing(), "death restores the landing");

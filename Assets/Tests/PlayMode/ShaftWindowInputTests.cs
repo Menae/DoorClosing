@@ -33,8 +33,8 @@ namespace GraduationProject.Tests
             yield return BoardFromHall();
             yield return Until(() => EncounterState() == "Diagnosis", "the first false floor appears", 45f);
             var first = Find("LureAnomaly");
-            var corridor = Find("LureCorridorPresentation");
-            var drone = CampaignSaveTests.Field<AudioSource>(corridor, "drone");
+            var pillar = Find("PillarBlockade");
+            Assert.That(pillar, Is.Not.Null, "night one's first false landing is the pillar");
             var shaft = Find("ShaftWindowPresentation");
             var tuning = Find("ElevatorTuning");
             if (slowShaft)
@@ -44,10 +44,13 @@ namespace GraduationProject.Tests
             }
 
             yield return ClickAt(Control("SideRightEmergency"));
-            yield return Until(() => EncounterState() == "Grace" && drone.isPlaying, "wrong input starts the corridor equipment sound");
+            yield return Until(() => EncounterState() == "Grace" && CampaignSaveTests.Field<int>(pillar, "placed") == 1,
+                "wrong input starts the pillar sequence outside the cabin");
+            var impact = CampaignSaveTests.Field<AudioSource>(pillar, "speaker");
+            Assert.That(impact.isPlaying, Is.True, "the first column lands audibly");
             yield return ClickAt(Control("SideRightClose"));
             yield return WaitState("Travelling");
-            Assert.That(drone.isPlaying, Is.False, "landing sound stops on departure");
+            Assert.That(impact == null || !impact.isPlaying, Is.True, "landing sound stops on departure");
             Assert.That(first != null, Is.True, "the previous visuals are held until the window clears");
             Assert.That(CampaignSaveTests.Get(shaft, "LandingInView"), Is.True);
             float travel = CampaignSaveTests.Field<float>(journey, "activeTravelSeconds");

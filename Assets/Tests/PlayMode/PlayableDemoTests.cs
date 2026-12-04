@@ -520,7 +520,6 @@ namespace GraduationProject.Tests
    var baseline=lights.Select(l=>l.intensity).ToArray();
    int originalProbeCount=UnityEngine.Object.FindObjectsByType<ReflectionProbe>(FindObjectsSortMode.None).Length;
    var drone=presentation.GetComponentInChildren<AudioSource>();
-   float authoredDroneVolume=new UnityEditor.SerializedObject(presentation).FindProperty("droneVolume").floatValue;
    if(!recoverLure)
    {
    yield return null;
@@ -616,7 +615,7 @@ namespace GraduationProject.Tests
    if(fullStory)
    {
     bool NightTitleShowing() => UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None)
-     .Any(t=>t.name=="夜の区切り" && t.text=="1夜");
+     .Any(t=>t.name=="夜の区切り" && t.text=="一夜");
     yield return Until(NightTitleShowing,"black night-one card");
     Assert.That(Flag("IsTransitioning"),Is.True);
     Assert.That(CampaignSaveTests.Field<int>(Progress,"night"),Is.EqualTo(1));
@@ -691,12 +690,12 @@ namespace GraduationProject.Tests
     // Pass the solid false-floor obstacle on the railing side of the exterior corridor.
     float lane = wetLure ? 0 : -.28f;
     if(!wetLure) yield return WalkTo(new Vector3(lane,.95f,-4.7f),true);
-    yield return WalkTo(new Vector3(lane,.95f,-5.65f),true);
-    yield return Until(Revealing,"Passing 802 starts the presentation");
+    yield return WalkTo(new Vector3(lane,.95f,wetLure ? -5.65f : -6.62f),true);
+    yield return Until(() => wetLure ? Revealing() : EncounterState()=="Grace","passing the relevant threshold");
     thresholdObservedAt=Time.time;
     yield return new WaitForSeconds(.15f);
     if (!wetLure)
-     Assert.That(lights[2].intensity/baseline[2],Is.LessThan(lights[1].intensity/baseline[1]),"Darkening travels from far to near");
+     Assert.That(lights.Select(l=>l.intensity),Is.EqualTo(baseline));
     Press(keyboard.escapeKey,queueEventOnly:true); yield return null; Release(keyboard.escapeKey,queueEventOnly:true); yield return null;
     Assert.That(Flag("IsPaused"),Is.True);
     float pausedLight=lights[2].intensity; yield return WaitUnscaled(.3f);
@@ -704,7 +703,7 @@ namespace GraduationProject.Tests
     yield return Ui("再開");
     var returnPath=wetLure ? new[]{CabinStandingPoint} : new[]
     {
-     new Vector3(lane,.95f,-4.7f),new Vector3(0,.95f,.5f),CabinStandingPoint
+     new Vector3(-.14f,.95f,-5.52f),new Vector3(.18f,.95f,-4.96f),new Vector3(.18f,.95f,-2f),CabinStandingPoint
     };
     float returningAt=Time.time;
     foreach(var waypoint in returnPath)
@@ -717,17 +716,8 @@ namespace GraduationProject.Tests
     returnSeconds=Time.time-returningAt;
     yield return Aim(new Vector3(0,1.6f,-6)); yield return new WaitForSeconds(.1f);
     Assert.That(lights[0].intensity,Is.EqualTo(baseline[0]).Within(.001f),"Return path lamp stays unchanged");
-    if (wetLure)
-    {
-     Assert.That(lights.Select(l=>l.intensity),Is.EqualTo(baseline));
-     Assert.That(drone.isPlaying,Is.False);
-    }
-    else
-    {
-     Assert.That(lights[2].intensity,Is.LessThan(baseline[2]*.2f));
-     Assert.That(drone.isPlaying,Is.True);
-     Assert.That(drone.volume,Is.EqualTo(authoredDroneVolume).Within(.001f),"Completed fade respects the author's Inspector volume");
-    }
+    Assert.That(lights.Select(l=>l.intensity),Is.EqualTo(baseline));
+    Assert.That(drone.isPlaying,Is.False);
     ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"09-reveal-from-cabin.png")); yield return null;
     // Reveal deliberately rejects input; recovery is accepted only once Grace starts.
     yield return Until(()=>Find("BeatStateMachine").GetType().GetField("currentState",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(Find("BeatStateMachine")).ToString()=="Grace","recovery input becomes available");
@@ -1022,7 +1012,7 @@ namespace GraduationProject.Tests
     if(mechanical) Assert.That(anomaly.GetComponentsInChildren<Renderer>(true).All(r=>!r.enabled),Is.True,"Debug cube is hidden");
     Assert.That(lamp.isActiveAndEnabled,Is.True);
     Assert.That(lamp.intensity,Is.GreaterThan(0));
-    float baseline=mechanical ? CampaignSaveTests.Field<float>(power,"originalIntensity") :
+    float baseline=mechanical ? lamp.intensity :
      CampaignSaveTests.Field<float[]>(spatial,"cabinLightIntensities")[0];
     if (mechanical) Assert.That(StoryInt(floor,"CurrentDisplayedFloor"), Is.GreaterThan(8));
     else Assert.That(StoryInt(floor,"CurrentDisplayedFloor"), Is.EqualTo(8));
@@ -1095,17 +1085,21 @@ namespace GraduationProject.Tests
    Assert.That(DoorOpen() || DoorMoving(), Is.False);
    yield return Until(() => DisplayedFloor() >= 10, "continues to floors nine and ten");
    yield return ClickAt(Control("SideRightEmergency"));
-   yield return Until(() => !lamp.enabled, "emergency stop blacks out the car");
+   yield return Until(() => !(bool)CampaignSaveTests.Get(elevator, "IsTravelling"), "the brake stops the car");
    float stopped = Time.time;
    Assert.That(CampaignSaveTests.Get(elevator, "IsTravelling"), Is.False);
-   Assert.That(CampaignSaveTests.Get(journey, "EmergencyBlackout"), Is.True);
+   Assert.That(CampaignSaveTests.Get(journey, "EmergencyBlackout"), Is.False);
    Assert.That(CampaignSaveTests.Field<Image>(journey, "fade").gameObject.activeSelf, Is.False);
    if (!falseArrival && CaptureVisualsRequested)
    {
     yield return Aim(Control("Emergency") + Vector3.up * .10f);
     CaptureVisual("06-runaway-stop.png");
    }
-   yield return Until(() => lamp.enabled, "cabin lights come back");
+   yield return Until(() =>
+   {
+    Assert.That(lamp.enabled && Mathf.Abs(lamp.intensity - baseline) < .001f, Is.True);
+    return (bool)CampaignSaveTests.Get(elevator, "IsTravelling");
+   }, "the lit cabin starts the recovery approach");
    Assert.That(Time.time - stopped, Is.InRange(1.90f, 2.12f));
    Assert.That(lamp.intensity, Is.EqualTo(baseline).Within(.001f));
    Assert.That(CampaignSaveTests.Get(elevator, "IsTravelling"), Is.True);
@@ -1165,14 +1159,16 @@ namespace GraduationProject.Tests
     Assert.That(reflected == null || reflected.enabled, Is.True);
     yield break;
    }
-   yield return Until(() => !lamp.enabled, "emergency stop cuts the cabin lights");
-   Assert.That(reflected == null || !reflected.enabled, Is.True);
+   var car = Find("ElevatorController");
+   yield return Until(() => !(bool)CampaignSaveTests.Get(car,"IsTravelling"), "runaway brake stops the drive");
    Assert.That((bool)CampaignSaveTests.Get(anomaly, "IsMotorPlaying"), Is.False);
-   float offAt = Time.time;
-   yield return Until(() => lamp.enabled, "cabin lighting returns");
-   Assert.That(Time.time - offAt, Is.InRange(1.91f, 2.10f));
-   Assert.That(reflected == null || reflected.enabled, Is.True);
-   Assert.That(CampaignSaveTests.Get(Find("ElevatorController"), "IsTravelling"), Is.True);
+   float stoppedAt = Time.time;
+   yield return Until(() =>
+   {
+    Assert.That(lamp.enabled && (reflected == null || reflected.enabled), Is.True);
+    return (bool)CampaignSaveTests.Get(car,"IsTravelling");
+   }, "lit cabin starts its recovery approach");
+   Assert.That(Time.time - stoppedAt, Is.InRange(1.91f,2.10f));
    yield return Until(() => anomaly == null, "recovery reaches the eighth floor");
   }
 
