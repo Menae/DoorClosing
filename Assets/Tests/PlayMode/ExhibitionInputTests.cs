@@ -173,7 +173,7 @@ namespace GraduationProject.Tests
                     Assert.That(Vector3.Distance(player.position, start), Is.LessThan(.15f));
                     Assert.That(StoryInt(story, "Attempt"), Is.EqualTo(2));
                     Assert.That(ExhibitionPlanNames(story), Is.EqualTo(new[] { "hijack" }));
-                    Assert.That(ExhibitionNoticeBody(), Does.Contain("走行中に表示が8を越えたら「非常停止」"));
+                    Assert.That(ExhibitionNoticeBody(), Does.Contain("かごの様子がおかしくなったら「非常停止」を押してください。"));
                     yield return BoardFromHall();
                     Assert.That(StoryInt(story, "Attempt"), Is.EqualTo(2), "Boarding uses the draw announced in the hall");
                     yield return Until(() => DisplayedFloor() > 8 && EncounterState() == "Diagnosis", "the redrawn encounter is a hijack", 45);
@@ -190,7 +190,7 @@ namespace GraduationProject.Tests
                 Assert.That(next, Has.Length.EqualTo(2));
                 Assert.That(next[0].Split('_')[0], Is.Not.EqualTo(next[1].Split('_')[0]));
                 Assert.That(next.Count(name => name is "lure" or "lure_wet"), Is.LessThanOrEqualTo(1));
-                Assert.That(ExhibitionNoticeBody().Contains("走行中に表示が8を越えたら「非常停止」"),
+                Assert.That(ExhibitionNoticeBody().Contains("かごの様子がおかしくなったら「非常停止」を押してください。"),
                     Is.EqualTo(next.Any(name => name.StartsWith("hijack", StringComparison.Ordinal))));
             }
             finally { ResetExhibitionFixture(); }

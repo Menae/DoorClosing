@@ -123,8 +123,8 @@ namespace GraduationProject.EditorTools
             copy.Add("exhibition.notice.arrival", "乗り場の掲示：降りる条件",
                 "表示が「8」で、廊下がいつもどおりのときだけ降りてください。\n\n" +
                 "表示や廊下が違うときは、身体をかごの中に戻して「閉」を押してください。");
-            copy.Add("exhibition.notice.runaway", "乗り場の掲示：暴走がある夜",
-                "走行中に表示が8を越えたら「非常停止」を押してください。");
+            copy.Add("exhibition.notice.runaway", "乗り場の掲示：暴走・天井がある夜",
+                "かごの様子がおかしくなったら「非常停止」を押してください。");
             EditorUtility.SetDirty(copy);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);

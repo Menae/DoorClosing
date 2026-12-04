@@ -160,7 +160,7 @@ public sealed partial class DemoSession
         foreach (var encounter in campaign.ExhibitionEncounters)
         {
             if (encounter.Category != AnomalyCategory.Hijack) continue;
-            copy += "\n\n" + W("exhibition.notice.runaway", "走行中に表示が8を越えたら「非常停止」を押してください。");
+            copy += "\n\n" + W("exhibition.notice.runaway", "かごの様子がおかしくなったら「非常停止」を押してください。");
             break;
         }
         exhibitionNotice.ShowOverride(W("exhibition.notice.heading", "お降りの際のお願い"), copy, .22f);
