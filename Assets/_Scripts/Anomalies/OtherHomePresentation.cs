@@ -15,6 +15,7 @@ public sealed class OtherHomePresentation : MonoBehaviour
     [SerializeField] private Transform hinge;
     [SerializeField] private TMP_Text number;
     [SerializeField] private TMP_Text landingSign;
+    [SerializeField] private GameObject landingPlate;
     [SerializeField] private Renderer lampDiffuser;
     [SerializeField] private Light warmLight;
     [SerializeField] private Light thresholdLight;
@@ -129,6 +130,11 @@ public sealed class OtherHomePresentation : MonoBehaviour
         revealAt = Time.time;
         revealFromAngle = angle;
         if (!landingAudioStopped && !beat.IsLockedOtherHome && angle < beat.OtherHome.ajarDegrees) PlayImpact(ajarSound);
+        if (landingPlate != null)
+        {
+            landingPlate.SetActive(true);
+            landingSign.gameObject.SetActive(true);
+        }
         char floor = (char)('０' + beat.DisplayFloor);
         try { landingSign.text = string.Format(GameTextCollection.Get(this, RevealFloorTextKey, DefaultRevealFloorText), floor); }
         catch (System.FormatException) { landingSign.text = string.Format(DefaultRevealFloorText, floor); }
@@ -225,6 +231,11 @@ public sealed class OtherHomePresentation : MonoBehaviour
         angle = 0;
         ApplyOpening();
         if (landingSign != null) landingSign.text = originalLandingText;
+        if (landingPlate != null)
+        {
+            landingPlate.SetActive(false);
+            landingSign.gameObject.SetActive(false);
+        }
         if (number != null) number.text = GameTextCollection.Get(this, "residence.805", "805");
         if (revealed && lampDiffuser != null) lampDiffuser.SetPropertyBlock(lampBeforeReveal.isEmpty ? null : lampBeforeReveal);
         revealed = false;

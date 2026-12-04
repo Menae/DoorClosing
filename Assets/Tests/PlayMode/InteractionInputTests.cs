@@ -557,6 +557,25 @@ namespace GraduationProject.Tests
             (int)CampaignSaveTests.Get(indicator, "CurrentDisplayedFloor");
 
         [UnityTest]
+        public IEnumerator Hijack_DisplayCrossfadesBothLoops()
+        {
+            ConfigureHijack(30f, 1f);
+            var (indicator, template) = AddHijackPresentation(.16f);
+            yield return Diagnose();
+            var motor = root.GetComponentsInChildren<AudioSource>().Single(s => s != template);
+            float volume = CampaignSaveTests.Field<float>(tuning, "怪異の走行音");
+            foreach (int floor in new[] { 9, 13, 18 })
+            {
+                yield return Until(() => ReadDisplayedFloor(indicator) == floor, "display reaches " + floor);
+                yield return null;
+                float ratio = (floor - 8) / 10f;
+                Assert.That(motor.pitch, Is.EqualTo(1f));
+                Assert.That(motor.volume, Is.EqualTo(volume * ratio).Within(.001f));
+                Assert.That(CampaignSaveTests.Get(elevator, "RunawayDriveGain"), Is.EqualTo(1f - ratio).Within(.001f));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Hijack_EmergencyStop_AfterCueGetsFullDeadlineAndRestoresFloor()
         {
             ConfigureHijack(.2f, 1f);

@@ -3,23 +3,19 @@ using UnityEngine;
 
 public class HijackAnomaly : AnomalyBehaviour
 {
-    private const float RevealPitch = 2f;
-    private const float RevealVolume = 1f;
     private const float JitterAmplitude = 0.035f;
     private const float JitterInterval = 0.03f;
 
     [Header("Hijack")]
     [SerializeField] private AudioSource motor;
-    [SerializeField, AudioLabel("暴走のモーター"), Tooltip("暴走中のピッチ変化を掛ける巻上機の定常音。")]
+    [SerializeField, AudioLabel("暴走のモーター"), Tooltip("9階から18階まで普段の走行音と入れ替わる巻上機の定常音。")]
     private AudioClip motorSound;
     private ElevatorTuning tuning;
     private SpatialCabinPresentation spatialPresentation;
     private CabinPowerPresentation mountedPower;
-    [SerializeField, Min(0f)] private float rampSeconds = 20f;
     [SerializeField] private float pitchStart = 1f;
-    [SerializeField] private float pitchEnd = 1.6f;
-
-    private Coroutine rampRoutine;
+    private ElevatorController elevator;
+    private bool mixing;
     private Coroutine jitterRoutine;
     private Vector3 originalLocalPosition;
     private float originalMotorPitch = 1f;
@@ -49,6 +45,7 @@ public class HijackAnomaly : AnomalyBehaviour
         spatialPresentation = GetComponent<SpatialCabinPresentation>();
         if (spatialPresentation == null) base.Awake();
         tuning=FindFirstObjectByType<ElevatorTuning>();
+        if (spatialPresentation == null) elevator = FindFirstObjectByType<ElevatorController>();
         originalLocalPosition = transform.localPosition;
         EnsurePrototypeMotor();
 
@@ -83,7 +80,7 @@ public class HijackAnomaly : AnomalyBehaviour
         {
             motor.loop = true;
             motor.pitch = pitchStart;
-            if(tuning!=null) motor.volume=tuning.怪異の走行音;
+            motor.volume = 0f;
             motor.Play();
         }
         else
@@ -92,8 +89,8 @@ public class HijackAnomaly : AnomalyBehaviour
             LogFallback("Hijack motor loop playback");
         }
 
-        StopRampRoutine();
-        rampRoutine = StartCoroutine(RampMotor());
+        mixing = true;
+        Update();
     }
 
     public override void OnReveal()
@@ -105,23 +102,6 @@ public class HijackAnomaly : AnomalyBehaviour
         }
         if (mountedPower != null) mountedPower.Reveal(this);
         else base.OnReveal();
-        StopRampRoutine();
-
-        if (motor != null)
-        {
-            motor.loop = true;
-            motor.pitch = RevealPitch;
-            motor.volume = tuning!=null ? tuning.怪異の走行音 : originalMotorVolume;
-            if (!motor.isPlaying)
-            {
-                motor.Play();
-            }
-        }
-        else
-        {
-            WarnMissingReferenceOnce(nameof(motor));
-            LogFallback("Hijack reveal motor surge");
-        }
 
         FloorIndicator floorIndicator = FloorIndicator.Instance;
         if (floorIndicator != null)
@@ -160,7 +140,7 @@ public class HijackAnomaly : AnomalyBehaviour
 
     internal void Brake()
     {
-        StopRampRoutine();
+        EndMix();
         StopJitterRoutine();
         if (spatialPresentation == null) StopMotor();
         if (ownsDisplay) FloorIndicator.Instance?.StopDrift();
@@ -171,7 +151,7 @@ public class HijackAnomaly : AnomalyBehaviour
         if (mountedPower != null) mountedPower.Restore(this);
         else if (spatialPresentation == null) base.OnCleanup();
         else spatialPresentation.Restore();
-        StopRampRoutine();
+        EndMix();
         StopJitterRoutine();
         if (spatialPresentation == null) StopMotor();
 
@@ -188,37 +168,13 @@ public class HijackAnomaly : AnomalyBehaviour
         }
     }
 
-    private IEnumerator RampMotor()
+    private void Update()
     {
-        int nextMilestone = 25;
-
-        if (rampSeconds <= 0f)
-        {
-            ApplyMotorPitch(pitchEnd);
-            LogUrgency(100);
-            rampRoutine = null;
-            yield break;
-        }
-
-        float elapsedSeconds = 0f;
-        while (elapsedSeconds < rampSeconds)
-        {
-            elapsedSeconds += Time.deltaTime;
-            float normalizedTime = Mathf.Clamp01(elapsedSeconds / rampSeconds);
-            ApplyMotorPitch(Mathf.Lerp(pitchStart, pitchEnd, normalizedTime));
-
-            int percent = Mathf.FloorToInt(normalizedTime * 100f);
-            while (nextMilestone <= 100 && percent >= nextMilestone)
-            {
-                LogUrgency(nextMilestone);
-                nextMilestone += 25;
-            }
-
-            yield return null;
-        }
-
-        ApplyMotorPitch(pitchEnd);
-        rampRoutine = null;
+        if (!mixing) return;
+        int floor = FloorIndicator.Instance != null ? FloorIndicator.Instance.CurrentDisplayedFloor : 8;
+        float mix = Mathf.InverseLerp(8f, 18f, floor);
+        if (elevator != null) elevator.RunawayDriveGain = 1f - mix;
+        if (motor != null) motor.volume = (tuning != null ? tuning.怪異の走行音 : originalMotorVolume) * mix;
     }
 
     private IEnumerator JitterRoutine()
@@ -228,24 +184,6 @@ public class HijackAnomaly : AnomalyBehaviour
             transform.localPosition = originalLocalPosition + Random.insideUnitSphere * JitterAmplitude;
             yield return new WaitForSeconds(JitterInterval);
         }
-    }
-
-    private void ApplyMotorPitch(float pitch)
-    {
-        if (motor != null)
-        {
-            motor.pitch = pitch;
-            if (motorSound != null)
-            {
-                float level = tuning != null ? tuning.怪異の走行音 : originalMotorVolume;
-                motor.volume = level * Mathf.Lerp(.58f, 1f, Mathf.InverseLerp(pitchStart, pitchEnd, pitch));
-            }
-        }
-    }
-
-    private void LogUrgency(int percent)
-    {
-        Debug.Log($"[Hijack] 切迫 {percent}%", this);
     }
 
     private void StopMotor()
@@ -278,19 +216,16 @@ public class HijackAnomaly : AnomalyBehaviour
         motor.clip = motorSound != null ? motorSound : (generatedMotorClip = GeneratedTone.CreateMechanicalLoop("HijackTrialMotor"));
     }
 
-    private void StopRampRoutine()
+    private void EndMix()
     {
-        if (rampRoutine == null)
-        {
-            return;
-        }
-
-        StopCoroutine(rampRoutine);
-        rampRoutine = null;
+        if (!mixing) return;
+        mixing = false;
+        if (elevator != null) elevator.RunawayDriveGain = 1f;
     }
 
     protected override void OnDestroy()
     {
+        EndMix();
         if (mountedPower != null) mountedPower.Restore(this);
         if (generatedMotorClip != null) Destroy(generatedMotorClip);
         base.OnDestroy();

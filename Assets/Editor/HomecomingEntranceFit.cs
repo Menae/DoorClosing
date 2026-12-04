@@ -297,11 +297,13 @@ namespace GraduationProject.EditorTools
         public static void FinishStreetLighting(Transform entrance)
         {
             if (entrance.Find("外灯と歩道")) throw new InvalidOperationException("Street already fitted.");
-            var shift = new Vector3(1.27f, 0, .42f);
+            var shift = new Vector3(0, 0, .42f);
             foreach (Transform t in entrance)
                 if (t.name == "照明枠1" || t.name == "入口照明1" ||
                     t.name == "照明枠1_蛍光管" || t.name == "ソケット" && t.localPosition.z < -7.8f)
                     t.localPosition += shift;
+            for (int i = 0; i < 2; i++)
+                entrance.Find("乳白カバー" + i).localPosition = entrance.Find("照明枠" + i).localPosition - Vector3.up * .05f;
             entrance.Find("入口照明1").GetComponent<Light>().intensity = 1.19f;
             var street = Group(entrance, "外灯と歩道", new Vector3(0, 0, -10.16f));
             var pavement = AssetDatabase.LoadAssetAtPath<Material>("Assets/Material/VIS004Floor.mat");

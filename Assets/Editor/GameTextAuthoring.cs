@@ -132,7 +132,7 @@ namespace GraduationProject.EditorTools
             }
             foreach (var text in components.OfType<TMP_Text>())
             {
-                if (excluded.Contains(text) || text.GetComponentInParent<EditableNotice>() != null) continue;
+                if (excluded.Contains(text) || text.name == "Floor8Notice" || text.GetComponentInParent<EditableNotice>() != null) continue;
                 string path = text.name;
                 for (var parent = text.transform.parent; parent != null; parent = parent.parent) path = parent.name + "/" + path;
                 string category = path.StartsWith("Building/") ? "06_操作盤・かご内表示" : "07_ロビー・廊下・その他表示";

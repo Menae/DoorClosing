@@ -60,7 +60,9 @@ public class Interactable : MonoBehaviour
             feedbackAudio.spatialBlend = 1;
             feedbackAudio.minDistance = 1;
             feedbackAudio.maxDistance = 5;
-            feedbackAudio.volume = clickFeedback == Feedback.RejectedButton ? .11f : .15f;
+            var tuning = !SoundOnly ? FindFirstObjectByType<ElevatorTuning>() : null;
+            feedbackAudio.volume = tuning != null ? tuning.ボタンの受け付け音 :
+                clickFeedback == Feedback.RejectedButton ? .11f : .15f;
             feedbackAudio.clip = feedbackSound;
             if (feedbackAudio.clip == null && SoundOnly)
                 feedbackAudio.clip = clickFeedback == Feedback.RejectedButton

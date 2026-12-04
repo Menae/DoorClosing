@@ -389,7 +389,7 @@ namespace GraduationProject.Tests
         }
 
         [UnityTest]
-        public IEnumerator Exhibition_EntrancePanelOpensWithoutMailbox_UseInputSystem()
+        public IEnumerator Exhibition_EntrancePanelRequiresMailbox_UseInputSystem()
         {
             SessionState.SetBool(ExhibitionPreviewKey, true);
             try
@@ -419,6 +419,7 @@ namespace GraduationProject.Tests
             var story = Find("HomecomingCampaign");
             setPlan?.Invoke(story);
             if (verifyOrientation) yield return WaitWithoutEntranceHint();
+            yield return OpenEntranceMailbox();
             yield return WalkTo(new Vector3(1.48f, .95f, -6.2f));
             yield return ClickAt(Control("パネル"));
             if (verifyOrientation)

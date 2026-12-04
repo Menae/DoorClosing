@@ -294,6 +294,8 @@ namespace GraduationProject.Tests
             yield return Until(() => EncounterState() == "Grace", "the first 805 click gives grace");
             Assert.That(impact.clip.name, Is.EqualTo("ForcedLatch"));
             AssertOtherHomeReveal(set, 5);
+            yield return new WaitForSeconds(15f);
+            Assert.That(EncounterState(), Is.EqualTo("Grace"));
             yield return WalkTo(new Vector3(0, .95f, -10.86f), sprint: true);
             var aimedPoint = Control("MovingHomeDoor") + new Vector3(-.24f, -.20f, 0);
             yield return Aim(aimedPoint);

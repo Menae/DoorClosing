@@ -12,6 +12,8 @@ public sealed class EntranceAccessController : MonoBehaviour
     [SerializeField, Range(0, 1)] private float keyVolume = .035f;
     [SerializeField, AudioLabel("操作盤の受け付け音"), Tooltip("入口の操作盤が入力を受け付けたときの短い電子音。")]
     private AudioClip keySound;
+    [SerializeField, AudioLabel("操作盤の拒否音")] private AudioClip rejectedSound;
+    [SerializeField, Range(0, 1)] private float rejectedVolume = .11f;
     [SerializeField, AudioLabel("ガラス扉の開閉音"), Tooltip("入口の自動扉のレールとモーター。")]
     private AudioClip doorSound;
     [SerializeField, AudioLabel("郵便受けのふた"), Tooltip("805のふたを開けたときの金属音。")]
@@ -24,6 +26,7 @@ public sealed class EntranceAccessController : MonoBehaviour
     [SerializeField, Range(0, 1)] private float exhibitionDoorVolume = .12f;
     private AudioSource audioSource;
     private AudioClip generatedKeySound;
+    private AudioClip generatedRejectedSound;
     public bool MailboxInspected { get; private set; }
     public bool Unlocked { get; private set; }
     public bool DoorOpen { get; private set; }
@@ -37,6 +40,7 @@ public sealed class EntranceAccessController : MonoBehaviour
         audioSource.playOnAwake = false; audioSource.spatialBlend = 1;
         audioSource.minDistance = 1; audioSource.maxDistance = 5;
         if (keySound == null) keySound = generatedKeySound = GeneratedTone.CreateEntranceAcknowledgement();
+        if (rejectedSound == null) rejectedSound = generatedRejectedSound = GeneratedTone.CreateRejectedPress();
         Draw("---", new Color(.55f, .67f, .64f));
     }
 
@@ -71,6 +75,11 @@ public sealed class EntranceAccessController : MonoBehaviour
     internal void UsePanel()
     {
         if (!CanUse(EntranceControl.Kind.Panel)) return;
+        if (!MailboxInspected)
+        {
+            audioSource.PlayOneShot(rejectedSound, rejectedVolume);
+            return;
+        }
         Unlocked = true;
         Draw("---", new Color(.64f, 1, .72f));
         audioSource.PlayOneShot(keySound, keyVolume);
@@ -106,5 +115,6 @@ public sealed class EntranceAccessController : MonoBehaviour
     private void OnDestroy()
     {
         if (generatedKeySound != null) Destroy(generatedKeySound);
+        if (generatedRejectedSound != null) Destroy(generatedRejectedSound);
     }
 }

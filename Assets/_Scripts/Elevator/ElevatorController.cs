@@ -43,6 +43,7 @@ public class ElevatorController : MonoBehaviour
     public bool DestinationSelected { get; private set; }
     public void SelectDestination(bool selected) => DestinationSelected = selected;
     public float ArrivalDoorDelay => tuning != null ? tuning.チャイムから開扉まで : 0f;
+    internal float RunawayDriveGain { get; set; } = 1f;
     private float driveEnvelope;
     private float driveTarget = 1f;
     private bool resumingDrive;
@@ -181,7 +182,7 @@ public class ElevatorController : MonoBehaviour
         if (driveEnvelope == driveTarget) resumingDrive = false;
         if (travelLoopAudioSource != null)
         {
-            travelLoopAudioSource.volume = (tuning != null ? tuning.走行音 : driveVolume) * driveEnvelope;
+            travelLoopAudioSource.volume = (tuning != null ? tuning.走行音 : driveVolume) * driveEnvelope * RunawayDriveGain;
             travelLoopAudioSource.pitch = Mathf.Lerp(.65f, 1f, driveEnvelope);
             if (!isTravelling && driveEnvelope <= 0f) travelLoopAudioSource.Stop();
         }

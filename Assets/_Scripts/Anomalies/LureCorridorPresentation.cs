@@ -27,8 +27,16 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     [Header("偽8階の見せ場")]
     [SerializeField] private Transform corridor;
     [SerializeField] private Transform daylightFirstDoor;
-    [Tooltip("昼の偽8階で、801号室の先から802の激化境界までに進む暗さ。値を上げると境界の手前で暗くなります。")]
-    [SerializeField, Range(0, 0.9f)] private float daylightApproachProgressLimit = .45f;
+    [SerializeField, Min(.1f), Tooltip("801の中心を0.5m過ぎてから完全な闇に達する時間。")]
+    private float daylightDarkSeconds = 30f;
+    [SerializeField, Range(0, 1), Tooltip("激化境界を越えて最初に達する暗さの割合。")]
+    private float daylightRevealTarget = .6f;
+    [SerializeField, Min(.01f), Tooltip("境界を越えてから最初の暗さまで進む時間。")]
+    private float daylightRevealRampSeconds = 1f;
+    internal float DaylightDarkSeconds => daylightDarkSeconds;
+    internal bool IsPastFirstDoor(Vector3 position, Transform boundary) =>
+        daylightFirstDoor != null && boundary != null &&
+        Vector3.Dot(position - daylightFirstDoor.position, boundary.forward) >= .5f;
     [SerializeField] private Light streetlight;
     [SerializeField] private Mesh showcaseVistaMesh;
     [Header("昼・夜景がないときの805")]
@@ -49,7 +57,9 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     private LureAnomaly owner;
     private bool hasSnapshot, revealing, overloadEscalation, escalationPaused, heldForDeathFade;
     private float elapsed;
-    private float daylightApproachProgress;
+    private float daylightStartedAt = float.PositiveInfinity;
+    private float daylightAtDeparture;
+    private float daylightApproachProgress => Mathf.Max(daylightAtDeparture, Mathf.Clamp01((Time.time - daylightStartedAt) / daylightDarkSeconds));
     private float daylightRevealStart;
     private float daylightOverloadDeathSeconds;
     private float soundElapsed;
@@ -61,27 +71,37 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     internal void HoldForDeathFade()
     {
         heldForDeathFade = true;
-        if (showcase?.Showcase == ShowcaseWorld.Daylight && (revealing || overloadEscalation))
+        if (showcase?.Showcase == ShowcaseWorld.Daylight && !fatalDoorOpen)
             ApplyWorld(1f);
     }
     internal bool HasFatalHomeDoor => showcase != null &&
-        showcase.Showcase is ShowcaseWorld.Daylight or ShowcaseWorld.Blackout && HasHomeFacade;
+        showcase.Showcase is ShowcaseWorld.Daylight or ShowcaseWorld.Blackout or ShowcaseWorld.Snow && HasHomeFacade;
 
     private bool HasHomeFacade => showcaseHomeFacade != null && showcaseHomeHinge != null && showcaseHomeVoid != null &&
         closedHomeFacade is { Length: > 0 } && Array.TrueForAll(closedHomeFacade, part => part != null);
 
-    internal IEnumerator OpenFatalHomeDoor()
+    private bool fatalDoorOpen;
+    internal IEnumerator OpenFatalHomeDoor(PlayerLook look)
     {
         if (!ShowHomeFacade()) yield break;
+        fatalDoorOpen = true;
+        lightingRig?.SetDaylightFilter(0f);
+        var target = showcaseHomeVoid.bounds.center;
+        target.y = showcaseHomeFacade.transform.position.y + 1.45f;
+        var turn = showcase.Showcase == ShowcaseWorld.Snow && look != null
+            ? look.CreateFocusTransition(target) : null;
         float start = homeDoorAngle;
         const float openingSeconds = .9f;
         const float viewSeconds = .6f;
         float startedAt = Time.time;
         for (float elapsed = 0; elapsed < openingSeconds + viewSeconds; elapsed = Time.time - startedAt)
         {
-            SetHomeDoorAngle(Mathf.SmoothStep(start, 88f, elapsed / openingSeconds));
+            float progress = Mathf.SmoothStep(0f, 1f, elapsed / openingSeconds);
+            SetHomeDoorAngle(Mathf.Lerp(start, 88f, progress));
+            turn?.Invoke(progress);
             yield return null;
         }
+        turn?.Invoke(1f);
         SetHomeDoorAngle(88f);
     }
 
@@ -97,7 +117,7 @@ public sealed class LureCorridorPresentation : MonoBehaviour
             closedFacadeActive[i] = part.activeSelf;
             part.SetActive(false);
         }
-        bool daylight = showcase.Showcase == ShowcaseWorld.Daylight;
+        bool daylight = showcase.Showcase != ShowcaseWorld.Blackout;
         if (blackoutHomeInterior != null) blackoutHomeInterior.SetActive(!daylight);
         showcaseHomeVoid.enabled = daylight || blackoutHomeInterior == null;
         voidColor ??= new MaterialPropertyBlock();
@@ -131,22 +151,23 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         closedFacadeActive = null;
     }
 
-    internal void SampleDaylightApproach(Vector3 passengerPosition, Transform safetyBoundary)
+    internal void StartDaylightClock(float startedAt) => daylightStartedAt = startedAt;
+
+    internal void StopDaylightClock()
     {
-        if (showcase?.Showcase != ShowcaseWorld.Daylight || revealing || heldForDeathFade ||
-            daylightOverloadDeathSeconds > 0f || daylightFirstDoor == null || safetyBoundary == null) return;
+        daylightAtDeparture = WorldProgress;
+        daylightStartedAt = float.PositiveInfinity;
+    }
 
-        const float pastDoorCenter = .5f;
-        var direction = safetyBoundary.forward;
-        float distanceFromDoor = Vector3.Dot(passengerPosition - daylightFirstDoor.position, direction);
-        float boundaryFromDoor = Vector3.Dot(safetyBoundary.position - daylightFirstDoor.position, direction);
-        if (boundaryFromDoor <= pastDoorCenter) return;
-
-        float progress = daylightApproachProgressLimit * Mathf.InverseLerp(pastDoorCenter, boundaryFromDoor, distanceFromDoor);
-        // Like the reveal, the daylight change does not rewind while returning to the lift.
-        if (progress <= daylightApproachProgress) return;
-        daylightApproachProgress = progress;
-        ApplyWorld(WorldProgress);
+    internal void ReleaseDaylightOnDeparture()
+    {
+        if (showcase?.Showcase != ShowcaseWorld.Daylight) return;
+        StopDaylightClock();
+        revealing = false;
+        overloadEscalation = false;
+        exteriorFillOpening = false;
+        // Keep the last exterior lighting behind the doors. Only the cabin view recovers.
+        StartCoroutine(lightingRig.ReleaseDaylightFilter());
     }
 
     internal void BeginOverloadEscalation()
@@ -215,9 +236,12 @@ public sealed class LureCorridorPresentation : MonoBehaviour
     {
         lightingRig.Apply(showcase.Showcase, progress, showcase.ExteriorIntensity, exteriorFillBlend);
         float exterior = showcase.ExteriorIntensity;
-        // The exterior shader applies its existing dusk curve. Bring its residual night light to zero.
-        if (showcase.Showcase == ShowcaseWorld.Daylight) exterior *= 1f - Mathf.SmoothStep(0f, 1f, progress);
-        scenery.Apply(showcase.Showcase, progress, exterior, showcase.ExteriorIntensity);
+        bool day = showcase.Showcase == ShowcaseWorld.Daylight;
+        if (day) exterior *= ShowcaseCorridorLighting.DaylightIrradiance(progress);
+        // Drive the sky and its light from the same clock. The legacy dusk curve
+        // in the scenery shader would multiply the sky by a second falloff.
+        scenery.Apply(showcase.Showcase, day ? 0f : progress, exterior, showcase.ExteriorIntensity);
+        if (day && !fatalDoorOpen) lightingRig.SetDaylightFilter(progress, heldForDeathFade);
     }
 
     internal void BeginDoorOpening()
@@ -235,6 +259,8 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         Begin(null, world);
         if (elapsedFraction > 0)
         {
+            revealing = true;
+            escalationPaused = true;
             elapsed = elapsedFraction * EscalationDuration;
             UpdateLighting();
         }
@@ -250,7 +276,7 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         if (!overloadEscalation || daylight) elapsed = 0;
         overloadEscalation = false;
         soundElapsed = 0;
-        if (owner.IsWet) return;
+        if (owner.IsWet || showcase?.Showcase == ShowcaseWorld.Blackout) return;
         if (drone != null && drone.clip != null) { drone.volume = 0; drone.Play(); }
     }
 
@@ -262,6 +288,8 @@ public sealed class LureCorridorPresentation : MonoBehaviour
             exteriorFillOpening = exteriorFillBlend < 1f;
             ApplyWorld(WorldProgress);
         }
+        if (!revealing && !overloadEscalation && !heldForDeathFade && !float.IsPositiveInfinity(daylightStartedAt))
+            ApplyWorld(WorldProgress);
         if ((!revealing && !overloadEscalation) || heldForDeathFade) return;
         // A committed overload counts down even while the doors are shut or Open is held.
         if (escalationPaused && daylightOverloadDeathSeconds == 0f) return;
@@ -274,7 +302,7 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         }
         elapsed += Time.deltaTime;
         UpdateLighting();
-        if (revealing)
+        if (revealing && showcase?.Showcase != ShowcaseWorld.Blackout)
         {
             soundElapsed += Time.deltaTime;
             if (drone != null) drone.volume = droneVolume * Progress(soundElapsed, soundFadeSeconds);
@@ -294,11 +322,14 @@ public sealed class LureCorridorPresentation : MonoBehaviour
             if (heldForDeathFade && (revealing || overloadEscalation)) return 1f;
             if (overloadEscalation && daylightOverloadDeathSeconds == 0f)
                 return Mathf.Max(daylightApproachProgress, Mathf.Min(elapsed, showcase.RevealSeconds) / duration);
-            // Only the state machine can commit to death. A close that finishes
-            // during the transition can still return the player to the lift.
-            const float lastLivingProgress = .9f;
-            return Mathf.Max(daylightApproachProgress,
-                Mathf.Lerp(daylightRevealStart, lastLivingProgress, Mathf.Clamp01(elapsed / duration)));
+            if (daylightOverloadDeathSeconds > 0f)
+                return Mathf.Max(daylightApproachProgress, Mathf.Lerp(daylightRevealStart, 1f, elapsed / duration));
+            if (!revealing) return daylightApproachProgress;
+            float ramp = Mathf.Min(daylightRevealRampSeconds, duration);
+            float target = Mathf.Max(daylightRevealStart, daylightRevealTarget);
+            float reveal = elapsed < ramp ? Mathf.Lerp(daylightRevealStart, target, elapsed / ramp) :
+                Mathf.Lerp(target, 1f, Mathf.InverseLerp(ramp, duration, elapsed));
+            return Mathf.Max(daylightApproachProgress, reveal);
         }
     }
 
@@ -308,6 +339,14 @@ public sealed class LureCorridorPresentation : MonoBehaviour
         if (showcase != null)
         {
             float progress = WorldProgress;
+            if (showcase.Showcase == ShowcaseWorld.Blackout && revealing)
+            {
+                float t = Mathf.Clamp01(elapsed / .32f);
+                float glow = t >= 1f ? 0f : (Mathf.Cos(t * Mathf.PI * 7f) > .15f ? 1f - t : .035f);
+                lightingRig.SetBlackoutGlow(glow);
+                ApplyWorld(1f - glow);
+                return;
+            }
             ApplyWorld(progress);
             if (showcase.Showcase == ShowcaseWorld.Daylight) return;
             lampTime = progress * (Mathf.Max(0, lamps.Length - 1) * lampInterval + fadeSeconds);
@@ -344,11 +383,14 @@ public sealed class LureCorridorPresentation : MonoBehaviour
 
     private void RestoreState()
     {
+        StopAllCoroutines();
         revealing = false;
         overloadEscalation = false;
         escalationPaused = false;
         heldForDeathFade = false;
-        daylightApproachProgress = 0f;
+        daylightStartedAt = float.PositiveInfinity;
+        daylightAtDeparture = 0f;
+        fatalDoorOpen = false;
         daylightOverloadDeathSeconds = 0f;
         exteriorFillOpening = false;
         if (!hasSnapshot) return;

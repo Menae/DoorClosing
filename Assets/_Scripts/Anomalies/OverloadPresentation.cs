@@ -16,6 +16,7 @@ public sealed class OverloadPresentation : MonoBehaviour
     private static readonly float[] SeveralSteps = { .17f, .23f, .31f, .40f, .46f, .52f, .62f, .69f, .76f, .83f, .91f };
     [SerializeField, AudioLabel("満員ブザー"), Tooltip("満員表示と同時に鳴らす連続ブザー。")]
     private AudioClip buzzerSound;
+    [SerializeField, Range(0f, 1f)] private float buzzerGain = .6f;
     private Vector3 stepOrigin;
     private float[] stepSchedule;
     private int playedSteps;
@@ -47,7 +48,7 @@ public sealed class OverloadPresentation : MonoBehaviour
     {
         CueActive = true;
         litLegend.SetActive(true);
-        buzzer.volume = Mathf.Min(.26f + .035f * stage, .37f);
+        buzzer.volume = Mathf.Min(.26f + .035f * stage, .37f) * buzzerGain;
         if (!buzzer.isPlaying) buzzer.Play();
         if (wet) GrowPrints(2 + 2 * stage);
     }

@@ -41,6 +41,7 @@ namespace GraduationProject.EditorTools
                 so.FindProperty("umbrella").objectReferenceValue = Part("Umbrella").gameObject;
                 so.FindProperty("number").objectReferenceValue = Part("RoomNumber").GetComponent<TMP_Text>();
                 so.FindProperty("landingSign").objectReferenceValue = floor.Find("Floor8Notice").GetComponent<TMP_Text>();
+                so.FindProperty("landingPlate").objectReferenceValue = floor.Find("InteriorVisuals/FloorPlate").gameObject;
                 so.FindProperty("lampDiffuser").objectReferenceValue = entry.Find("Genkan/HallLamp/Diffuser").GetComponent<Renderer>();
                 so.FindProperty("warmLight").objectReferenceValue = Part("WarmLight").GetComponent<Light>();
                 so.FindProperty("thresholdLight").objectReferenceValue = Part("ThresholdLight").GetComponent<Light>();
@@ -68,7 +69,7 @@ namespace GraduationProject.EditorTools
             AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/ApartmentVisuals/Audio/" + name + ".wav") ??
             throw new InvalidOperationException("Missing generated clip " + name);
 
-        // Keep the same physical sign on true and false arrivals, readable through the open car door.
+        // Show the landing sign only when the other home reveals its actual floor.
         internal static void PlaceLandingSign(Transform floor)
         {
             var plate = floor.Find("InteriorVisuals/FloorPlate");
@@ -78,6 +79,8 @@ namespace GraduationProject.EditorTools
             label.anchoredPosition3D = floor.InverseTransformPoint(plate.position + Vector3.forward * .0306f);
             plate.localScale *= 1.8f;
             label.localScale *= 1.8f;
+            plate.gameObject.SetActive(false);
+            label.gameObject.SetActive(false);
         }
 
         private static BeatDefinition MakeBeat(int floor, AudioClip clip)
@@ -87,6 +90,7 @@ namespace GraduationProject.EditorTools
             so.FindProperty("debugLabel").stringValue = "Other home - " + floor;
             so.FindProperty("displayFloor").intValue = floor;
             so.FindProperty("graceSeconds").floatValue = 11f;
+            so.FindProperty("fatalGraceTimeout").boolValue = false;
             so.FindProperty("anomalyPrefab").objectReferenceValue = null;
             var settings = so.FindProperty("otherHome");
             settings.FindPropertyRelative("umbrella").boolValue = floor == 3;

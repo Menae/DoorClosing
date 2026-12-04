@@ -32,6 +32,7 @@ public partial class BeatStateMachine : MonoBehaviour
     private bool hasPendingAction;
     private bool acceptsPlayerAction;
     private bool cueReady;
+    private float daylightDeadline = float.PositiveInfinity;
     private CabinPowerPresentation panelFeedback;
     private HomecomingCampaign campaign;
     private NormalJourneyController encounterJourney;
@@ -107,6 +108,7 @@ public partial class BeatStateMachine : MonoBehaviour
         campaign = story;
         encounterJourney = movingJourney;
         currentBeat = def;
+        daylightDeadline = float.PositiveInfinity;
         ClearPendingAction();
         acceptsPlayerAction = false;
         cueReady = false;
@@ -139,7 +141,7 @@ public partial class BeatStateMachine : MonoBehaviour
             acceptsPlayerAction = false;
             ClearPendingAction();
             HomeDoorDeathActive = true;
-            DeathFadeColor = currentBeat.Showcase == ShowcaseWorld.Daylight ? Color.white : Color.black;
+            DeathFadeColor = currentBeat.Showcase == ShowcaseWorld.Blackout ? Color.black : Color.white;
             beatRoutine = StartCoroutine(PlayFatalHomeDoor());
             return;
         }
@@ -172,7 +174,7 @@ public partial class BeatStateMachine : MonoBehaviour
     {
         SetState(BeatState.Committed);
         GameEvents.RaisePlayerCommitted(PlayerAction.TouchHomeDoor);
-        yield return lurePresentation.OpenFatalHomeDoor();
+        yield return lurePresentation.OpenFatalHomeDoor(passenger != null ? passenger.GetComponent<PlayerLook>() : null);
         CleanupForDeathFade();
         beatRoutine = null;
         GameEvents.RaiseBeatResolved(BeatOutcome.Death);
@@ -215,6 +217,13 @@ public partial class BeatStateMachine : MonoBehaviour
             bool completedPassively = false;
             yield return WaitForDiagnosisCommit(def, value => completedPassively = value);
 
+            if (Time.time >= daylightDeadline)
+            {
+                CleanupForDeathFade();
+                beatRoutine = null;
+                GameEvents.RaiseBeatResolved(BeatOutcome.Death);
+                yield break;
+            }
             if (completedPassively)
             {
                 yield return ResolveAndDepart(def, doorsAlreadyClosed: currentAnomaly is WireCreakAnomaly);
@@ -241,14 +250,16 @@ public partial class BeatStateMachine : MonoBehaviour
                 if (def.Category == AnomalyCategory.Lure)
                 {
                     var followUp = campaign?.GetLureFollowUp(def);
-                    yield return TryCloseLureDoors(closed => lureDoorsClosed = closed, forOverload: followUp != null);
+                    yield return TryCloseLureDoors(closed => lureDoorsClosed = closed, daylightDeadline, forOverload: followUp != null);
                     if (!lureDoorsClosed)
                     {
                         reArrive = false;
                         continue;
                     }
+                    daylightDeadline = float.PositiveInfinity;
                     if (followUp != null)
                     {
+                        if (def.Showcase == ShowcaseWorld.Daylight) lurePresentation?.StopDaylightClock();
                         campaign.UseLureFollowUp();
                         OverloadResult result = OverloadResult.Death;
                         yield return RunOverload(followUp, false, true, value => result = value);
@@ -288,7 +299,7 @@ public partial class BeatStateMachine : MonoBehaviour
             var spatial = (currentAnomaly as HijackAnomaly)?.SpatialPresentation;
             if (spatial != null) spatial.Reveal(def.RevealSeconds);
             else currentAnomaly?.OnReveal();
-            yield return WaitForSecondsFromDefinition(def.RevealSeconds);
+            yield return WaitForSecondsFromDefinition(Mathf.Min(def.RevealSeconds, daylightDeadline - Time.time));
 
             if (spatial != null)
             {
@@ -374,6 +385,8 @@ public partial class BeatStateMachine : MonoBehaviour
 
     private IEnumerator ResolveAndDepart(BeatDefinition def, bool doorsAlreadyClosed = false)
     {
+        if (doorsAlreadyClosed && def.Showcase == ShowcaseWorld.Daylight)
+            lurePresentation?.ReleaseDaylightOnDeparture();
         SetState(BeatState.Resolve);
         if (currentAnomaly is HijackAnomaly hijack)
         {
@@ -484,6 +497,13 @@ public partial class BeatStateMachine : MonoBehaviour
                 if (currentAnomaly is HijackAnomaly { SpatialPresentation: null } runaway) runaway.BeginCabinPower();
                 if (def.HasHijackDeadline) hijackDeadline = Time.time + def.HijackDeadlineSeconds;
             }
+            if (def.Showcase == ShowcaseWorld.Daylight && float.IsPositiveInfinity(daylightDeadline) &&
+                passenger != null && lurePresentation != null && lurePresentation.IsPastFirstDoor(passenger.bounds.center, lureSafetyBoundary))
+            {
+                daylightDeadline = Time.time + lurePresentation.DaylightDarkSeconds;
+                lurePresentation.StartDaylightClock(Time.time);
+            }
+            if (Time.time >= daylightDeadline) break;
             if (def.Category == AnomalyCategory.Lure && cueReady && TriggerLureBoundary())
             {
                 pendingAction = new SubmittedAction(PlayerAction.ExitCab, -1);
@@ -543,14 +563,14 @@ public partial class BeatStateMachine : MonoBehaviour
         ClearPendingAction();
         acceptsPlayerAction = true;
 
-        float deadline = Time.time + def.GraceSeconds;
+        float deadline = def.FatalGraceTimeout ? Mathf.Min(daylightDeadline, Time.time + def.GraceSeconds) : float.PositiveInfinity;
         bool wasPastBoundary = def.Category == AnomalyCategory.Lure && IsPastLureBoundary();
         while (Time.time < deadline)
         {
             if (def.Category == AnomalyCategory.Lure)
             {
                 bool pastBoundary = IsPastLureBoundary();
-                if (pastBoundary && !wasPastBoundary && !hasPendingAction)
+                if (def.FatalGraceTimeout && pastBoundary && !wasPastBoundary && !hasPendingAction)
                 {
                     pendingAction = new SubmittedAction(PlayerAction.ExitCab, -1);
                     hasPendingAction = true;
@@ -753,6 +773,7 @@ public partial class BeatStateMachine : MonoBehaviour
 
     private void CleanupForDeathFade()
     {
+        if (currentBeat.Showcase == ShowcaseWorld.Snow) DeathFadeColor = Color.white;
         if (currentBeat.IsOtherHome) otherHome.HoldForDeathFade();
         else if (currentAnomaly is LureAnomaly && lurePresentation != null) lurePresentation.HoldForDeathFade();
         else if (currentAnomaly is HijackAnomaly hijack) hijack.HoldForDeathFade();

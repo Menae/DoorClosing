@@ -216,7 +216,8 @@ namespace GraduationProject.EditorTools
                 var floorText=h.Find("Floor8Notice").GetComponent<TMP_Text>();floorText.fontSize=2.5f;floorText.text="８階";
                 floorText.transform.SetPositionAndRotation(new Vector3(1.565f,2.2f,-1),Quaternion.Euler(0,90,0));
                 floorText.rectTransform.anchoredPosition3D=new Vector3(1.565f,2.2f,-1);
-                Box(v,"FloorPlate",new Vector3(1.59f,2.2f,-1),new Vector3(.025f,.44f,.85f),ink);
+                floorText.gameObject.SetActive(false);
+                Box(v,"FloorPlate",new Vector3(1.59f,2.2f,-1),new Vector3(.025f,.44f,.85f),ink).SetActive(false);
             }
             else
             {

@@ -27,7 +27,7 @@ namespace GraduationProject.Tests
         private Light HintLight(string field) => CampaignSaveTests.Field<Light>(demo, field);
 
         [UnityTest]
-        public IEnumerator Homecoming_EntrancePanelOpensWithoutMailbox_UseInputSystem()
+        public IEnumerator Homecoming_EntrancePanelRequiresMailbox_UseInputSystem()
         {
             yield return LoadPersistentScene();
             Assert.That(CampaignSaveTests.Field<Object>(demo, "exhibition"), Is.Null);
@@ -56,6 +56,34 @@ namespace GraduationProject.Tests
             Assert.That(HintLight("exhibitionHomeLight").enabled, Is.False);
         }
 
+        [UnityTest]
+        public IEnumerator EntrancePanel_MissingRejectedClipIsGeneratedAndReleased()
+        {
+            var panel = new GameObject("EntrancePanelFallback");
+            try
+            {
+                var access = panel.AddComponent(GameAccess.Type("EntranceAccessController"));
+                var clip = CampaignSaveTests.Field<AudioClip>(access, "rejectedSound");
+                Assert.That(clip, Is.Not.Null);
+                Assert.That(clip.samples, Is.Positive);
+                Object.Destroy(panel);
+                yield return null;
+                yield return null;
+                Assert.That(clip == null, Is.True, "the panel owns the generated clip");
+            }
+            finally
+            {
+                if (panel != null) Object.Destroy(panel);
+            }
+        }
+
+        private IEnumerator OpenEntranceMailbox()
+        {
+            var mailbox = Control("805_郵便受け");
+            yield return WalkTo(new Vector3(-2.05f, .95f, mailbox.z));
+            yield return ClickAt(mailbox);
+        }
+
         private IEnumerator VerifyEntrancePanel()
         {
             var access = Find("EntranceAccessController");
@@ -63,6 +91,18 @@ namespace GraduationProject.Tests
             var original = leftDoor.localPosition;
             yield return WaitWithoutEntranceHint();
             Assert.That(CampaignSaveTests.Get(access, "MailboxInspected"), Is.False);
+            yield return WalkTo(new Vector3(1.48f, .95f, -6.2f));
+            var speaker = CampaignSaveTests.Field<AudioSource>(access, "audioSource");
+            Assert.That(CampaignSaveTests.Field<AudioClip>(access, "rejectedSound").name, Is.EqualTo("RejectedBuzz"));
+            for (int i = 0; i < 2; i++)
+            {
+                yield return ClickAt(Control("パネル"));
+                Assert.That(speaker.isPlaying, Is.True);
+                Assert.That(CampaignSaveTests.Get(access, "Unlocked"), Is.False);
+                yield return new WaitForSeconds(.8f);
+                Assert.That(leftDoor.localPosition, Is.EqualTo(original));
+            }
+            yield return OpenEntranceMailbox();
             yield return WalkTo(new Vector3(1.48f, .95f, -6.2f));
             yield return Aim(Control("パネル"));
             var clickTime = Time.time;
@@ -76,7 +116,7 @@ namespace GraduationProject.Tests
             yield return Until(() => leftDoor.localPosition != original, "the entrance starts opening");
             Assert.That(Time.time - clickTime, Is.InRange(.5f, 1f));
             yield return Until(() => (bool)CampaignSaveTests.Get(access, "DoorOpen"), "entrance doors open");
-            Assert.That(CampaignSaveTests.Get(access, "MailboxInspected"), Is.False);
+            Assert.That(CampaignSaveTests.Get(access, "MailboxInspected"), Is.True);
         }
 
         [UnityTest, Category(SlowCategory), Timeout(180000)]

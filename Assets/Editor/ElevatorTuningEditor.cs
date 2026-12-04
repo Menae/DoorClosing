@@ -30,6 +30,7 @@ public sealed class ElevatorTuningEditor : Editor
         Draw(Fields.SameFloorReturn, "同じ階へ戻る走行（秒）");
         Draw(Fields.RepresentedTravel, "同じ怪異を見せ直す走行（秒）");
         Draw(Fields.EmergencyStop, "止まっている時間（秒）");
+        Draw(nameof(ElevatorTuning.ボタンの受け付け音), "ボタンの受け付け音（0〜1）");
         Draw(Fields.DriveVolume, "走行音（0〜1）");
         Draw(Fields.DoorVolume, "扉の動作音（0〜1）");
         Draw(Fields.ChimeVolume, "到着チャイム（0〜1）");

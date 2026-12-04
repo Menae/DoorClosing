@@ -15,6 +15,8 @@ public class BeatDefinition : ScriptableObject
     [SerializeField, Min(0f)] private float travelSeconds = 4f;
     [SerializeField, Min(0f)] private float revealSeconds = 2f;
     [SerializeField, Min(0f)] private float graceSeconds = 3f;
+    [SerializeField, Tooltip("オフにすると、猶予中の時間切れや激化境界の越え直しでは死亡しません。")]
+    private bool fatalGraceTimeout = true;
     [SerializeField, Min(0f)] private float passiveSuccessSeconds;
     [SerializeField] private bool doorsStayClosed;
 
@@ -57,6 +59,7 @@ public class BeatDefinition : ScriptableObject
     public float TravelSeconds => travelSeconds;
     public float RevealSeconds => revealSeconds;
     public float GraceSeconds => graceSeconds;
+    internal bool FatalGraceTimeout => fatalGraceTimeout;
     public float PassiveSuccessSeconds
     {
         get

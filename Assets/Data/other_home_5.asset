@@ -19,6 +19,7 @@ MonoBehaviour:
   travelSeconds: 2
   revealSeconds: 1.5
   graceSeconds: 11
+  fatalGraceTimeout: 0
   passiveSuccessSeconds: 0
   doorsStayClosed: 0
   displayFloor: 5

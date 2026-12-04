@@ -27,7 +27,7 @@ namespace GraduationProject.Tests
             Assert.That(DoorOpen(), Is.True);
             if (SessionState.GetBool("SYS-005.Capture", false))
             {
-                yield return Aim(GameObject.Find("FloorPlate").transform.position);
+                yield return Aim(GameObject.Find("HomeCorridor").transform.Find("InteriorVisuals/FloorPlate").position);
                 yield return CaptureGameViewEvidence("08-eighth-floor-baked.png");
             }
         }

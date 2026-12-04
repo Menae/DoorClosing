@@ -38,6 +38,8 @@ namespace GraduationProject.EditorTools
                 Undo.RegisterCreatedObjectUndo(surround.gameObject, "Add landing surround");
                 BuildSurround(surround, materials);
                 BuildSign(plate, label, materials);
+                plate.gameObject.SetActive(false);
+                label.gameObject.SetActive(false);
                 FitPropColliders(umbrella, tricycle, pot, cylinder, cradle);
                 EditorSceneManager.MarkSceneDirty(floor.gameObject.scene);
                 Undo.CollapseUndoOperations(group);

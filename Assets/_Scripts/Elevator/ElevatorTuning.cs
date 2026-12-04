@@ -57,6 +57,7 @@ public sealed class ElevatorTuning : MonoBehaviour
     private float emergencyStopSeconds = 1f;
 
     [Header("音量")]
+    [Range(0, 1), Tooltip("かごのボタンが入力を受け付けたときの音量。")] public float ボタンの受け付け音 = .32f;
     [Range(0, 1), Tooltip("通常のモーター音の最大音量。")] public float 走行音 = .16f;
     [Range(0, 1), Tooltip("扉を動かすモーターの音量。")] public float 扉の動作音 = .12f;
     [Range(0, 1), Tooltip("到着時に鳴るチャイムの音量。")] public float 到着チャイム = .30f;

@@ -31,8 +31,6 @@ namespace GraduationProject.EditorTools
             CopyExtinguisher(extinguisher, firePoint);
             var sign = Group(lobby, "階段の非常口標識", V(3.38f, 2.12f, -1.60f), 90);
             ExitSign(sign, finish);
-            var plate = Group(lobby, "一階の階数板", V(-1.23f, 1.68f, 1.876f));
-            FloorPlate(plate, finish);
             var board = Group(lobby, "掲示板の金物と日焼け跡", V(-2.48f, 1.57f, 1.8115f));
             BoardTrim(board, finish);
             var reception = Group(vestibule, "管理人室の受付窓", V(3.378f, 1.51f, -7.18f), 90);
@@ -125,15 +123,6 @@ namespace GraduationProject.EditorTools
             g.Finish(mount, "ExitSign");
         }
 
-        private static void FloorPlate(Transform mount, Finishes m)
-        {
-            var g = new Model();
-            g.Box(m.Steel, Vector3.zero, V(.272f, .218f, .018f));
-            g.Box(m.Dark, V(0, 0, -.010f), V(.260f, .206f, .005f));
-            foreach (float x in new[] {-.115f,.115f}) g.Disc(m.Steel, x, 0, -.014f, .007f);
-            g.Finish(mount, "FloorPlate");
-            Label(mount, "階表示", "1F", V(0, 0, -.015f), .205f, .127f, m.Font, new Color(.88f,.85f,.75f));
-        }
 
         private static void BoardTrim(Transform mount, Finishes m)
         {

@@ -19,9 +19,21 @@ MonoBehaviour:
   travelSeconds: 2
   revealSeconds: 1.5
   graceSeconds: 10
+  fatalGraceTimeout: 0
   passiveSuccessSeconds: 0
   doorsStayClosed: 0
   displayFloor: 8
+  showcase: 0
+  escalationSeconds: 1.3
+  exteriorIntensity: 1
+  otherHome:
+    firstInvitationSeconds: 3
+    finalInvitationSeconds: 9
+    ajarDegrees: 12
+    finalDegrees: 43
+    roomSuffix: 5
+    umbrella: 0
+    domesticLoop: {fileID: 0}
   hijackDeadlineSeconds: 0
   anomalyPrefab: {fileID: 6614516740940425129, guid: 111f4ecc650e4eb48ba179d81a668d88, type: 3}
   presentationLocalPosition: {x: 0, y: 0, z: 0}
@@ -33,3 +45,18 @@ MonoBehaviour:
   overloadIntroductionMultiplier: 1.45
   overloadReturnSeconds: 5.5
   overloadWetFootprints: 0
+  entrapment:
+    stopStyle: 0
+    ringbackEvent: 0
+    brakingSeconds: 0
+    callDeadlineSeconds: 13
+    introductionMultiplier: 1.45
+    emergencyLightLevels:
+    - 0.9
+    - 0.58
+    - 0.32
+    graceLightLevel: 0.15
+    ringSeconds: 3.6
+    answerDelaySeconds: 0.5
+    restartAfterAnswerSeconds: 7.9
+    graceCallScale: 0.65

@@ -62,8 +62,10 @@ namespace GraduationProject.Tests
             Assert.That(lamps.Select(l => l.intensity), Is.EqualTo(intensities));
             Assert.That(drone.isPlaying, Is.False);
 
-            yield return WalkTo(CabinStandingPoint, true);
             yield return Until(() => EncounterState() == "Grace", "wet recovery is available");
+            yield return new WaitForSeconds(15f);
+            Assert.That(EncounterState(), Is.EqualTo("Grace"));
+            yield return WalkTo(CabinStandingPoint, true);
             yield return ClickAt(Control("SideRightClose"));
             yield return WaitState("Travelling");
             Assert.That(DoorOpen() || DoorMoving(), Is.False);
@@ -87,35 +89,38 @@ namespace GraduationProject.Tests
             var corridor = GameObject.Find("HomeCorridor");
             var material = corridor.transform.Find("NightView").GetComponent<Renderer>().sharedMaterial;
             var fill = corridor.transform.Find("Exterior light 1").GetComponent<Light>();
+            float fullSky = material.GetFloat("_Strength");
+            float SkyDarkness() => 1f - Mathf.Sqrt(material.GetFloat("_Strength") / fullSky);
             var fullIntensity = fill.intensity;
             yield return WalkTo(new Vector3(0f, .95f, -1.5f), true);
             Assert.That(EncounterState(), Is.EqualTo("Diagnosis"));
-            Assert.That(material.GetFloat("_Escalation"), Is.Zero, "the corridor is still bright before 801");
+            Assert.That(SkyDarkness(), Is.Zero, "the corridor is still bright before 801");
             yield return WalkTo(new Vector3(0f, .95f, -3.9f), true);
-            float justPast801 = material.GetFloat("_Escalation");
+            float justPast801 = SkyDarkness();
             Assert.That(EncounterState(), Is.EqualTo("Diagnosis"));
             Assert.That(justPast801, Is.Positive);
             Assert.That(fill.intensity, Is.Positive.And.LessThan(fullIntensity));
             yield return WalkTo(new Vector3(0f, .95f, -5.10f), true);
-            float before802 = material.GetFloat("_Escalation");
+            float before802 = SkyDarkness();
             float fillBefore802 = fill.intensity;
             Assert.That(EncounterState(), Is.EqualTo("Diagnosis"), "dimming does not trigger the reveal");
             Assert.That(before802, Is.GreaterThan(justPast801));
             yield return WalkTo(CabinStandingPoint, true);
             Assert.That(EncounterState(), Is.EqualTo("Diagnosis"));
-            Assert.That(material.GetFloat("_Escalation"), Is.EqualTo(before802).Within(.001f),
-                "dimming holds when returning to the lift");
+            Assert.That(SkyDarkness(), Is.GreaterThan(before802),
+                "dimming continues when returning to the lift");
             yield return WalkTo(new Vector3(0f, .95f, -5.65f), true);
             Assert.That(EncounterState(), Is.EqualTo("Reveal"));
-            Assert.That(material.GetFloat("_Escalation"), Is.GreaterThanOrEqualTo(before802));
+            Assert.That(SkyDarkness(), Is.GreaterThanOrEqualTo(before802));
             yield return Until(() => EncounterState() == "Grace", "daylight grace starts");
             float early = fill.intensity;
-            float progressAtGraceStart = material.GetFloat("_Escalation");
+            float progressAtGraceStart = SkyDarkness();
+            Assert.That(progressAtGraceStart, Is.GreaterThanOrEqualTo(.6f));
             Assert.That(early, Is.Positive.And.LessThan(fillBefore802));
             yield return new WaitForSeconds(2f);
             Assert.That(EncounterState(), Is.EqualTo("Grace"));
             Assert.That(fill.intensity, Is.GreaterThan(0f).And.LessThan(early));
-            Assert.That(material.GetFloat("_Escalation"), Is.GreaterThan(progressAtGraceStart).And.LessThan(1f));
+            Assert.That(SkyDarkness(), Is.GreaterThan(progressAtGraceStart).And.LessThan(1f));
 
             var run = Find("RunManager");
             yield return Until(() => (bool)CampaignSaveTests.Get(run, "Restarting"), "daylight grace expires");
@@ -161,9 +166,191 @@ namespace GraduationProject.Tests
             Assert.That(skyline.sharedMaterial, Is.Not.SameAs(normalMaterial));
         }
 
+        [UnityTest]
+        public IEnumerator Blackout_AllFixturesAndDroneAreOffAfterReveal()
+        {
+            yield return BoardForDebugLure("lure_blackout");
+            yield return WalkTo(new Vector3(0, .95f, -5.65f), true);
+            yield return new WaitForSeconds(.4f);
+            var lamps = GameObject.Find("HomeCorridor").GetComponentsInChildren<Light>()
+                .Where(l => l.name.StartsWith("FixtureLight", StringComparison.Ordinal) || l.name == "Reflected fluorescent light").ToArray();
+            Assert.That(lamps.Length, Is.GreaterThanOrEqualTo(3));
+            Assert.That(lamps.All(l => !l.enabled && l.intensity == 0f), Is.True);
+            Assert.That(CampaignSaveTests.Field<AudioSource>(Find("LureCorridorPresentation"), "drone").isPlaying, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator ThirdFloor_WaitWithoutDoorIsSafe()
+        {
+            yield return BoardForDebugLure("other_home_3");
+            yield return WalkTo(new Vector3(0, .95f, -10.6f), true);
+            yield return new WaitForSeconds(15f);
+            Assert.That(EncounterState(), Is.EqualTo("Diagnosis"));
+        }
+
+        [UnityTest]
+        public IEnumerator Daylight_StationaryPast801ExpiresInBlack()
+        {
+            yield return BoardForDebugLure("lure_daylight");
+            yield return WalkTo(new Vector3(0, .95f, -3.9f), true);
+            var run = Find("RunManager");
+            var machine = Find("BeatStateMachine");
+            float deadline = CampaignSaveTests.Field<float>(machine, "daylightDeadline");
+            Assert.That(deadline - Time.time, Is.InRange(28f, 30f));
+            yield return new WaitForSeconds(20f);
+            Assert.That(EncounterState(), Is.EqualTo("Diagnosis"));
+            yield return Until(() => (bool)CampaignSaveTests.Get(run, "Restarting"), "stationary daylight expires");
+            Assert.That(Time.time, Is.EqualTo(deadline).Within(.15f));
+            Assert.That(CampaignSaveTests.Get(machine, "DeathFadeColor"), Is.EqualTo(Color.black));
+        }
+
+        // An Editor MCP capture session can attach to the exact gameplay frames.
+        public static event Action<string> DaylightCaptureFrame;
+
+        [UnityTest] public IEnumerator Daylight_CloseBefore801DeadlineReleasesCabin() => VerifyLateDaylightClose(false);
+        [UnityTest] public IEnumerator Daylight_CloseDuringGraceReleasesCabin() => VerifyLateDaylightClose(true);
+
+        private IEnumerator VerifyLateDaylightClose(bool grace)
+        {
+            yield return BoardForDebugLure("lure_daylight");
+            var machine = Find("BeatStateMachine");
+            var floor = GameObject.Find("HomeCorridor").transform;
+            var sky = floor.Find("NightView").GetComponent<Renderer>().sharedMaterial;
+            var cover = floor.GetComponentsInChildren<MeshRenderer>().First(r => r.name == "LampDiffuser0");
+            var block = new MaterialPropertyBlock();
+            cover.GetPropertyBlock(block);
+            Assert.That(block.HasColor("_BaseColor"), Is.False, "daylight keeps the authored cover surface");
+            Assert.That(block.GetColor("_EmissionColor").maxColorComponent, Is.Zero);
+            if (!grace)
+            {
+                yield return WalkTo(new Vector3(0, .95f, -1.25f), true);
+                yield return Aim(cover.bounds.center);
+                DaylightCaptureFrame?.Invoke("23-daylight-ceiling");
+            }
+            yield return WalkTo(new Vector3(0, .95f, grace ? -5.65f : -3.9f), true);
+            yield return WalkTo(CabinStandingPoint, true);
+            yield return Aim(Control("SideRightClose"));
+            var volume = floor.Find("昼の暗がり").GetComponent("Volume");
+            float Weight() => CampaignSaveTests.Field<float>(volume, "weight");
+            float deadline = CampaignSaveTests.Field<float>(machine, "daylightDeadline");
+            if (grace)
+                yield return Until(() => EncounterState() == "Grace" && Weight() > .72f, "late grace");
+            else
+                yield return Until(() => Time.time >= deadline - .8f, "last second of diagnosis", 34f);
+            Assert.That(Weight(), Is.InRange(.7f, .99f));
+            Assert.That(((Component)CampaignSaveTests.Get(Find("InteractionRaycaster"), "CurrentTarget")).name,
+                Is.EqualTo("SideRightClose"));
+            Press(mouse.leftButton, queueEventOnly: true);
+            Release(mouse.leftButton, queueEventOnly: true);
+            yield return Until(DoorMoving, "accepted close begins");
+            yield return Aim(new Vector3(0f, camera.transform.position.y, .10f));
+            yield return Until(() => EncounterState() == "Resolve", "closed cabin survives");
+            Assert.That(DoorMoving() || DoorOpen(), Is.False);
+            if (!grace)
+            {
+                Assert.That(Time.time, Is.GreaterThan(deadline), "closing finished after the 801 deadline");
+                DaylightCaptureFrame?.Invoke("24-daylight-late-close");
+            }
+            float atClose = Weight();
+            float skyAtClose = sky.GetFloat("_Strength");
+            Assert.That(atClose, Is.InRange(.65f, .99f));
+            yield return new WaitForSeconds(.22f);
+            Assert.That(Weight(), Is.Positive.And.LessThan(atClose), "the cabin filter fades away");
+            Assert.That(sky.GetFloat("_Strength"), Is.EqualTo(skyAtClose).Within(.0001f), "the exterior stays dark");
+            yield return new WaitForSeconds(.35f);
+            Assert.That(Weight(), Is.Zero);
+            yield return new WaitForSeconds(1.43f);
+            if (!grace) DaylightCaptureFrame?.Invoke("25-daylight-late-close-2s");
+            Assert.That(Weight(), Is.Zero);
+            yield return WaitState("Arrived");
+            Assert.That(DisplayedFloor(), Is.EqualTo(8));
+        }
+
+        [UnityTest]
+        public IEnumerator Blackout_RecoveryRestoresFixturesCoversLightmapsAndVolumes()
+        {
+            yield return LoadSavedNight(4);
+            var floor = fixtureScene.GetRootGameObjects().Single(g => g.name == "HomeCorridor");
+            var lamps = floor.GetComponentsInChildren<Light>(true)
+                .Where(l => l.name.StartsWith("FixtureLight", StringComparison.Ordinal) || l.name == "Reflected fluorescent light").ToArray();
+            var covers = floor.GetComponentsInChildren<MeshRenderer>(true)
+                .Where(r => r.name.StartsWith("LampDiffuser", StringComparison.Ordinal) || r.name == "Diffuser" && r.transform.parent.name == "HallLamp").ToArray();
+            var block = new MaterialPropertyBlock();
+            Color Surface(Renderer r, string property)
+            {
+                r.GetPropertyBlock(block);
+                return block.HasColor(property) ? block.GetColor(property) : r.sharedMaterial.GetColor(property);
+            }
+            var lampState = lamps.Select(l => (l.enabled, l.intensity)).ToArray();
+            var coverState = covers.Select(r => (Surface(r, "_BaseColor"), Surface(r, "_EmissionColor"))).ToArray();
+            var maps = LightmapSettings.lightmaps.Select(m => m.lightmapColor).ToArray();
+            var receivers = floor.GetComponentsInChildren<Renderer>(true).Where(r => r.lightmapIndex >= 0 && r.lightmapIndex < maps.Length).ToArray();
+            var assignments = receivers.Select(r => (r.lightmapIndex, r.lightmapScaleOffset)).ToArray();
+            var volumes = fixtureScene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Component>(true))
+                .Where(c => c != null && c.GetType().FullName == "UnityEngine.Rendering.Volume").ToArray();
+            var weights = volumes.Select(v => CampaignSaveTests.Field<float>(v, "weight")).ToArray();
+            Assert.That(lamps.Length, Is.GreaterThanOrEqualTo(3));
+            Assert.That(covers.Length, Is.GreaterThanOrEqualTo(3));
+            Assert.That(receivers, Is.Not.Empty);
+            Assert.That(volumes, Is.Not.Empty);
+            yield return BoardSelectedLure("lure_blackout");
+            yield return WalkTo(new Vector3(0, .95f, -5.65f), true);
+            yield return Until(() => EncounterState() == "Grace", "blackout is fully revealed");
+            Assert.That(lamps.All(l => !l.enabled && l.intensity == 0), Is.True);
+            Assert.That(covers.All(r => Surface(r, "_EmissionColor").maxColorComponent == 0), Is.True);
+            Assert.That(receivers.All(r => r.lightmapIndex == maps.Length), Is.True);
+            yield return WalkTo(CabinStandingPoint, true);
+            yield return ClickAt(Control("SideRightClose"));
+            yield return WaitState("Arrived");
+            Assert.That(lamps.Select(l => (l.enabled, l.intensity)), Is.EqualTo(lampState));
+            Assert.That(covers.Select(r => (Surface(r, "_BaseColor"), Surface(r, "_EmissionColor"))), Is.EqualTo(coverState));
+            Assert.That(receivers.Select(r => (r.lightmapIndex, r.lightmapScaleOffset)), Is.EqualTo(assignments));
+            Assert.That(LightmapSettings.lightmaps.Select(m => m.lightmapColor), Is.EqualTo(maps));
+            Assert.That(volumes.Select(v => CampaignSaveTests.Field<float>(v, "weight")), Is.EqualTo(weights));
+            var filter = floor.transform.Find("昼の暗がり");
+            if (filter != null) Assert.That(CampaignSaveTests.Field<float>(filter.GetComponent("Volume"), "weight"), Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator Snow_Fatal805TurnsToWhite()
+        {
+            yield return BoardForDebugLure("lure_snow");
+            yield return WalkTo(new Vector3(0, .95f, -10.7f), true);
+            yield return ClickAt(Control("HomeDoor") + Vector3.right * .2f);
+            var run = Find("RunManager");
+            var presentation = Find("LureCorridorPresentation");
+            var door = CampaignSaveTests.Field<Renderer>(presentation, "showcaseHomeVoid");
+            yield return Until(() => CampaignSaveTests.Field<float>(presentation, "homeDoorAngle") > 87.95f, "snow door opens");
+            Assert.That(door.isVisible, Is.True);
+            var opening = door.bounds.center;
+            opening.y = CampaignSaveTests.Field<GameObject>(presentation, "showcaseHomeFacade").transform.position.y + 1.45f;
+            Assert.That(Vector3.Angle(camera.transform.forward, opening - camera.transform.position), Is.LessThan(1f));
+            yield return Until(() => (bool)CampaignSaveTests.Get(run, "Restarting"), "snow 805 starts the white fade");
+            Assert.That(CampaignSaveTests.Get(Find("BeatStateMachine"), "DeathFadeColor"), Is.EqualTo(Color.white));
+        }
+
+        [UnityTest]
+        public IEnumerator Snow_GraceExpiryAndDeathFadeTiming()
+        {
+            yield return BoardForDebugLure("lure_snow");
+            yield return WalkTo(new Vector3(0, .95f, -5.65f), true);
+            var run = Find("RunManager");
+            yield return Until(() => (bool)CampaignSaveTests.Get(run, "Restarting"), "snow grace expires");
+            var fade = CampaignSaveTests.Field<Image>(run, "blackFadeImage");
+            Assert.That(fade.color.r, Is.EqualTo(1f));
+            Assert.That(CampaignSaveTests.Field<float>(run, "deathFadeOutSeconds"), Is.EqualTo(1.125f));
+            Assert.That(CampaignSaveTests.Field<float>(run, "deathBlackHoldSeconds"), Is.EqualTo(.75f));
+            Assert.That(CampaignSaveTests.Field<float>(run, "deathFadeInSeconds"), Is.EqualTo(1.125f));
+        }
+
         private IEnumerator BoardForDebugLure(string variant)
         {
             yield return LoadSavedNight(4);
+            yield return BoardSelectedLure(variant);
+        }
+
+        private IEnumerator BoardSelectedLure(string variant)
+        {
             var beat = AssetDatabase.LoadMainAssetAtPath("Assets/Data/" + variant + ".asset");
             Assert.That(beat, Is.Not.Null);
             CampaignSaveTests.Call(Find("HomecomingCampaign"), "ConfigureAnomalyDebug", beat, 4);
@@ -366,13 +553,15 @@ namespace GraduationProject.Tests
                 yield return Until(Restarting, "showcase grace expires after crossing 802");
                 var intensitiesAtDeath = lamps.Select(l => l.intensity).ToArray();
                 var exterior = skyline.sharedMaterial;
-                float escalationAtDeath = exterior.GetFloat("_Escalation");
-                Assert.That(escalationAtDeath, Is.Positive);
+                string skyProperty = variant == "lure_daylight" ? "_Strength" : "_Escalation";
+                float escalationAtDeath = exterior.GetFloat(skyProperty);
+                if (variant == "lure_daylight") Assert.That(escalationAtDeath, Is.Zero);
+                else Assert.That(escalationAtDeath, Is.Positive);
                 yield return Until(() =>
                 {
                     AssertShowcaseLighting();
                     Assert.That(skyline.sharedMaterial, Is.SameAs(exterior));
-                    Assert.That(exterior.GetFloat("_Escalation"), Is.EqualTo(escalationAtDeath));
+                    Assert.That(exterior.GetFloat(skyProperty), Is.EqualTo(escalationAtDeath));
                     Assert.That(lamps.Select(l => l.intensity), Is.EqualTo(intensitiesAtDeath));
                     return fade.color.a >= .999f;
                 }, "the escalated showcase is held until the death fade is opaque", 4f);

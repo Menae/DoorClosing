@@ -156,6 +156,7 @@ namespace GraduationProject.EditorTools
                 var prefab=PrefabUtility.SaveAsPrefabAsset(root,PrefabPath);
                 var definition=UnityEngine.Object.Instantiate(source); definition.name="lure_wet";
                 var ds=new SerializedObject(definition); ds.FindProperty("debugLabel").stringValue="Lure - Wet Corridor";
+                ds.FindProperty("fatalGraceTimeout").boolValue = false;
                 ds.FindProperty("anomalyPrefab").objectReferenceValue=prefab; ds.FindProperty("presentationLocalPosition").vector3Value=Vector3.zero;
                 ds.FindProperty("presentationLocalScale").vector3Value=Vector3.one; ds.ApplyModifiedPropertiesWithoutUndo();
                 AssetDatabase.CreateAsset(definition,DefinitionPath); AssetDatabase.SaveAssets(); Selection.activeObject=definition;

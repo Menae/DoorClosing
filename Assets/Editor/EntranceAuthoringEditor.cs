@@ -6,13 +6,15 @@ public sealed class EntranceAuthoringEditor : Editor
 {
     public override void OnInspectorGUI()
     {
-        EditorGUILayout.HelpBox("操作盤に触れると操作音が鳴り、自動扉が開きます。805の郵便受けは任意で開けられます。", MessageType.Info);
+        EditorGUILayout.HelpBox("805の郵便受けを開けると操作盤で自動扉を開けられます。", MessageType.Info);
         serializedObject.Update();
         EditorGUILayout.PropertyField(serializedObject.FindProperty("doorSeconds"), new GUIContent("自動扉の開く時間（秒）"));
         EditorGUILayout.PropertyField(serializedObject.FindProperty("doorTravel"), new GUIContent("片側の移動量（m）"));
         EditorGUILayout.PropertyField(serializedObject.FindProperty("keyVolume"), new GUIContent("キー操作音量"));
         EditorGUILayout.PropertyField(serializedObject.FindProperty("doorVolume"), new GUIContent("自動扉の動作音量"));
         EditorGUILayout.PropertyField(serializedObject.FindProperty("exhibitionDoorVolume"), new GUIContent("展示時の自動扉の音量"));
+        EditorGUILayout.PropertyField(serializedObject.FindProperty("rejectedSound"));
+        EditorGUILayout.PropertyField(serializedObject.FindProperty("rejectedVolume"), new GUIContent("拒否音量"));
         EditorGUILayout.PropertyField(serializedObject.FindProperty("keySound"));
         EditorGUILayout.PropertyField(serializedObject.FindProperty("doorSound"));
         EditorGUILayout.PropertyField(serializedObject.FindProperty("mailboxSound"));
