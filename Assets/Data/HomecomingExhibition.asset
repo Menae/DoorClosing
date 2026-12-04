@@ -15,25 +15,25 @@ MonoBehaviour:
   encountersPerNight: 000000000100000002000000
   candidates:
   - encounter: {fileID: 11400000, guid: 6e8804ab3cd79ee4da937e71702faf82, type: 2}
-    weight: 5
+    weight: 1
     subtle: 0
   - encounter: {fileID: 11400000, guid: 2d46cb8c659ad26488e74bdafa7673f9, type: 2}
-    weight: 5
+    weight: 1
     subtle: 0
   - encounter: {fileID: 11400000, guid: 6f6561d73972723469f33f8d537fb2e6, type: 2}
-    weight: 5
+    weight: 1
     subtle: 0
   - encounter: {fileID: 11400000, guid: 1eb3cb02e9383044e92306ea5e520dd3, type: 2}
-    weight: 3
+    weight: 1
     subtle: 0
   - encounter: {fileID: 11400000, guid: 4318b362968d0544cb9501605e44d4cc, type: 2}
-    weight: 3
+    weight: 1
     subtle: 0
   - encounter: {fileID: 11400000, guid: 122f39681ebea5d469d634d0e39e016b, type: 2}
-    weight: 3
+    weight: 1
     subtle: 0
   - encounter: {fileID: 11400000, guid: 9c82bd220abc06046a8ae45d1e9a8f2d, type: 2}
-    weight: 3
+    weight: 1
     subtle: 0
   - encounter: {fileID: 11400000, guid: 445dffe295095cd42b97447201707aac, type: 2}
     weight: 1
