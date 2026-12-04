@@ -10,7 +10,7 @@ public sealed partial class DemoSession
     private static readonly (string asset, string label)[] PreviewChoices =
     {
         ("lure_blackout", "夜景がない"), ("lure_daylight", "昼"), ("lure_snow", "雪"),
-        ("hijack", "暴走"), ("hijack2", "暴走2"), ("other_home_5", "別階の自宅5階"),
+        ("hijack", "暴走"), ("hijack_space", "天井"), ("other_home_5", "別階の自宅5階"),
         ("other_home_3", "別階の自宅3階"), ("lure", "柱"), ("lure_wet", "濡れた廊下")
     };
 

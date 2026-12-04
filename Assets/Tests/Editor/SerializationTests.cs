@@ -76,9 +76,10 @@ namespace GraduationProject.Tests.Editor
             var config = AssetDatabase.LoadMainAssetAtPath("Assets/Data/HomecomingExhibition.asset");
             Assert.That(config, Is.Not.Null);
             var draw = config.GetType().GetMethod("Draw");
-            var supported = new[] { "lure_blackout", "lure_daylight", "lure_snow", "hijack", "hijack2",
+            var supported = new[] { "lure_blackout", "lure_daylight", "lure_snow", "hijack", "hijack_space",
                 "other_home_5", "other_home_3", "lure", "lure_wet" };
             var observed = new HashSet<string>();
+            bool sawRunawayAndCeiling = false;
             var random = new System.Random(604);
             for (int i = 0; i < 1024; i++)
             {
@@ -88,7 +89,7 @@ namespace GraduationProject.Tests.Editor
                 Assert.That(names, Is.Unique);
                 Assert.That(names.All(supported.Contains), Is.True);
                 Assert.That(names.Count(name => name == "lure" || name == "lure_wet"), Is.LessThanOrEqualTo(1));
-                Assert.That(names.Count(name => name is "hijack" or "hijack2"), Is.LessThanOrEqualTo(1));
+                sawRunawayAndCeiling |= names.Contains("hijack") && names.Contains("hijack_space");
                 AssertRecoveryLandings(plan[2]);
                 var families = names.Select(name => name.Split('_')[0]).ToArray();
                 Assert.That(families[1], Is.Not.EqualTo(families[0]));
@@ -96,6 +97,7 @@ namespace GraduationProject.Tests.Editor
                 observed.UnionWith(names);
             }
             Assert.That(observed, Is.EquivalentTo(supported));
+            Assert.That(sawRunawayAndCeiling, Is.True, "Runaway and ceiling can appear in the same playthrough.");
         }
 
         [Test]
