@@ -221,6 +221,17 @@ public class NormalJourneyController : MonoBehaviour
 
         if (State == JourneyState.Arrived)
         {
+#if UNITY_EDITOR
+            // Night zero normally reopens at home. A reserved ride can depart from here.
+            if (!routeThroughEncounterRun && action == PlayerAction.PressClose && IsBodyInside &&
+                campaign?.PreviewSelection != null && campaign.Exhibition != null)
+            {
+                button?.PlayAcceptedClick();
+                elevator.LightCloseButton(button);
+                StartCoroutine(DepartFromHome());
+                return;
+            }
+#endif
             var response = ResponseEvaluator.Decide(FullStory && routeThroughEncounterRun ?
                 ResponseEvaluator.Situation.Home : ResponseEvaluator.Situation.ZeroHome, action);
             if (response is ResponseEvaluator.Response.KeepOpen or ResponseEvaluator.Response.RetryArrival or
@@ -338,6 +349,9 @@ public class NormalJourneyController : MonoBehaviour
 
     internal void PrepareRecoveryLanding()
     {
+#if UNITY_EDITOR
+        campaign?.PreparePreviewRide(true);
+#endif
         var next = campaign?.NextEncounter;
         if (next != null && !next.CanOpenAtRecoveredLanding) return;
         PrepareEncounterEnvironment();
@@ -349,6 +363,9 @@ public class NormalJourneyController : MonoBehaviour
     internal void BeginFollowingRide(bool atRecoveredLanding = false, bool arrivalAlreadyAnnounced = false)
     {
         enabled = true;
+#if UNITY_EDITOR
+        campaign.PreparePreviewRide(atRecoveredLanding);
+#endif
         campaign.BeginRide();
         var next = campaign.NextEncounter;
         if (atRecoveredLanding && (next == null || next.CanOpenAtRecoveredLanding))
@@ -397,7 +414,11 @@ public class NormalJourneyController : MonoBehaviour
     {
         // Swap while doors are closed. False arrivals must be comparable with the real eighth floor.
         // Keep homePresented false: only completing the encounter run permits home-door completion.
-        if (!routeThroughEncounterRun) return;
+        if (!routeThroughEncounterRun
+#if UNITY_EDITOR
+            && campaign?.PreviewEncounterOnRide != true
+#endif
+        ) return;
         if (entranceHall != null) entranceHall.SetActive(false);
         if (homeCorridor != null) homeCorridor.SetActive(true);
     }
@@ -467,6 +488,9 @@ public class NormalJourneyController : MonoBehaviour
         if (FullStory)
         {
             if (campaign.Exhibition == null || campaign.Attempt == 0) campaign.StartAttempt();
+#if UNITY_EDITOR
+            campaign.PreparePreviewRide(false);
+#endif
             campaign.BeginRide();
             if (departureEncounter)
             {

@@ -125,6 +125,62 @@ public sealed class HomecomingCampaign : MonoBehaviour
 #if UNITY_EDITOR
     private BeatDefinition debugAnomaly;
 
+    internal BeatDefinition PreviewSelection { get; set; }
+    private BeatDefinition previewAssigned, previewPrevious;
+    private bool previewRideLocked;
+    internal bool PreviewEncounterOnRide => previewAssigned != null || previewPrevious != null;
+
+    // A recovery landing is prepared while the previous hijack still owns the car.
+    // Lock its destination at the same point as its scenery, including a normal arrival.
+    internal void PreparePreviewRide(bool recovered)
+    {
+        if (Exhibition == null || previewRideLocked) return;
+        previewRideLocked = true;
+        if (PreviewSelection == null) return;
+        var plan = upcoming.ToArray();
+        if (PreviewConflict(recovered, plan.Length > 1 ? plan[1] : null) != null) return;
+        if (plan.Length == 0) HomeRide = CurrentRide + 2;
+        upcoming.Clear();
+        previewAssigned = PreviewSelection;
+        PreviewSelection = null;
+        upcoming.Enqueue(previewAssigned);
+        for (int i = 1; i < plan.Length; i++) upcoming.Enqueue(plan[i]);
+    }
+
+    private string PreviewConflict(bool recovered, BeatDefinition following)
+    {
+        if (recovered && !PreviewSelection.CanOpenAtRecoveredLanding)
+            return "暴走の復帰先には出せないため、次に出せる乗車まで保留";
+        if (!BeatDefinition.CanFollow(PreviewSelection, following))
+            return "後続の怪異が8階から始められないため、次に出せる乗車まで保留";
+        return null;
+    }
+
+    internal List<BeatDefinition> PreviewSchedule(out string note)
+    {
+        var plan = new List<BeatDefinition>(upcoming);
+        note = previewRideLocked ? "準備中の行き先は確定済み" : null;
+        if (PreviewSelection == null) return plan;
+        bool alreadyReturning = previewRideLocked && plan.Count == 0;
+        int index = previewRideLocked && plan.Count > 0 ? 1 : 0;
+        bool recovered = previewRideLocked ? plan.Count > 0 && plan[0].RecoversAtEight :
+            previewPrevious != null && previewPrevious.RecoversAtEight;
+        for (; index <= plan.Count; index++)
+        {
+            string conflict = PreviewConflict(recovered, index + 1 < plan.Count ? plan[index + 1] : null);
+            if (conflict == null)
+            {
+                if (index == plan.Count) plan.Add(PreviewSelection);
+                else plan[index] = PreviewSelection;
+                break;
+            }
+            note = conflict;
+            if (index < plan.Count) recovered = plan[index].RecoversAtEight;
+        }
+        if (alreadyReturning) plan.Insert(0, null);
+        return plan;
+    }
+
     internal void ConfigureAnomalyDebug(BeatDefinition definition, int night)
     {
         debugAnomaly = definition;
@@ -476,6 +532,14 @@ public sealed class HomecomingCampaign : MonoBehaviour
 
     internal BeatDefinition TakeEncounter()
     {
+#if UNITY_EDITOR
+        if (Exhibition != null)
+        {
+            previewPrevious = NextEncounter;
+            previewRideLocked = false;
+            previewAssigned = null;
+        }
+#endif
         return upcoming.Count == 0 ? null : GetRunCopy(upcoming.Dequeue());
     }
 
@@ -583,6 +647,12 @@ public sealed class HomecomingCampaign : MonoBehaviour
 
     internal void ResetAttempt()
     {
+#if UNITY_EDITOR
+        // Death before the prepared encounter appears should keep the reservation.
+        PreviewSelection ??= previewAssigned;
+        previewAssigned = previewPrevious = null;
+        previewRideLocked = false;
+#endif
         foreach (var copy in copies.Values) if (copy != null) Destroy(copy);
         copies.Clear();
         upcoming.Clear();

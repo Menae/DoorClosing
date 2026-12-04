@@ -87,7 +87,7 @@ public class RunManager : MonoBehaviour
 #if UNITY_EDITOR
     private void Update()
     {
-        if (!enableDebugCommitKey || runClearInProgress || deathRestartInProgress || Keyboard.current == null)
+        if (!enableDebugCommitKey || DemoSession.PreviewPickerOpen || runClearInProgress || deathRestartInProgress || Keyboard.current == null)
         {
             return;
         }

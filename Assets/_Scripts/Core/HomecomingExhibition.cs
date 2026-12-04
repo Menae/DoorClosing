@@ -38,6 +38,9 @@ public sealed class HomecomingExhibition : ScriptableObject
 #if UNITY_EDITOR
     // Kept across a scene reload in preview, omitted from both shipping Players.
     internal const string PreviewKey = "GraduationProject.Exhibition.Preview";
+
+    internal BeatDefinition FindPreviewCandidate(string assetName) =>
+        Array.Find(candidates, entry => entry.encounter != null && entry.encounter.name == assetName)?.encounter;
 #endif
 
     internal static bool Enabled

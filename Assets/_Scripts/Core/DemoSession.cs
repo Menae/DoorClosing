@@ -111,6 +111,9 @@ public sealed partial class DemoSession : MonoBehaviour
     private void Update()
     {
         if (reloading) return;
+#if UNITY_EDITOR
+        if (TickPreviewPicker()) return;
+#endif
         TickFps();
         TickPersistence();
         if (run.LocksGameplayForDeath) return;
@@ -148,7 +151,7 @@ public sealed partial class DemoSession : MonoBehaviour
         if (VisualBenchmark.Active) return;
 #endif
 #if UNITY_EDITOR
-        if (IgnoreFocusForTests) return;
+        if (IgnoreFocusForTests || PreviewPickerOpen) return;
 #endif
         if (run.LocksGameplayForDeath) { pauseAfterHomeDoorDeath = true; return; }
         PauseForFocusLoss();
