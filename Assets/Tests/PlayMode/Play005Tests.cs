@@ -555,7 +555,7 @@ namespace GraduationProject.Tests
             finally { Application.logMessageReceived -= CountWarning; }
         }
 
-        [UnityTest] public IEnumerator Runaway_RemainsLitWhenStopped() => ObserveRunaway(false);
+        [UnityTest] public IEnumerator Runaway_EmergencyStopBlacksOutForTwoSecondsThenResumesLit() => ObserveRunaway(false);
         [UnityTest] public IEnumerator Runaway2_RemainsLitThroughGraceAndDiesInBlack() => ObserveRunaway(true);
         private IEnumerator ObserveRunaway(bool fail)
         {
@@ -572,8 +572,26 @@ namespace GraduationProject.Tests
             if (!fail) Play005Shot("09-runaway-moving.png");
             yield return ClickAt(Control(fail?"Intercom":"SideRightEmergency"));
             yield return Until(()=>EncounterState()==(fail?"Grace":"Resolve"),"reaches grace or brake");
-            if(!fail) Play005Shot("10-runaway-stopped.png");
             var fade=CampaignSaveTests.Field<Image>(Find("RunManager"),"blackFadeImage");
+            if (!fail)
+            {
+                var elevator = Find("ElevatorController");
+                yield return Until(() => !(bool)CampaignSaveTests.Get(elevator, "IsTravelling"), "the emergency brake stops the drive");
+                float brakeTime = CampaignSaveTests.Field<float>(elevator, "brakeShakeStarted");
+                Assert.That(lamp.enabled, Is.False, "the brake cuts cabin power immediately");
+                Play005Shot("10-runaway-stopped.png");
+                yield return Until(() =>
+                {
+                    bool moving = (bool)CampaignSaveTests.Get(elevator, "IsTravelling");
+                    Assert.That(lamp.enabled, Is.EqualTo(moving));
+                    Assert.That(CampaignSaveTests.Get(journey, "EmergencyBlackout"), Is.EqualTo(!moving));
+                    Assert.That(fade.gameObject.activeSelf, Is.False);
+                    return moving;
+                }, "the lights and panel return as the recovery ride starts", 3f);
+                float stoppedSeconds = Time.time - brakeTime;
+                Assert.That(stoppedSeconds, Is.InRange(2f - .01f, 2f + 3f * Time.maximumDeltaTime));
+                TestContext.WriteLine($"Brake blackout lasted {stoppedSeconds:F3} game seconds.");
+            }
             yield return Until(() =>
             {
                 Assert.That(lamp.enabled,Is.True);

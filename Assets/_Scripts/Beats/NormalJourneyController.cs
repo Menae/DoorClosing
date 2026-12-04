@@ -44,7 +44,8 @@ public class NormalJourneyController : MonoBehaviour
     private int travelStartFloor, travelEndFloor;
     private float stopRemaining;
     private bool specialEmergencyStop, emergencyBlackout, emergencyStopPenaltyPending;
-    internal bool EmergencyBlackout => emergencyBlackout;
+    private bool hijackBlackout;
+    internal bool EmergencyBlackout => emergencyBlackout || hijackBlackout;
     internal bool EmergencyStopSilent { get; private set; }
     private bool homePresented;
     private Vector3 nightStartPosition;
@@ -309,6 +310,8 @@ public class NormalJourneyController : MonoBehaviour
         panelFeedback?.SetBrakeBlackout(dark);
     }
 
+    internal void SetHijackBlackout(bool dark) => hijackBlackout = dark;
+
     internal void HideEighthLanding(bool hide)
     {
         if (shaft != null) shaft.HideEighthLanding = hide;
@@ -414,6 +417,8 @@ public class NormalJourneyController : MonoBehaviour
         emergencyStopPenaltyPending = false;
         SetEmergencyStopSilence(false);
         SetEmergencyBlackout(false);
+        SetHijackBlackout(false);
+        panelFeedback?.SetBrakeBlackout(false);
         HideEighthLanding(false);
         HideRecoveryLandings(false);
         encounterRun?.DiscardPreparedCampaignEncounter();

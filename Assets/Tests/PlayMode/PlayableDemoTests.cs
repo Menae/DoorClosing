@@ -1088,7 +1088,7 @@ namespace GraduationProject.Tests
    yield return Until(() => !(bool)CampaignSaveTests.Get(elevator, "IsTravelling"), "the brake stops the car");
    float stopped = Time.time;
    Assert.That(CampaignSaveTests.Get(elevator, "IsTravelling"), Is.False);
-   Assert.That(CampaignSaveTests.Get(journey, "EmergencyBlackout"), Is.False);
+   Assert.That(CampaignSaveTests.Get(journey, "EmergencyBlackout"), Is.True);
    Assert.That(CampaignSaveTests.Field<Image>(journey, "fade").gameObject.activeSelf, Is.False);
    if (!falseArrival && CaptureVisualsRequested)
    {
@@ -1097,9 +1097,10 @@ namespace GraduationProject.Tests
    }
    yield return Until(() =>
    {
-    Assert.That(lamp.enabled && Mathf.Abs(lamp.intensity - baseline) < .001f, Is.True);
-    return (bool)CampaignSaveTests.Get(elevator, "IsTravelling");
-   }, "the lit cabin starts the recovery approach");
+    bool moving = (bool)CampaignSaveTests.Get(elevator, "IsTravelling");
+    Assert.That(lamp.enabled, Is.EqualTo(moving));
+    return moving;
+   }, "the cabin lights return with the recovery approach");
    Assert.That(Time.time - stopped, Is.InRange(1.90f, 2.12f));
    Assert.That(lamp.intensity, Is.EqualTo(baseline).Within(.001f));
    Assert.That(CampaignSaveTests.Get(elevator, "IsTravelling"), Is.True);
@@ -1165,9 +1166,11 @@ namespace GraduationProject.Tests
    float stoppedAt = Time.time;
    yield return Until(() =>
    {
-    Assert.That(lamp.enabled && (reflected == null || reflected.enabled), Is.True);
-    return (bool)CampaignSaveTests.Get(car,"IsTravelling");
-   }, "lit cabin starts its recovery approach");
+    bool moving = (bool)CampaignSaveTests.Get(car,"IsTravelling");
+    Assert.That(lamp.enabled, Is.EqualTo(moving));
+    if (reflected != null) Assert.That(reflected.enabled, Is.EqualTo(moving));
+    return moving;
+   }, "cabin lights return with the recovery approach");
    Assert.That(Time.time - stoppedAt, Is.InRange(1.91f,2.10f));
    yield return Until(() => anomaly == null, "recovery reaches the eighth floor");
   }

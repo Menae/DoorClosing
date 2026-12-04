@@ -467,10 +467,14 @@ public partial class BeatStateMachine : MonoBehaviour
             yield break;
         }
 
-        const float stoppedSeconds = 2f;
+        const float blackoutSeconds = 2f;
         encounterJourney?.HideRecoveryLandings(true);
+        encounterJourney?.SetHijackBlackout(true);
+        panelFeedback?.SetBrakeBlackout(true);
         encounterJourney?.PrepareRecoveryLanding();
-        yield return WaitForSecondsFromDefinition(stoppedSeconds);
+        yield return WaitForSecondsFromDefinition(blackoutSeconds);
+        panelFeedback?.SetBrakeBlackout(false);
+        encounterJourney?.SetHijackBlackout(false);
 
         const float approachFloors = .55f;
         int arrivalFloor = def.DisplayFloor;
@@ -792,6 +796,7 @@ public partial class BeatStateMachine : MonoBehaviour
     private void CleanupCurrentAnomaly(bool afterLandingDeparture = false)
     {
         panelFeedback?.SetBrakeBlackout(false);
+        encounterJourney?.SetHijackBlackout(false);
         bool restoreOtherHome = otherHome != null && otherHome.Showing &&
             (preparedLureArrival == null || !preparedLureArrival.IsOtherHome);
         var anomaly = currentAnomaly;
