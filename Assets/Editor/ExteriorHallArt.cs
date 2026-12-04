@@ -128,17 +128,21 @@ namespace GraduationProject.EditorTools
             Box(mount, "LocatorPlate", new Vector3(0, 1.19f, -.008f),
                 new Vector3(.270f, .079f, .01f), m["DoorEnamel"]);
             Face(mount, "Locator", new Vector3(0, 1.19f, -.014f), .263f, .071f, m["FireSign"]);
-            var tank = Group(mount, "DryPowderExtinguisher", new Vector3(0, .02f, -.118f));
+            var tank = Group(mount, "DryPowderExtinguisher", new Vector3(0, 0, -.118f));
+            float cylinderWidth = Resources.GetBuiltinResource<Mesh>("Cylinder.fbx").bounds.size.x;
+            float sphereWidth = Resources.GetBuiltinResource<Mesh>("Sphere.fbx").bounds.size.x;
+            void Tube(string name, Vector3 bottom, Vector3 top, float diameter, Material finish) =>
+                Rod(tank, name, bottom, top, diameter / cylinderWidth, finish);
             Box(tank, "Cradle", new Vector3(0, .02f, 0), new Vector3(.205f, .040f, .195f), red);
-            Rod(tank, "Boot", new Vector3(0, .033f, 0), new Vector3(0, .066f, 0), .145f, m.Rubber);
-            Rod(tank, "Cylinder", new Vector3(0, .055f, 0), new Vector3(0, .335f, 0), .151f, red);
+            Tube("Boot", new Vector3(0, .033f, 0), new Vector3(0, .066f, 0), .145f, m.Rubber);
+            Tube("Cylinder", new Vector3(0, .055f, 0), new Vector3(0, .335f, 0), .151f, red);
             Shape(tank, "DrawnShoulder", "Sphere", new Vector3(0, .329f, 0),
-                new Vector3(.150f, .097f, .150f), Quaternion.identity, red);
-            Rod(tank, "Neck", new Vector3(0, .360f, 0), new Vector3(0, .389f, 0), .056f, red);
-            Rod(tank, "Valve", new Vector3(0, .382f, 0), new Vector3(0, .414f, 0), .041f, m.Steel);
+                new Vector3(.150f, .097f, .150f) / sphereWidth, Quaternion.identity, red);
+            Tube("Neck", new Vector3(0, .360f, 0), new Vector3(0, .389f, 0), .056f, red);
+            Tube("Valve", new Vector3(0, .382f, 0), new Vector3(0, .414f, 0), .041f, m.Steel);
             // The paper label is narrow enough to follow the front of the painted shell.
             Face(tank, "EquipmentLabel", new Vector3(0, .242f, -.0762f), .073f, .070f, m["TankLabel"]);
-            Rod(tank, "GaugeBezel", new Vector3(-.014f, .398f, -.010f),
+            Tube("GaugeBezel", new Vector3(-.014f, .398f, -.010f),
                 new Vector3(-.014f, .398f, -.047f), .034f, m.Steel);
             Face(tank, "GaugeDial", new Vector3(-.014f, .398f, -.0479f), .024f, .024f, m["PressureDial"]);
             var lever = Group(tank, "PressedHandles", new Vector3(0, .426f, 0));
@@ -146,16 +150,16 @@ namespace GraduationProject.EditorTools
                 new Vector3(.118f, .012f, .025f), Quaternion.Euler(0, 0, -8), m.Steel);
             Shape(lever, "Trigger", "Cube", new Vector3(.035f, .017f, 0),
                 new Vector3(.108f, .009f, .023f), Quaternion.Euler(0, 0, 9), red);
-            Rod(tank, "SafetyPin", new Vector3(0, .428f, -.021f), new Vector3(0, .428f, .021f), .006f, m.Pin);
+            Tube("SafetyPin", new Vector3(0, .428f, -.021f), new Vector3(0, .428f, .021f), .006f, m.Pin);
             Shape(tank, "PinTab", "Sphere", new Vector3(0, .429f, -.025f),
-                new Vector3(.021f, .016f, .007f), Quaternion.identity, m.Pin);
+                new Vector3(.021f, .016f, .007f) / sphereWidth, Quaternion.identity, m.Pin);
             var hose = new[] { new Vector3(-.016f,.402f,0), new Vector3(-.051f,.409f,.001f),
                 new Vector3(-.076f,.402f,0), new Vector3(-.091f,.380f,0),
                 new Vector3(-.096f,.329f,.001f), new Vector3(-.092f,.252f,.006f),
                 new Vector3(-.084f,.207f,.009f) };
             for (int i = 1; i < hose.Length; i++)
-                Rod(tank, "Hose" + i, hose[i - 1], hose[i], .012f, m.Rubber);
-            Rod(tank, "Nozzle", hose[hose.Length - 1], new Vector3(-.081f, .149f, .010f), .019f, m.Rubber);
+                Tube("Hose" + i, hose[i - 1], hose[i], .012f, m.Rubber);
+            Tube("Nozzle", hose[hose.Length - 1], new Vector3(-.081f, .149f, .010f), .019f, m.Rubber);
         }
 
         private static Transform Group(Transform parent, string name, Vector3 at, float yaw = 0)

@@ -9,7 +9,7 @@ public sealed class PillarBlockade : MonoBehaviour
     [SerializeField, Range(2, 6)] private int count = 4;
     [SerializeField, Min(0)] private float crushDelay = 1f;
     [SerializeField, AudioLabel("コンクリートの衝撃")] private AudioClip impact;
-    [SerializeField, Range(0, 1)] private float volume = .35f;
+    [SerializeField, Range(0, 1)] private float volume = .70f;
 
     private CharacterController passenger;
     private AudioSource speaker;
@@ -29,7 +29,7 @@ public sealed class PillarBlockade : MonoBehaviour
         speaker = new GameObject("柱の衝撃音").AddComponent<AudioSource>();
         speaker.transform.SetParent(transform, false);
         speaker.playOnAwake = false;
-        speaker.spatialBlend = .65f;
+        speaker.spatialBlend = .18f;
         speaker.minDistance = 2;
     }
 

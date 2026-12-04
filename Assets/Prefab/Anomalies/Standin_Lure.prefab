@@ -82,7 +82,7 @@ MonoBehaviour:
   count: 4
   crushDelay: 1
   impact: {fileID: 8300000, guid: 6d9234eeb41a20749b1cd61fc9c92224, type: 3}
-  volume: 0.35
+  volume: 0.7
 --- !u!1 &1158935321697248552
 GameObject:
   m_ObjectHideFlags: 0

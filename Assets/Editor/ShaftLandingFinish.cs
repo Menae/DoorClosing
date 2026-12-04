@@ -190,7 +190,7 @@ namespace GraduationProject.EditorTools
 
             Capsule(pot, new Vector3(.830f, .103f, -.142f), .101f, .201f);
             // The primitive cylinder is .151 m wide and .28 m tall. Its local Y scale is .14.
-            Capsule(cylinder, Vector3.zero, .50f, 2.52f);
+            Capsule(cylinder, Vector3.zero, cylinder.GetComponent<MeshFilter>().sharedMesh.bounds.extents.x, 2.52f);
             CollisionBox(cradle, Vector3.zero, Vector3.one);
         }
 
