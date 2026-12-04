@@ -6,7 +6,6 @@ public sealed partial class DemoSession
 {
     [SerializeField] private HomecomingTitle titleShot;
     private bool titleOpening;
-    private float titleFadeElapsed;
     private bool titleDoorsCycling;
     private double titleActivity;
     private CanvasGroup titleCard;
@@ -30,7 +29,6 @@ public sealed partial class DemoSession
         titleShot.BeginShot(view);
         ShowTitleMenu();
         titleOpening = true;
-        titleFadeElapsed = 0f;
         titleCard.interactable = false;
         titleCard.blocksRaycasts = false;
         SetTitleFade(0f);
@@ -61,10 +59,14 @@ public sealed partial class DemoSession
 
     private void TickTitleOpening()
     {
-        if (!titleShot.AdvanceShot()) return;
-        titleFadeElapsed += Mathf.Min(Time.unscaledDeltaTime, .1f);
-        SetTitleFade(Mathf.Clamp01(titleFadeElapsed / TitleFadeSeconds));
-        if (titleFadeElapsed >= TitleFadeSeconds) FinishTitleOpening();
+        if (titleShot.AdvanceShot())
+        {
+            FinishTitleOpening();
+            return;
+        }
+        float alpha = Mathf.Clamp01(titleShot.SecondsSinceClosingStarted / TitleFadeSeconds);
+        SetTitleFade(alpha);
+        if (alpha >= 1f && !titleCard.interactable) EnableTitleButtons();
     }
 
     private void FinishTitleOpening()

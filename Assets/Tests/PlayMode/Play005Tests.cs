@@ -4,6 +4,8 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 
@@ -23,6 +25,12 @@ namespace GraduationProject.Tests
             if (CaptureReview) CaptureGameView("fix-" + file, "artifacts/orchestra/PLAY-005/captures");
         }
 
+        private static void Fix3Shot(string file)
+        {
+            if (SessionState.GetBool("PLAY-005.Fix3Capture", false))
+                CaptureGameView("fix3-" + file + ".png", "artifacts/orchestra/PLAY-005/captures");
+        }
+
         [UnityTest] public IEnumerator Pillar_CabinCallStartsColumnsAndClosingSurvives() => CabinMistake(true);
         [UnityTest] public IEnumerator Pillar_CabinEmergencyStartsColumnsAndCrushesOnDeadline() => CabinMistake(false);
 
@@ -34,6 +42,7 @@ namespace GraduationProject.Tests
             var fade = CampaignSaveTests.Field<Image>(run, "blackFadeImage");
             int Count() => CampaignSaveTests.Field<int>(pillar, "placed");
             var deaths = CampaignSaveTests.Field<int>(Progress, "deaths");
+            if (escape) yield return WalkTo(new Vector3(-.26f, .95f, 2.84f));
             yield return ClickAt(Control(escape ? "Intercom" : "SideRightEmergency"));
             yield return Until(() => EncounterState() == "Grace", "the incorrect cabin input reveals the pillar");
             float first = CampaignSaveTests.Field<float>(pillar, "firstAt");
@@ -49,14 +58,25 @@ namespace GraduationProject.Tests
             {
                 ReviewShot("pillar-from-cabin.png");
                 yield return ClickAt(Control("SideRightClose"));
-                yield return Until(() => !DoorOpen() && !DoorMoving(), "shut the cabin before the crush");
-                yield return Until(() => pillar == null || Count() == 0, "pillars removed after escape");
+                yield return Aim(new Vector3(column.position.x, 1.52f, column.position.z));
+                yield return VerifyPillarsLeaveWindow(pillar, true);
                 yield return WaitState("Travelling");
                 Assert.That(CampaignSaveTests.Field<int>(Progress, "deaths"), Is.EqualTo(deaths));
                 yield break;
             }
-            yield return ClickAt(Control("Intercom"));
-            Assert.That(CampaignSaveTests.Field<float>(pillar, "firstAt"), Is.EqualTo(first));
+            var call = CampaignSaveTests.Field<AudioSource>(Find("CabinPowerPresentation"), "callAudio");
+            foreach (string control in new[] { "SideRightOpen", "SideRightEmergency", "Floor8", "Intercom" })
+            {
+                yield return ClickAt(Control(control));
+                var button = (Component)CampaignSaveTests.Get(Find("InteractionRaycaster"), "CurrentTarget");
+                Assert.That(button.name, Is.EqualTo(control));
+                var click = CampaignSaveTests.Field<AudioSource>(button, "feedbackAudio");
+                Assert.That(click != null && click.clip.name == "PanelClick" && click.isPlaying, Is.True);
+                Assert.That(call.isPlaying, Is.EqualTo(control == "Intercom"));
+                Assert.That(EncounterState(), Is.EqualTo("Grace"));
+                Assert.That(DoorOpen() && !DoorMoving(), Is.True);
+                Assert.That(CampaignSaveTests.Field<float>(pillar, "firstAt"), Is.EqualTo(first));
+            }
             yield return Until(() =>
             {
                 Assert.That(fade.gameObject.activeSelf, Is.False);
@@ -68,6 +88,27 @@ namespace GraduationProject.Tests
             Assert.That(Time.time - first, Is.InRange(10.99f,11.16f));
             yield return Until(() => State == "WaitingForCall" && !fade.gameObject.activeSelf, "retry from the hall");
             Assert.That(CampaignSaveTests.Field<int>(Progress, "deaths"), Is.EqualTo(deaths+1));
+        }
+
+        private IEnumerator VerifyPillarsLeaveWindow(Component pillar, bool capture)
+        {
+            yield return Until(() => !DoorOpen() && !DoorMoving() && !(bool)CampaignSaveTests.Get(pillar, "Running"),
+                "fully closing the cabin stops the clock");
+            var shaft = Find("ShaftWindowPresentation");
+            bool Visible() => (bool)CampaignSaveTests.Get(shaft, "LandingInView");
+            int count = CampaignSaveTests.Field<int>(pillar, "placed");
+            Assert.That(count, Is.Positive);
+            Assert.That(Visible(), Is.True);
+            if (capture) Fix3Shot("pillar-closed-window");
+            yield return Until(() =>
+            {
+                if (!Visible()) return true;
+                Assert.That(pillar != null && CampaignSaveTests.Field<int>(pillar, "placed") == count, Is.True);
+                Assert.That(pillar.transform.Find("帰り道の柱1").gameObject.activeInHierarchy, Is.True);
+                return false;
+            }, "columns remain until the landing leaves the windows");
+            yield return Until(() => pillar == null || CampaignSaveTests.Field<int>(pillar, "placed") == 0,
+                "deferred landing cleanup removes the columns");
         }
 
         [UnityTest] public IEnumerator Pillar_ThreeColumnsLeaveAWalkableLaneToTheCabin()
@@ -115,8 +156,7 @@ namespace GraduationProject.Tests
                 yield return WalkTo(new Vector3(.18f,.95f,-3f),true);
                 yield return WalkTo(CabinStandingPoint,true);
                 yield return ClickAt(Control("SideRightClose"));
-                yield return Until(() => !DoorMoving() && !DoorOpen(), "recovery closes the lift");
-                yield return Until(() => pillar == null || Count()==0, "columns cleared after recovery");
+                yield return VerifyPillarsLeaveWindow(pillar, false);
                 yield return WaitState("Travelling");
                 yield break;
             }
@@ -243,7 +283,7 @@ namespace GraduationProject.Tests
             yield return WalkTo(new Vector3(0, .95f, -10.55f), true);
             yield return Until(() => EncounterState() == "Grace", "wet floor grace");
             yield return ClickAt(Control("HomeDoor"));
-            yield return Until(() => CampaignSaveTests.Field<float>(set, "angle") >= 88f, "805 opens");
+            yield return Until(() => CampaignSaveTests.Field<float>(set, "angle") >= 170f, "805 opens");
             Assert.That(portal.enabled && portal.gameObject.activeInHierarchy, Is.True);
             Assert.That(portal.sharedMaterial.GetTexture("_HallFaces").name, Is.EqualTo("WetDoorHall"));
             var view = new MaterialPropertyBlock();
@@ -294,6 +334,142 @@ namespace GraduationProject.Tests
             Assert.That(hinge.GetComponentsInChildren<AudioSource>().Any(s => s.clip != null && s.clip.name == "LockedHandle" && s.isPlaying), Is.True);
             Assert.That(hinge.localRotation, Is.EqualTo(Quaternion.identity));
             yield return BoardFromHall();
+        }
+
+        [UnityTest] public IEnumerator Wet805_ClosestCenterClearsNearPlane() => WalkThroughCloseWetDoor(0);
+        [UnityTest] public IEnumerator Wet805_ClosestHingeClearsNearPlane() => WalkThroughCloseWetDoor(.40f);
+        [UnityTest] public IEnumerator Wet805_ClosestLatchClearsNearPlane() => WalkThroughCloseWetDoor(-.40f);
+
+        private IEnumerator WalkThroughCloseWetDoor(float side)
+        {
+            Time.maximumDeltaTime = .02f;
+            yield return BoardForDebugLure("lure_wet");
+            var set = Find("OtherHomePresentation");
+            var entrance = CampaignSaveTests.Field<GameObject>(set, "entrance").transform;
+            var leaf = CampaignSaveTests.Field<Transform>(set, "hinge").Find("MovingHomeDoor").GetComponent<BoxCollider>();
+            var portal = CampaignSaveTests.Field<Renderer>(set, "hallView");
+            var localBox = new Bounds(leaf.center, leaf.size);
+            yield return WalkTo(new Vector3(side, .95f, -10.75f), true);
+            yield return Aim(player.position - entrance.forward, true);
+            var closedDoor = Control("HomeDoor");
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+            yield return new WaitForSeconds(.75f);
+            var atWall = player.position;
+            yield return new WaitForSeconds(.15f);
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            yield return null;
+            Assert.That(Vector3.Distance(atWall, player.position), Is.LessThan(.01f), "walking is stopped by the closed door");
+            Assert.That(Mathf.Abs(player.position.x - side), Is.LessThan(.08f));
+            float depth = entrance.InverseTransformPoint(camera.transform.position).z;
+            Assert.That(depth, Is.InRange(.15f, .35f));
+            var target = new Vector3(Mathf.Clamp(player.position.x,-.38f,.38f), camera.transform.position.y, closedDoor.z);
+            yield return Aim(target);
+            Press(mouse.leftButton, queueEventOnly: true);
+            Release(mouse.leftButton, queueEventOnly: true);
+            yield return Until(() => portal.gameObject.activeInHierarchy, "the ray click opens wet 805");
+
+            var corners = new Vector3[4];
+            camera.CalculateFrustumCorners(new Rect(0,0,1,1), camera.nearClipPlane, Camera.MonoOrStereoscopicEye.Mono, corners);
+            float nearRadius = corners.Max(p => p.magnitude);
+            float clearance = float.PositiveInfinity;
+            int mostCovered = 0;
+            bool sawOpening = false;
+            bool viewPartlyClear = false;
+            yield return Until(() =>
+            {
+                if (!portal.gameObject.activeInHierarchy) return true;
+                Vector3 eye = camera.transform.position;
+                Vector3 closest = leaf.transform.TransformPoint(localBox.ClosestPoint(leaf.transform.InverseTransformPoint(eye)));
+                clearance = Mathf.Min(clearance, Vector3.Distance(eye, closest));
+                Assert.That(clearance, Is.GreaterThan(nearRadius), "the entire near plane stays clear of the leaf");
+                float angle = CampaignSaveTests.Field<float>(set, "angle");
+                if (!sawOpening && angle >= 55f)
+                {
+                    sawOpening = true;
+                    if (side > 0) Fix3Shot("wet805-hinge-opening");
+                }
+                int covered = 0;
+                for (int y=0; y<5; ++y)
+                    for (int x=0; x<5; ++x)
+                    {
+                        var ray = camera.ViewportPointToRay(new Vector3((x+.5f)/5f, (y+.5f)/5f));
+                        var local = new Ray(leaf.transform.InverseTransformPoint(ray.origin), leaf.transform.InverseTransformDirection(ray.direction));
+                        if (localBox.IntersectRay(local)) covered++;
+                    }
+                if (covered < 20) viewPartlyClear = true;
+                if (viewPartlyClear) Assert.That(covered, Is.LessThan(25), "the opening leaf never fills the screen again");
+                if (angle >= 75f)
+                {
+                    mostCovered = Mathf.Max(mostCovered, covered);
+                    Assert.That(covered, Is.LessThan(20), "the leaf leaves a visible opening");
+                }
+                return false;
+            }, "the camera walks through 805 without clipping the leaf");
+            Assert.That(sawOpening, Is.True);
+            TestContext.WriteLine($"At x={atWall.x:F3} m, z={depth:F3} m from threshold: minimum leaf distance {clearance:F3} m, near plane radius {nearRadius:F3} m, maximum coverage from 75 degrees {mostCovered}/25.");
+            yield return Until(() => !(bool)CampaignSaveTests.Get(Find("RunManager"), "LocksGameplayForDeath"), "hall control returns");
+        }
+
+        [UnityTest] public IEnumerator Wet805_MissingDoorReferenceFallsBackAndWarnsOnce()
+        {
+            yield return BoardForDebugLure("lure_wet");
+            var route = Find("DoorwayReturn");
+            var run = Find("RunManager");
+            var fade = CampaignSaveTests.Field<Image>(run, "blackFadeImage");
+            var foot = Find("ApartmentFootsteps");
+            int night = CampaignSaveTests.Field<int>(Progress,"night");
+            using (var refs = new SerializedObject(route))
+            {
+                foreach (string field in new[] { "threshold", "hallDoor", "hinge", "elevator", "player", "slam" })
+                {
+                    var reference = refs.FindProperty(field);
+                    var original = reference.objectReferenceValue;
+                    reference.objectReferenceValue = null;
+                    refs.ApplyModifiedPropertiesWithoutUndo();
+                    Assert.That(CampaignSaveTests.Get(route, "CanWalk"), Is.False, field);
+                    reference.objectReferenceValue = original;
+                    refs.ApplyModifiedPropertiesWithoutUndo();
+                }
+                refs.FindProperty("hinge").objectReferenceValue = null;
+                refs.ApplyModifiedPropertiesWithoutUndo();
+            }
+            const string warning = "[DoorwayReturn] 805の自動歩行の参照が不足しています。通常の暗転で夜を再開します。";
+            int warnings = 0;
+            void CountWarning(string message, string stack, LogType type)
+            {
+                if (type == LogType.Warning && message == warning) warnings++;
+            }
+            Application.logMessageReceived += CountWarning;
+            try
+            {
+                LogAssert.Expect(LogType.Warning, warning);
+                for (int attempt = 0; attempt < 2; ++attempt)
+                {
+                    if (attempt > 0) yield return BoardSelectedLure("lure_wet");
+                    int deaths = CampaignSaveTests.Field<int>(Progress,"deaths");
+                    yield return WalkTo(new Vector3(0,.95f,-10.55f),true);
+                    yield return Until(() => EncounterState() == "Grace", "wet door is ready");
+                    yield return ClickAt(Control("HomeDoor"));
+                    yield return Until(() =>
+                    {
+                        Assert.That(CampaignSaveTests.Get(foot, "GuidedWalk"), Is.False);
+                        return fade.gameObject.activeSelf;
+                    }, "missing reference takes the ordinary death path");
+                    Assert.That(fade.color.r + fade.color.g + fade.color.b, Is.Zero);
+                    yield return Until(() => fade.color.a >= .999f, "black hold");
+                    yield return Until(() => State == "WaitingForCall" && !fade.gameObject.activeSelf &&
+                        !(bool)CampaignSaveTests.Get(run, "LocksGameplayForDeath"), "control returns at the ordinary hall spawn");
+                    Assert.That(Vector3.Distance(player.position, CampaignSaveTests.Field<Vector3>(journey,"nightStartPosition")), Is.LessThan(.15f));
+                    Assert.That(CampaignSaveTests.Field<int>(Progress,"deaths"), Is.EqualTo(deaths+1));
+                    Assert.That(CampaignSaveTests.Field<int>(Progress,"night"), Is.EqualTo(night));
+                }
+                Assert.That(warnings, Is.EqualTo(1));
+                yield return Escape();
+                Assert.That(Flag("IsPaused"), Is.True);
+                yield return Ui("再開");
+                Assert.That(Flag("IsPaused"), Is.False);
+            }
+            finally { Application.logMessageReceived -= CountWarning; }
         }
 
         [UnityTest] public IEnumerator Runaway_RemainsLitWhenStopped() => ObserveRunaway(false);

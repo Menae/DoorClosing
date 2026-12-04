@@ -39,6 +39,7 @@ public partial class BeatStateMachine : MonoBehaviour
     private WireCreakHatch wireCreakHatch;
     private ShaftWindowPresentation shaft;
     private PillarBlockade pillar;
+    private bool warnedMissingDoorway;
     internal bool CrushDeath { get; private set; }
     internal DoorwayReturn ReturningThroughDoor { get; private set; }
     internal bool HomeDoorDeathActive { get; private set; }
@@ -135,9 +136,12 @@ public partial class BeatStateMachine : MonoBehaviour
     private void ApplyAction(PlayerAction action, int floorNumber, Interactable button)
     {
         if (HomeDoorDeathActive) return;
-        if (action == PlayerAction.TouchHomeDoor && pillar != null && pillar.Running)
+        if (pillar != null && pillar.Running && action != PlayerAction.PressClose)
         {
-            otherHome?.PlayResidentLock(button);
+            if (action == PlayerAction.TouchHomeDoor) otherHome?.PlayResidentLock(button);
+            if (action is PlayerAction.PressOpen or PlayerAction.PressEmergencyStop or PlayerAction.PressFloor or PlayerAction.PressCall)
+                button?.PlayAcceptedClick();
+            if (action == PlayerAction.PressCall) panelFeedback?.PlayCall();
             return;
         }
         if (action == PlayerAction.TouchHomeDoor && beatRoutine != null && currentAnomaly is LureAnomaly &&
@@ -171,8 +175,6 @@ public partial class BeatStateMachine : MonoBehaviour
         }
 
         button?.PlayAcceptedClick();
-        // Once the pillars begin, only a completed departure can beat the crush clock.
-        if (pillar != null && pillar.Running && action != PlayerAction.PressClose) return;
         pendingAction = new SubmittedAction(action, floorNumber);
         hasPendingAction = true;
         if (action == PlayerAction.PressClose) elevatorController?.LightCloseButton(button);
@@ -332,7 +334,7 @@ public partial class BeatStateMachine : MonoBehaviour
 
             if (recovered)
             {
-                pillar?.Clear();
+                pillar?.StopClock();
                 currentAnomaly?.OnGraceEnd(true);
                 yield return ResolveAndDepart(def, recoveryClosedLureDoors || currentAnomaly is WireCreakAnomaly);
                 GameEvents.RaiseBeatResolved(BeatOutcome.GraceRecovered);
@@ -638,12 +640,17 @@ public partial class BeatStateMachine : MonoBehaviour
     private IEnumerator PresentOtherHomeDeath()
     {
         HomeDoorDeathActive = true;
-        if (currentAnomaly is LureAnomaly { IsWet: true })
-        {
-            otherHome.PrepareWetDoor(campaign != null ? campaign.CurrentNight : 0);
-            ReturningThroughDoor = otherHome.GetComponent<DoorwayReturn>();
-        }
+        bool wet = currentAnomaly is LureAnomaly { IsWet: true };
+        if (wet) otherHome.PrepareWetDoor(campaign != null ? campaign.CurrentNight : 0);
         yield return otherHome.OpenFatalDoor(passenger != null ? passenger.GetComponent<PlayerLook>() : null);
+        if (!wet) yield break;
+        var route = otherHome.GetComponent<DoorwayReturn>();
+        if (route != null && route.CanWalk) ReturningThroughDoor = route;
+        else if (!warnedMissingDoorway)
+        {
+            warnedMissingDoorway = true;
+            Debug.LogWarning("[DoorwayReturn] 805の自動歩行の参照が不足しています。通常の暗転で夜を再開します。", this);
+        }
     }
 
     private IEnumerator TryCloseLureDoors(System.Action<bool> onComplete, float deadline = float.PositiveInfinity, bool forOverload = false)
@@ -778,13 +785,14 @@ public partial class BeatStateMachine : MonoBehaviour
             (preparedLureArrival == null || !preparedLureArrival.IsOtherHome);
         var anomaly = currentAnomaly;
         var instance = currentAnomalyInstance;
-        pillar?.Clear();
+        var landingPillar = pillar;
         pillar = null;
         currentAnomaly = null;
         currentAnomalyInstance = null;
 
         void RestorePresentation()
         {
+            if (landingPillar != null) landingPillar.Clear();
             if (restoreOtherHome && otherHome != null) otherHome.Restore();
             if (anomaly != null) anomaly.OnCleanup();
             if (instance != null) Destroy(instance);

@@ -133,16 +133,19 @@ public sealed class OtherHomePresentation : MonoBehaviour
         }
         if (!wetDoor && decay != null) decay.SetActive(true);
 
+        // Fold wet 805 against the inside wall; even a player pressed against its hinge is outside the swing.
+        float openAngle = wetDoor ? 170f : 88f;
+        float openingSeconds = FatalOpeningSeconds * openAngle / 88f;
         float startAngle = angle;
         float started = Time.time;
-        while (Time.time - started < FatalOpeningSeconds)
+        while (Time.time - started < openingSeconds)
         {
-            float progress = Mathf.SmoothStep(0f, 1f, (Time.time - started) / FatalOpeningSeconds);
-            SetDoorAngle(Mathf.Lerp(startAngle, 88f, progress));
+            float progress = Mathf.SmoothStep(0f, 1f, (Time.time - started) / openingSeconds);
+            SetDoorAngle(Mathf.Lerp(startAngle, openAngle, progress));
             turnView?.Invoke(progress);
             yield return null;
         }
-        SetDoorAngle(88f);
+        SetDoorAngle(openAngle);
         turnView?.Invoke(1f);
         yield return new WaitForSeconds(wetDoor ? hallViewSeconds : fatalViewSeconds);
     }
@@ -247,7 +250,7 @@ public sealed class OtherHomePresentation : MonoBehaviour
     private void SetDoorAngle(float degrees)
     {
         angle = degrees;
-        if (hinge != null) hinge.localRotation = Quaternion.Euler(0, wetDoor ? angle : -angle, 0);
+        if (hinge != null) hinge.localRotation = Quaternion.Euler(0, -angle, 0);
     }
 
     internal void Restore()

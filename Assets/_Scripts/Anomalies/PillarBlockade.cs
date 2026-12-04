@@ -105,6 +105,8 @@ public sealed class PillarBlockade : MonoBehaviour
         speaker.PlayOneShot(impact, Mathf.Min(1f, volume * 1.2f));
     }
 
+    internal void StopClock() => passenger = null;
+
     internal void Clear()
     {
         for (int i = 0; i < placed; i++)

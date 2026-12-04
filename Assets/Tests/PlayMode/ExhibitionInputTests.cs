@@ -46,6 +46,10 @@ namespace GraduationProject.Tests
                 yield return Until(() => TitleCard.alpha is > .2f and < 1f, "the returned title fades in", 12);
                 var leftVisual = CampaignSaveTests.Field<Transform>(TitleShot, "leftVisual");
                 var closedDoor = CampaignSaveTests.Field<Transform>(TitleShot, "leftDoor");
+                Assert.That(TitleOpening && !TitleCard.interactable, Is.True);
+                Assert.That(leftVisual.localPosition.x, Is.LessThan(closedDoor.localPosition.x),
+                    "the returned title fades in while the elevator doors are still closing");
+                yield return Until(() => !TitleOpening, "the returned title completes its door shot");
                 Assert.That(leftVisual.localPosition, Is.EqualTo(closedDoor.localPosition));
             }
             finally { ResetExhibitionFixture(); }

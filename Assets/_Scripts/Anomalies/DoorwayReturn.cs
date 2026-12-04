@@ -14,6 +14,9 @@ public sealed class DoorwayReturn : MonoBehaviour
     [SerializeField, Min(.2f)] private float speed = 1.15f;
     [SerializeField, Range(0, 1)] private float slamVolume = .36f;
 
+    internal bool CanWalk => threshold && hallDoor && hinge && elevator && slam && slam.clip &&
+        player && player.GetComponent<CharacterController>() && player.GetComponentInChildren<Camera>();
+
     internal IEnumerator WalkIntoDoor()
     {
         var foot = player.GetComponent<ApartmentFootsteps>();
