@@ -641,16 +641,27 @@ public partial class BeatStateMachine : MonoBehaviour
     {
         HomeDoorDeathActive = true;
         bool wet = currentAnomaly is LureAnomaly { IsWet: true };
-        if (wet) otherHome.PrepareWetDoor(campaign != null ? campaign.CurrentNight : 0);
+        DoorwayReturn route = null;
+        if (wet)
+        {
+            route = otherHome.GetComponent<DoorwayReturn>();
+            if (!CanReturnThroughDoor(route)) yield break;
+            yield return route.GiveDoorClearance();
+            otherHome.PrepareWetDoor(campaign != null ? campaign.CurrentNight : 0);
+        }
         yield return otherHome.OpenFatalDoor(passenger != null ? passenger.GetComponent<PlayerLook>() : null);
-        if (!wet) yield break;
-        var route = otherHome.GetComponent<DoorwayReturn>();
-        if (route != null && route.CanWalk) ReturningThroughDoor = route;
-        else if (!warnedMissingDoorway)
+        if (wet && CanReturnThroughDoor(route)) ReturningThroughDoor = route;
+    }
+
+    private bool CanReturnThroughDoor(DoorwayReturn route)
+    {
+        if (route != null && route.CanWalk) return true;
+        if (!warnedMissingDoorway)
         {
             warnedMissingDoorway = true;
             Debug.LogWarning("[DoorwayReturn] 805の自動歩行の参照が不足しています。通常の暗転で夜を再開します。", this);
         }
+        return false;
     }
 
     private IEnumerator TryCloseLureDoors(System.Action<bool> onComplete, float deadline = float.PositiveInfinity, bool forOverload = false)

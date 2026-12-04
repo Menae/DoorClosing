@@ -22,7 +22,7 @@ public sealed class PillarBlockade : MonoBehaviour
 
     internal void StartClosing(CharacterController player)
     {
-        if (Running || player == null) return;
+        if (Running || placed > 0 || player == null) return;
         passenger = player;
         firstAt = Time.time + firstDelay;
         columns = new Transform[count];

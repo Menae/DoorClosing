@@ -17,6 +17,24 @@ public sealed class DoorwayReturn : MonoBehaviour
     internal bool CanWalk => threshold && hallDoor && hinge && elevator && slam && slam.clip &&
         player && player.GetComponent<CharacterController>() && player.GetComponentInChildren<Camera>();
 
+    internal IEnumerator GiveDoorClearance()
+    {
+        var start = threshold.InverseTransformPoint(player.transform.position);
+        // Clear the 0.83 m swing and keep the following diagonal walk inside the doorway.
+        var target = new Vector3(Mathf.Clamp(start.x, -.23f, .23f), start.y, Mathf.Max(start.z, 1.08f));
+        if (start == target) yield break;
+        var foot = player.GetComponent<ApartmentFootsteps>();
+        if (foot != null) foot.GuidedWalk = true;
+        float duration = Vector3.Distance(start, target) / speed;
+        for (float t = 0; t < duration; t += Time.deltaTime)
+        {
+            player.transform.position = threshold.TransformPoint(Vector3.Lerp(start, target, Mathf.SmoothStep(0, 1, t / duration)));
+            yield return null;
+        }
+        player.transform.position = threshold.TransformPoint(target);
+        if (foot != null) foot.GuidedWalk = false;
+    }
+
     internal IEnumerator WalkIntoDoor()
     {
         var foot = player.GetComponent<ApartmentFootsteps>();

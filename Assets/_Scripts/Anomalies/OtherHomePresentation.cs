@@ -16,6 +16,7 @@ public sealed class OtherHomePresentation : MonoBehaviour
     [SerializeField, AudioLabel("住民の扉の鍵")] private AudioClip residentLock;
     private bool wetDoor;
     private bool genkanWasActive;
+    private Vector3 dryHingePosition, dryHingeScale;
     private const float WarningLeadDistance = .5f;
     [SerializeField] private GameObject[] closedFacade;
     [SerializeField] private GameObject entrance, umbrella;
@@ -81,6 +82,11 @@ public sealed class OtherHomePresentation : MonoBehaviour
         foreach (var part in closedFacade) part.SetActive(false);
         genkanWasActive = genkan.activeSelf;
         genkan.SetActive(false);
+        // The closed facade overlaps the jambs and sill. Fit the working leaf inside them.
+        dryHingePosition = hinge.localPosition;
+        dryHingeScale = hinge.localScale;
+        hinge.localPosition += new Vector3(-.027f, .028f, 0);
+        hinge.localScale = Vector3.Scale(dryHingeScale, new Vector3(.94f, .977f, 1));
         var properties = new MaterialPropertyBlock();
         properties.SetMatrix("_WorldToDoor", entrance.transform.worldToLocalMatrix);
         properties.SetFloat("_MailNight", night);
@@ -133,8 +139,8 @@ public sealed class OtherHomePresentation : MonoBehaviour
         }
         if (!wetDoor && decay != null) decay.SetActive(true);
 
-        // Fold wet 805 against the inside wall; even a player pressed against its hinge is outside the swing.
-        float openAngle = wetDoor ? 170f : 88f;
+        // Both open leaves are behind the crossing eye. Their planes are parallel (94° and -86°).
+        float openAngle = wetDoor ? 94f : 88f;
         float openingSeconds = FatalOpeningSeconds * openAngle / 88f;
         float startAngle = angle;
         float started = Time.time;
@@ -250,7 +256,7 @@ public sealed class OtherHomePresentation : MonoBehaviour
     private void SetDoorAngle(float degrees)
     {
         angle = degrees;
-        if (hinge != null) hinge.localRotation = Quaternion.Euler(0, -angle, 0);
+        if (hinge != null) hinge.localRotation = Quaternion.Euler(0, wetDoor ? angle : -angle, 0);
     }
 
     internal void Restore()
@@ -275,6 +281,8 @@ public sealed class OtherHomePresentation : MonoBehaviour
         if (decay != null) decay.SetActive(false);
         if (wetDoor)
         {
+            hinge.localPosition = dryHingePosition;
+            hinge.localScale = dryHingeScale;
             hallView.gameObject.SetActive(false);
             genkan.SetActive(genkanWasActive);
         }

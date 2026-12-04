@@ -31,6 +31,12 @@ namespace GraduationProject.Tests
                 CaptureGameView("fix3-" + file + ".png", "artifacts/orchestra/PLAY-005/captures");
         }
 
+        private static void Fix4Shot(string file)
+        {
+            if (SessionState.GetBool("PLAY-005.Fix4Capture", false))
+                CaptureGameView("fix4-" + file + ".png", "artifacts/orchestra/PLAY-005/captures");
+        }
+
         [UnityTest] public IEnumerator Pillar_CabinCallStartsColumnsAndClosingSurvives() => CabinMistake(true);
         [UnityTest] public IEnumerator Pillar_CabinEmergencyStartsColumnsAndCrushesOnDeadline() => CabinMistake(false);
 
@@ -99,6 +105,10 @@ namespace GraduationProject.Tests
             int count = CampaignSaveTests.Field<int>(pillar, "placed");
             Assert.That(count, Is.Positive);
             Assert.That(Visible(), Is.True);
+            var columns = CampaignSaveTests.Field<Transform[]>(pillar, "columns");
+            CampaignSaveTests.Call(pillar, "StartClosing", player.GetComponent<CharacterController>());
+            Assert.That(CampaignSaveTests.Get(pillar, "Running"), Is.False, "a stopped landing cannot restart before cleanup");
+            Assert.That(CampaignSaveTests.Field<Transform[]>(pillar, "columns"), Is.SameAs(columns));
             if (capture) Fix3Shot("pillar-closed-window");
             yield return Until(() =>
             {
@@ -276,6 +286,8 @@ namespace GraduationProject.Tests
             var decay = CampaignSaveTests.Field<GameObject>(set, "decay");
             var genkan = CampaignSaveTests.Field<GameObject>(set, "genkan");
             var portal = CampaignSaveTests.Field<Renderer>(set, "hallView");
+            var wetHinge = CampaignSaveTests.Field<Transform>(set, "hinge");
+            Vector3 originalScale = wetHinge.localScale, originalPosition = wetHinge.localPosition;
             var run = Find("RunManager");
             var fade = CampaignSaveTests.Field<Image>(run, "blackFadeImage");
             int deaths = CampaignSaveTests.Field<int>(Progress, "deaths");
@@ -283,7 +295,9 @@ namespace GraduationProject.Tests
             yield return WalkTo(new Vector3(0, .95f, -10.55f), true);
             yield return Until(() => EncounterState() == "Grace", "wet floor grace");
             yield return ClickAt(Control("HomeDoor"));
-            yield return Until(() => CampaignSaveTests.Field<float>(set, "angle") >= 170f, "805 opens");
+            yield return Until(() => CampaignSaveTests.Field<float>(set, "angle") >= 94f, "805 opens");
+            var wetLeaf = wetHinge.Find("MovingHomeDoor").GetComponent<Renderer>();
+            Vector3 wetNormal = threshold.InverseTransformDirection(wetLeaf.transform.forward);
             Assert.That(portal.enabled && portal.gameObject.activeInHierarchy, Is.True);
             Assert.That(portal.sharedMaterial.GetTexture("_HallFaces").name, Is.EqualTo("WetDoorHall"));
             var view = new MaterialPropertyBlock();
@@ -304,6 +318,9 @@ namespace GraduationProject.Tests
                 if (!approached && eye.z < .045f)
                 {
                     approached = true;
+                    Assert.That(GeometryUtility.TestPlanesAABB(GeometryUtility.CalculateFrustumPlanes(camera), wetLeaf.bounds), Is.False,
+                        "the open 805 leaf has passed out of view before the threshold");
+                    Fix4Shot("wet805-before-cross");
                     Fix2Shot("wet805-before-cross");
                 }
                 mapped = hall.TransformPoint(eye);
@@ -317,6 +334,11 @@ namespace GraduationProject.Tests
             Assert.That(Quaternion.Angle(camera.transform.rotation, rotation), Is.LessThan(1f));
             Assert.That(State, Is.EqualTo("WaitingForCall"));
             Assert.That(Quaternion.Angle(hinge.localRotation, Quaternion.identity), Is.GreaterThan(80));
+            var hallLeaf = hinge.Find("SteelLeaf");
+            Assert.That(Mathf.Abs(Vector3.Dot(wetNormal, hall.InverseTransformDirection(hallLeaf.forward))), Is.GreaterThan(.999f),
+                "open leaf planes match across the threshold");
+            Assert.That(GeometryUtility.TestPlanesAABB(GeometryUtility.CalculateFrustumPlanes(camera),
+                hallLeaf.GetComponent<Renderer>().bounds), Is.False, "the hall leaf also starts outside the crossing view");
             Assert.That(fade.gameObject.activeSelf, Is.False);
             Fix2Shot("wet805-across");
             yield return Until(() =>
@@ -325,6 +347,8 @@ namespace GraduationProject.Tests
                 return !(bool)CampaignSaveTests.Get(run, "LocksGameplayForDeath");
             }, "regain control on the hall side");
             Fix2Shot("wet805-control");
+            Assert.That(wetHinge.localPosition, Is.EqualTo(originalPosition));
+            Assert.That(wetHinge.localScale, Is.EqualTo(originalScale));
             Assert.That(Vector3.Dot(player.position - hall.position, -hall.forward), Is.EqualTo(1.35f).Within(.08f));
             Assert.That(Vector3.Angle(player.forward, Vector3.ProjectOnPlane(elevator.position-player.position, Vector3.up)), Is.LessThan(1f));
             Assert.That(hinge.localRotation, Is.EqualTo(Quaternion.identity));
@@ -374,6 +398,7 @@ namespace GraduationProject.Tests
             float clearance = float.PositiveInfinity;
             int mostCovered = 0;
             bool sawOpening = false;
+            bool sawFullyOpen = false;
             bool viewPartlyClear = false;
             yield return Until(() =>
             {
@@ -383,6 +408,12 @@ namespace GraduationProject.Tests
                 clearance = Mathf.Min(clearance, Vector3.Distance(eye, closest));
                 Assert.That(clearance, Is.GreaterThan(nearRadius), "the entire near plane stays clear of the leaf");
                 float angle = CampaignSaveTests.Field<float>(set, "angle");
+                if (!sawFullyOpen && angle >= 94f)
+                {
+                    sawFullyOpen = true;
+                    Fix4Shot(side == 0 ? "wet805-open-center" : side > 0 ? "wet805-open-hinge" : "wet805-open-latch");
+                    AssertWetDoorSweepClearsStructure(entrance, leaf, angle);
+                }
                 if (!sawOpening && angle >= 55f)
                 {
                     sawOpening = true;
@@ -406,8 +437,60 @@ namespace GraduationProject.Tests
                 return false;
             }, "the camera walks through 805 without clipping the leaf");
             Assert.That(sawOpening, Is.True);
+            Assert.That(sawFullyOpen, Is.True);
             TestContext.WriteLine($"At x={atWall.x:F3} m, z={depth:F3} m from threshold: minimum leaf distance {clearance:F3} m, near plane radius {nearRadius:F3} m, maximum coverage from 75 degrees {mostCovered}/25.");
             yield return Until(() => !(bool)CampaignSaveTests.Get(Find("RunManager"), "LocksGameplayForDeath"), "hall control returns");
+        }
+
+        private static void AssertWetDoorSweepClearsStructure(Transform entrance, BoxCollider leaf, float openAngle)
+        {
+            var frame = entrance.Find("FrameFittingsAndMat").gameObject;
+            var frameCollider = frame.AddComponent<MeshCollider>();
+            var probe = new GameObject("805 sweep test").AddComponent<BoxCollider>();
+            probe.isTrigger = true;
+            try
+            {
+                frameCollider.sharedMesh = frame.GetComponent<MeshFilter>().sharedMesh;
+                var walkway = entrance.parent.Find("ExteriorWalkway");
+                var obstacles = new Collider[] { frameCollider, entrance.Find("Facade/WestPier").GetComponent<BoxCollider>(),
+                    entrance.Find("Facade/EastPier").GetComponent<BoxCollider>(), entrance.Find("Facade/Lintel").GetComponent<BoxCollider>(),
+                    walkway.Find("ApartmentWall").GetComponent<BoxCollider>(), walkway.Find("Parapet").GetComponent<BoxCollider>(),
+                    walkway.Find("Floor").GetComponent<BoxCollider>(), walkway.Find("SlabAbove").GetComponent<BoxCollider>() };
+                // Enclose the rendered slab, including the sweep between consecutive 0.2-degree samples.
+                // The farthest corner travels under 1.5 mm from its nearest sample.
+                var meshBounds = leaf.GetComponent<MeshFilter>().sharedMesh.bounds;
+                var scale = leaf.transform.lossyScale;
+                probe.transform.position = entrance.position + Vector3.up * 20;
+                probe.transform.localScale = scale;
+                probe.center = meshBounds.center;
+                probe.size = meshBounds.size + new Vector3(.004f / scale.x, .004f / scale.y, .004f / scale.z);
+                Physics.SyncTransforms();
+                var hinge = leaf.transform.parent;
+                Vector3 arm = leaf.transform.position - hinge.position;
+                Assert.That(entrance.InverseTransformPoint(leaf.transform.position).z, Is.GreaterThan(.35f), "the leaf swings into the corridor");
+                Assert.That(Physics.ComputePenetration(probe, entrance.TransformPoint(new Vector3(.45f, 1.02f, -.04f)), entrance.rotation,
+                    frameCollider, frame.transform.position, frame.transform.rotation, out _, out _), Is.True, "probe detects the actual jamb mesh");
+                int steps = Mathf.CeilToInt(openAngle / .2f);
+                for (int i = 0; i <= steps; i++)
+                {
+                    float angle = openAngle * i / steps;
+                    Quaternion delta = Quaternion.AngleAxis(angle - openAngle, entrance.up);
+                    Vector3 position = hinge.position + delta * arm;
+                    foreach (var obstacle in obstacles)
+                    {
+                        if (Physics.ComputePenetration(probe, position, delta * leaf.transform.rotation,
+                            obstacle, obstacle.transform.position, obstacle.transform.rotation, out _, out float distance))
+                            Assert.Fail($"805 leaf intersects {obstacle.name} by {distance:F4} m at {angle:F1} degrees");
+                    }
+                }
+                TestContext.WriteLine($"Wet 805 sweep: {steps + 1} poses, 2 mm clearance probe, {obstacles.Length} obstructions.");
+            }
+            finally
+            {
+                frameCollider.enabled = probe.enabled = false;
+                Object.Destroy(frameCollider);
+                Object.Destroy(probe.gameObject);
+            }
         }
 
         [UnityTest] public IEnumerator Wet805_MissingDoorReferenceFallsBackAndWarnsOnce()
