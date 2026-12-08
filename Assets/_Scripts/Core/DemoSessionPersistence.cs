@@ -7,6 +7,12 @@ using UnityEngine;
 public sealed partial class DemoSession
 {
     private CampaignSaveStore save;
+    private CampaignSaveStore SettingsStore =>
+#if HOMECOMING_SHARE
+        exhibitionStore;
+#else
+        save;
+#endif
     private bool runStarted, saveErrorShown;
     private double saveInterval;
 #if UNITY_EDITOR
@@ -15,6 +21,15 @@ public sealed partial class DemoSession
 #endif
     private void InitializePersistence()
     {
+#if HOMECOMING_SHARE
+        exhibitionStore = new CampaignSaveStore(Path.Combine(Application.persistentDataPath, "Settings"),
+            CampaignSaveStore.ProfileData.Defaults(fov), profileOnly: true);
+        if (exhibitionStore.Available)
+        {
+            ApplyVisitorSettings(exhibitionStore.Profile);
+            ApplyDisplaySettings(exhibitionStore.Profile);
+        }
+#else
         if (exhibition != null || campaign == null || !campaign.FullStory) return;
 #if UNITY_EDITOR
         string directory = TestSaveDirectory ?? Path.GetFullPath(Path.Combine(Application.dataPath, "../artifacts/editor-saves/Homecoming"));
@@ -27,6 +42,7 @@ public sealed partial class DemoSession
         ApplyVisitorSettings(profile);
         ApplyDisplaySettings(profile);
         run.PlayerDied += RecordDeath;
+#endif
     }
 
     private void TickPersistence()
@@ -49,22 +65,22 @@ public sealed partial class DemoSession
         }
     }
 
-    private void CaptureSettings()
+    private void CaptureSettings(CampaignSaveStore.ProfileData profile)
     {
-        var profile = save.Profile;
         profile.sensitivity = sensitivity; profile.inverted = inverted; profile.fov = fov;
-        profile.brightness = brightness; profile.volume = AudioListener.volume;
+        profile.brightness = brightness; profile.volume = SettingsVolume;
     }
     private void PersistSession()
     {
-        if (save == null || !save.Available) return;
-        CaptureSettings();
-        if (runStarted)
+        var store = SettingsStore;
+        if (store == null || !store.Available) return;
+        CaptureSettings(store.Profile);
+        if (save != null && runStarted)
         {
             save.Progress.night = campaign.CurrentNight;
             if (!save.SaveProgress()) return;
         }
-        save.SaveProfile();
+        store.SaveProfile();
     }
     private void ClosePersistence()
     {

@@ -11,14 +11,24 @@ public sealed partial class DemoSession
     [SerializeField] private EntranceAccessController exhibitionEntrance;
     [SerializeField] private Light exhibitionCallLight, exhibitionHomeLight;
     private HomecomingExhibition exhibition;
+    private bool BoothMode =>
+#if HOMECOMING_SHARE
+        false;
+#else
+        exhibition != null;
+#endif
     private CampaignSaveStore exhibitionStore;
     private CampaignSaveStore.ProfileData ownerProfile;
-    private float exhibitionVolume;
-    private double ownerHoldStarted = -1, ownerSaveAt = -1;
-    private TMP_Text ownerSaveWarning;
+    private double ownerSaveAt = -1;
+#if !HOMECOMING_SHARE
+    private double ownerHoldStarted = -1;
     private static bool ownerQuitRequested;
+#endif
+    private TMP_Text ownerSaveWarning;
     private bool visitorSettingsChanged;
+#if !HOMECOMING_SHARE
     private GameObject idleWarning;
+#endif
     private double lastActivity, clearStarted;
     private enum IntroductionHint { None, Call, Home }
     private IntroductionHint pendingHint, visibleHint;
@@ -34,20 +44,32 @@ public sealed partial class DemoSession
     internal static void ResetExhibitionSettingsForTests()
     {
         TestExhibitionSettingsDirectory = null;
+#if !HOMECOMING_SHARE
         ownerQuitRequested = false;
+#endif
     }
 #endif
 
-#if HOMECOMING_EXHIBITION && !UNITY_EDITOR
-    private const string QuitMarkerArgument = "-exhibition-quit-marker";
+#if (HOMECOMING_EXHIBITION || HOMECOMING_SHARE) && !UNITY_EDITOR
     private static readonly bool ExhibitionMuted = Array.IndexOf(Environment.GetCommandLineArgs(), "-mute") >= 0;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void ApplyStartupMute()
+    {
+        if (ExhibitionMuted) AudioListener.volume = 0f;
+    }
+#else
+    private const bool ExhibitionMuted = false;
+#endif
+
+#if HOMECOMING_EXHIBITION && !HOMECOMING_SHARE && !UNITY_EDITOR
+    private const string QuitMarkerArgument = "-exhibition-quit-marker";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void RegisterExhibitionQuitGuard()
     {
         Application.wantsToQuit += AllowExhibitionQuit;
         Application.quitting += WriteExhibitionQuitMarker;
-        if (ExhibitionMuted) AudioListener.volume = 0;
     }
 
     private static void WriteExhibitionQuitMarker()
@@ -65,10 +87,9 @@ public sealed partial class DemoSession
             Debug.LogWarning("[Exhibition] Could not notify the launcher: " + ex.Message);
         }
     }
-#else
-    private const bool ExhibitionMuted = false;
 #endif
 
+#if !HOMECOMING_SHARE
     private static bool AllowExhibitionQuit() => ownerQuitRequested;
 
     private void InitializeExhibitionSettings()
@@ -110,6 +131,7 @@ public sealed partial class DemoSession
         Button(W("menu.ShowSettings.11", "戻る"), CloseOwnerSettings);
         Button(W("exhibition.owner.quit", "終了"), ConfirmExhibitionQuit);
     }
+#endif
 
     private void ShowOwnerSaveWarning()
     {
@@ -127,6 +149,7 @@ public sealed partial class DemoSession
         ShowOwnerSaveWarning();
     }
 
+#if !HOMECOMING_SHARE
     private void CloseOwnerSettings()
     {
         FlushOwnerSettings();
@@ -151,6 +174,7 @@ public sealed partial class DemoSession
         Application.Quit();
 #endif
     }
+#endif
 
     private void ShowExhibitionNotice()
     {
@@ -181,12 +205,16 @@ public sealed partial class DemoSession
 
     private bool TickExhibition()
     {
+#if HOMECOMING_SHARE
+        if (page != "ExhibitionClear") return false;
+#endif
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
         bool mousePress = mouse != null && (mouse.leftButton.wasPressedThisFrame ||
             mouse.rightButton.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame ||
             mouse.forwardButton.wasPressedThisFrame || mouse.backButton.wasPressedThisFrame);
         double now = Time.unscaledTimeAsDouble;
+#if !HOMECOMING_SHARE
         bool activity = (keyboard != null && (keyboard.anyKey.isPressed || keyboard.anyKey.wasPressedThisFrame)) ||
             mousePress || (mouse != null && (mouse.delta.ReadValue() != Vector2.zero ||
                 mouse.scroll.ReadValue() != Vector2.zero));
@@ -205,6 +233,7 @@ public sealed partial class DemoSession
             }
         }
         else ownerHoldStarted = -1;
+#endif
 
         if (page == "ExhibitionClear")
         {
@@ -214,6 +243,7 @@ public sealed partial class DemoSession
                 Restart();
             return true;
         }
+#if !HOMECOMING_SHARE
         if (page == "Title" && !visitorSettingsChanged) return false;
 
         if (activity) lastActivity = now;
@@ -235,6 +265,7 @@ public sealed partial class DemoSession
         }
         SetIdleWarning(page != "Title" && exhibition.IdleWarningSeconds > 0 &&
             idle >= timeout - Mathf.Min(exhibition.IdleWarningSeconds, timeout));
+#endif
         return false;
     }
 
@@ -302,7 +333,10 @@ public sealed partial class DemoSession
         return false;
     }
 
-    private void SetIdleWarning(bool visible)
+    partial void SetIdleWarning(bool visible);
+
+#if !HOMECOMING_SHARE
+    partial void SetIdleWarning(bool visible)
     {
         if (idleWarning == null)
         {
@@ -330,4 +364,5 @@ public sealed partial class DemoSession
         }
         if (idleWarning.activeSelf != visible) idleWarning.SetActive(visible);
     }
+#endif
 }

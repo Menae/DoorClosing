@@ -6,7 +6,9 @@ public sealed partial class DemoSession
 {
     [SerializeField] private HomecomingTitle titleShot;
     private bool titleOpening;
+#if !HOMECOMING_SHARE
     private bool titleDoorsCycling;
+#endif
     private double titleActivity;
     private CanvasGroup titleCard;
     private static readonly Color MenuDimmer = new(.018f, .025f, .022f, .96f);
@@ -43,7 +45,7 @@ public sealed partial class DemoSession
             Copy(W("menu.Restart.error", "読み込みに失敗しました。再読み込みをお試しください。"));
             Button(W("menu.Restart.retry", "再読み込み"), Restart);
             Button(W("menu.ShowTitle.5", "設定"), ShowSettings);
-            if (exhibition == null) Button(W("menu.ShowTitle.6", "終了"), Quit);
+            if (!BoothMode) Button(W("menu.ShowTitle.6", "終了"), Quit);
             return;
         }
         if (titleShot == null)
@@ -126,6 +128,7 @@ public sealed partial class DemoSession
         instructions.color = new Color(.76f, .78f, .73f);
     }
 
+#if !HOMECOMING_SHARE
     private void TickTitleDoors(double now, bool activity)
     {
         if (page != "Title" || titleShot == null || reloadFailed) return;
@@ -141,6 +144,7 @@ public sealed partial class DemoSession
             titleShot.StartDoorAnimation(1.45f);
         }
     }
+#endif
 
     private void CreateTitlePlate()
     {
@@ -165,7 +169,7 @@ public sealed partial class DemoSession
         if (save == null || save.Available) Button(W("menu.ShowTitle.4", "はじめる"), Begin);
         if (save != null) PersistentTitle();
         Button(W("menu.ShowTitle.5", "設定"), ShowSettings);
-        if (exhibition == null) Button(W("menu.ShowTitle.6", "終了"), Quit);
+        if (!BoothMode) Button(W("menu.ShowTitle.6", "終了"), Quit);
     }
 
     private TMP_Text TitleLabel(string value, float size, float height)
@@ -210,11 +214,13 @@ public sealed partial class DemoSession
             titleCard.interactable = true;
             titleCard.blocksRaycasts = true;
         }
+#if !HOMECOMING_SHARE
         if (titleDoorsCycling)
         {
             titleShot.FinishShot();
             titleDoorsCycling = false;
         }
+#endif
         dimmer.color = MenuDimmer;
         copyScroll.gameObject.SetActive(true);
         var viewport = copyScroll.viewport;

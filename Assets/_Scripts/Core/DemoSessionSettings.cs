@@ -13,6 +13,8 @@ public sealed partial class DemoSession
     private const string FpsFormat = "{0:F0} fps · 最大 {1:F1} ms";
     private static readonly string[] QualityNames = { "Low", "Medium", "High" };
     private bool settingsFromTitle, resolutionsFromOwner, displayFullscreen;
+    private float configuredVolume = 1f;
+    private float SettingsVolume => BoothMode || ExhibitionMuted ? configuredVolume : AudioListener.volume;
     private Vector2Int displaySize, defaultDisplaySize;
     private Vector2Int startupFullscreenSize, fullscreenSize, windowSize;
     private bool CurrentFullscreen
@@ -20,7 +22,7 @@ public sealed partial class DemoSession
         get
         {
 #if !UNITY_EDITOR
-            if (exhibition == null) return Screen.fullScreen;
+            if (!BoothMode) return Screen.fullScreen;
 #endif
             return displayFullscreen;
         }
@@ -36,7 +38,7 @@ public sealed partial class DemoSession
         defaultDisplaySize = displaySize = new Vector2Int(Screen.width, Screen.height);
         startupFullscreenSize = displayFullscreen ? displaySize : MonitorSize();
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
-        if (exhibition != null)
+        if (BoothMode)
             defaultDisplaySize = startupFullscreenSize = new Vector2Int(HomecomingExhibition.MacWidth, HomecomingExhibition.MacHeight);
 #endif
         fullscreenSize = startupFullscreenSize;
@@ -92,8 +94,11 @@ public sealed partial class DemoSession
             visitorSettingsChanged = exhibition != null;
         });
         AddBrightnessAndVolume(false);
-        if (exhibition == null) AddDisplayControls(false);
-        Copy(save == null ? W("menu.ShowSettings.10", "設定は今回のプレイ中に適用されます。") : S("settings"), 21);
+        if (!BoothMode) AddDisplayControls(false);
+        Copy(SettingsStore == null ? W("menu.ShowSettings.10", "設定は今回のプレイ中に適用されます。") : S("settings"), 21);
+#if HOMECOMING_SHARE
+        if (SettingsStore?.Error != null) Copy(S("error"), 23);
+#endif
         Button(W("menu.ShowSettings.11", "戻る"), ShowPrevious);
     }
 
@@ -127,7 +132,7 @@ public sealed partial class DemoSession
             if (owner) { ownerProfile.brightness = value; QueueOwnerSave(); }
             else visitorSettingsChanged = exhibition != null;
         });
-        Slider(W("menu.ShowSettings.6", "音量"), 0, 1, exhibition == null ? AudioListener.volume : exhibitionVolume, value =>
+        Slider(W("menu.ShowSettings.6", "音量"), 0, 1, SettingsVolume, value =>
         {
             SetVolume(value);
             if (owner) { ownerProfile.volume = value; QueueOwnerSave(); }
@@ -137,8 +142,8 @@ public sealed partial class DemoSession
 
     private void SetVolume(float value)
     {
-        if (exhibition != null) exhibitionVolume = value;
-        AudioListener.volume = exhibition != null && ExhibitionMuted ? 0 : value;
+        configuredVolume = value;
+        AudioListener.volume = ExhibitionMuted ? 0f : value;
     }
 
     private string ToggleLabel(string prefix, bool value) => prefix +
@@ -158,14 +163,13 @@ public sealed partial class DemoSession
 
     private void AddDisplayControls(bool owner)
     {
-        var profile = owner ? ownerProfile : save?.Profile;
+        var profile = owner ? ownerProfile : SettingsStore?.Profile;
         Button(W("menu.ShowSettings.7", "全画面／ウィンドウを切り替える"), () =>
         {
             bool fullscreen = !CurrentFullscreen;
             var size = fullscreen ? fullscreenSize : windowSize != Vector2Int.zero ? windowSize : fullscreenSize;
             ChangeDisplay(profile, owner, fullscreen, size);
-            if (owner) DrawOwnerSettings();
-            else DrawSettings();
+            DrawDisplaySettingsPage(owner);
         });
         Button(ResolutionLabel(displaySize), () =>
         {
@@ -230,7 +234,7 @@ public sealed partial class DemoSession
         if (sizes.Length == 0) sizes = new[] { new Vector2Int(Screen.width, Screen.height) };
         if (first >= sizes.Length) first = 0;
         bool owner = resolutionsFromOwner;
-        var profile = owner ? ownerProfile : save?.Profile;
+        var profile = owner ? ownerProfile : SettingsStore?.Profile;
         foreach (var size in sizes.Skip(first).Take(ResolutionsPerPage))
         {
             Button(ResolutionLabel(size), () =>
@@ -276,10 +280,14 @@ public sealed partial class DemoSession
         return new Vector2Int(Mathf.Max(1, (int)(size.x * scale)), Mathf.Max(1, (int)(size.y * scale)));
     }
 
-    private void BackFromResolutions()
+    private void BackFromResolutions() => DrawDisplaySettingsPage(resolutionsFromOwner);
+
+    private void DrawDisplaySettingsPage(bool owner)
     {
-        if (resolutionsFromOwner) DrawOwnerSettings();
-        else DrawSettings();
+#if !HOMECOMING_SHARE
+        if (owner) { DrawOwnerSettings(); return; }
+#endif
+        DrawSettings();
     }
 
     private void ChangeDisplay(CampaignSaveStore.ProfileData profile, bool owner, bool fullscreen, Vector2Int size)
@@ -310,7 +318,7 @@ public sealed partial class DemoSession
         }
         displaySize = size;
 #if !UNITY_EDITOR
-        if (exhibition != null)
+        if (BoothMode)
             Screen.SetResolution(size.x, size.y, fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);
         else
             Screen.SetResolution(size.x, size.y, fullscreen);

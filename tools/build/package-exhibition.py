@@ -33,7 +33,12 @@ def stage_distribution_files(payload, launcher):
         shutil.copy2(path, licenses / path.name)
 
 
-def package_windows(payload, output):
+def stage_share_files(payload):
+    shutil.copy2(ROOT / "docs" / "SHARE_README.txt", payload / "遊び方.txt")
+    shutil.copytree(ROOT / "docs" / "licenses", payload / "licenses", dirs_exist_ok=True)
+
+
+def package_windows(payload, output, share=False):
     checks = mac_package.check_product_data(payload / "Homecoming_Data")
     mac_package.require((payload / "Homecoming.exe").is_file(), "Missing Windows Player")
     with zipfile.ZipFile(output, "x", zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
@@ -43,6 +48,17 @@ def package_windows(payload, output):
                 archive.write(path, rel.as_posix())
     mac_package.verify_zip(output)
     with zipfile.ZipFile(output) as archive:
+        if share:
+            files = archive.namelist()
+            mac_package.require(all(path.startswith("Homecoming/") for path in files), "Invalid share ZIP root")
+            mac_package.require(not any(Path(path).name in {WINDOWS_LAUNCHER, MAC_LAUNCHER, "README.txt"}
+                                        for path in files), "Booth files in share ZIP")
+            mac_package.require(archive.read("Homecoming/遊び方.txt").startswith(b"\xef\xbb\xbf"),
+                                "Share instructions require UTF-8 BOM")
+            for source in (ROOT / "docs" / "licenses").iterdir():
+                if source.is_file():
+                    archive.getinfo("Homecoming/licenses/" + source.name)
+            return {**mac_package.zip_evidence(output), **checks}
         archive.getinfo(payload.name + "/" + WINDOWS_LAUNCHER)
     return {**mac_package.zip_evidence(output), **checks, "launcher": WINDOWS_LAUNCHER}
 
@@ -60,22 +76,30 @@ def package_mac(payload, output):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("platform", choices=["win", "mac"])
+    parser.add_argument("platform", choices=["win", "mac", "share-win"])
     parser.add_argument("build", type=Path)
     args = parser.parse_args()
     build = args.build.resolve(strict=True)
     parent = BUILDS.resolve(strict=True)
-    pattern = re.compile(rf"exhibition-{args.platform}-\d{{8}}-\d{{6}}-\d{{3}}")
+    share = args.platform == "share-win"
+    prefix = "share-win" if share else f"exhibition-{args.platform}"
+    pattern = re.compile(rf"{prefix}-\d{{8}}-\d{{6}}-\d{{3}}")
     mac_package.require(build.parent == parent and pattern.fullmatch(build.name), "Unexpected exhibition build directory")
     report = json.loads((build / "build.json").read_text(encoding="utf-8"))
     mac_package.require(report["status"] == "Succeeded" and report["exhibition"] and not report["development"]
-                        and report["platform"] == args.platform, "Expected a successful exhibition release build")
+                        and report["platform"] == ("win" if share else args.platform), "Expected a successful release build")
 
     mac = args.platform == "mac"
-    output = build / ("Homecoming-Exhibition-Mac.zip" if mac else "Homecoming-Exhibition-Windows.zip")
-    payload = build if mac else build / "Homecoming-Windows"
-    stage_distribution_files(payload, MAC_LAUNCHER if mac else WINDOWS_LAUNCHER)
-    result = (package_mac if mac else package_windows)(payload, output)
+    if share:
+        output = build / "Homecoming-Share-Windows.zip"
+        payload = build / "Homecoming"
+        stage_share_files(payload)
+        result = package_windows(payload, output, share=True)
+    else:
+        output = build / ("Homecoming-Exhibition-Mac.zip" if mac else "Homecoming-Exhibition-Windows.zip")
+        payload = build if mac else build / "Homecoming-Windows"
+        stage_distribution_files(payload, MAC_LAUNCHER if mac else WINDOWS_LAUNCHER)
+        result = (package_mac if mac else package_windows)(payload, output)
     mac_package.write_result(output, result)
 
     for old in parent.iterdir():

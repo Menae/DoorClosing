@@ -92,7 +92,9 @@ public sealed partial class DemoSession : MonoBehaviour
         }
 #endif
         InitializePersistence();
+#if !HOMECOMING_SHARE
         if (exhibition != null) InitializeExhibitionSettings();
+#endif
         SetMenu(true);
         StartTitle();
     }
@@ -138,8 +140,10 @@ public sealed partial class DemoSession : MonoBehaviour
             if (!menuOpen) { SetMenu(true); ShowPause(); }
             else if (page == "Pause") Resume();
             else if (page == "Settings") ShowPrevious();
+#if !HOMECOMING_SHARE
             else if (page == "ExhibitionOwner") CloseOwnerSettings();
             else if (page == "ExhibitionQuit") DrawOwnerSettings();
+#endif
             else if (page == "Resolutions") BackFromResolutions();
         }
     }
@@ -312,6 +316,11 @@ public sealed partial class DemoSession : MonoBehaviour
         StopAllCoroutines();
         if (exhibition != null) SetIdleWarning(false);
         PersistSession(); transition = true;
+#if HOMECOMING_SHARE
+        // Release the profile lock before the new scene opens the same file.
+        exhibitionStore?.Dispose();
+        exhibitionStore = null;
+#endif
         Clear("Loading"); Heading(W("menu.Restart.1", "読み込み中"));
         Time.timeScale = oldTimeScale; AudioListener.pause = true;
         string path = gameObject.scene.path;
@@ -327,7 +336,11 @@ public sealed partial class DemoSession : MonoBehaviour
 
         reloading = transition = completed = false;
         reloadFailed = true;
+#if HOMECOMING_SHARE
+        InitializePersistence();
+#else
         if (exhibition != null) RestoreOwnerSettings();
+#endif
         SetMenu(true);
         ShowTitle();
     }
@@ -360,8 +373,12 @@ public sealed partial class DemoSession : MonoBehaviour
         Copy(W("menu.ShowPause.2", "WASD：移動　Shift：走る　左クリック：操作\n掲示は入口のエレベーター横にあります。"), 24);
         Button(W("menu.ShowPause.3", "再開"), Resume); Button(W("menu.ShowPause.4", "設定"), ShowSettings);
         if (save != null) { PersistentPause(); return; }
-        if (exhibition != null) { Button(S("title"), Restart); return; }
-        Button(W("menu.ShowPause.5", "最初からやり直す"), () =>
+        if (exhibition != null)
+        {
+            Button(S("title"), Restart);
+            if (BoothMode) return;
+        }
+        else Button(W("menu.ShowPause.5", "最初からやり直す"), () =>
         {
             Clear("Confirm"); Heading(W("menu.ShowPause.6", "最初からやり直しますか？"));
             Copy(W("menu.ShowPause.7", "今回の進行は失われ、通常の帰宅から始まります。"));

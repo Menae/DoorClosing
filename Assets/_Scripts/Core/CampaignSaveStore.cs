@@ -55,7 +55,9 @@ internal sealed class CampaignSaveStore : IDisposable
 
     internal CampaignSaveStore(string directory, float defaultFov) : this(directory, ProfileData.Defaults(defaultFov)) { }
 
-    internal CampaignSaveStore(string directory, ProfileData defaults)
+    internal CampaignSaveStore(string directory, ProfileData defaults) : this(directory, defaults, false) { }
+
+    internal CampaignSaveStore(string directory, ProfileData defaults, bool profileOnly)
     {
         this.directory = directory;
         Profile = defaults;
@@ -63,7 +65,7 @@ internal sealed class CampaignSaveStore : IDisposable
         {
             Directory.CreateDirectory(directory);
             ownership = new FileStream(Path.Combine(directory, "session.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-            Progress = ReadProgress();
+            if (!profileOnly) Progress = ReadProgress();
             Profile = Read("profile", Profile);
             Validate(Progress); Validate(Profile);
             // Complete progress is written first. A crash before the profile write is recoverable.

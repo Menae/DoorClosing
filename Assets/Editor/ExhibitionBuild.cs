@@ -25,21 +25,24 @@ namespace GraduationProject.EditorTools
         [MenuItem("Tools/Unity Agent/Build Homecoming Exhibition Windows")]
         public static void RequestWindows() => Schedule(BuildTarget.StandaloneWindows64);
 
+        [MenuItem("Tools/Unity Agent/Build Homecoming Share Windows")]
+        public static void RequestShareWindows() => Schedule(BuildTarget.StandaloneWindows64, share: true);
+
         [MenuItem("Tools/Unity Agent/Build Homecoming Exhibition Mac")]
         public static void RequestMac() => Schedule(BuildTarget.StandaloneOSX);
 
-        private static void Schedule(BuildTarget target)
+        private static void Schedule(BuildTarget target, bool share = false)
         {
             EditorApplication.CallbackFunction pending = null;
             pending = () =>
             {
                 EditorApplication.update -= pending;
-                Build(target);
+                Build(target, share);
             };
             EditorApplication.update += pending;
         }
 
-        private static void Build(BuildTarget target)
+        private static void Build(BuildTarget target, bool share)
         {
             ExhibitionAuthoring.Validate();
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64)
@@ -49,11 +52,12 @@ namespace GraduationProject.EditorTools
                 throw new InvalidOperationException("Remove generated test metadata from Resources before packaging.");
             bool mac = target == BuildTarget.StandaloneOSX;
             string platform = mac ? "mac" : "win";
-            string output = Path.GetFullPath(Path.Combine("artifacts/builds", "exhibition-" + platform + "-" +
+            string edition = share ? "share" : "exhibition";
+            string output = Path.GetFullPath(Path.Combine("artifacts/builds", edition + "-" + platform + "-" +
                 DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff")));
             Directory.CreateDirectory(output);
             string location = mac ? Path.Combine(output, "Homecoming.app") :
-                Path.Combine(output, "Homecoming-Windows", "Homecoming.exe");
+                Path.Combine(output, share ? "Homecoming" : "Homecoming-Windows", "Homecoming.exe");
             Directory.CreateDirectory(Path.GetDirectoryName(location));
             string statusFile = Path.Combine(output, "build.json");
             var info = new BuildInfo { exhibition = true, platform = platform, executable = location };
@@ -73,10 +77,13 @@ namespace GraduationProject.EditorTools
             File.WriteAllText(statusFile, JsonUtility.ToJson(info, true));
             try
             {
-                PlayerSettings.productName = "Homecoming Exhibition";
-                PlayerSettings.SetApplicationIdentifier(standalone, "com.graduationproject.homecoming.exhibition");
-                PlayerSettings.runInBackground = true;
-                PlayerSettings.allowFullscreenSwitch = false;
+                PlayerSettings.productName = share ? "Homecoming Share" : "Homecoming Exhibition";
+                PlayerSettings.SetApplicationIdentifier(standalone, "com.graduationproject.homecoming." + edition);
+                if (!share)
+                {
+                    PlayerSettings.runInBackground = true;
+                    PlayerSettings.allowFullscreenSwitch = false;
+                }
                 if (mac)
                 {
                     UnityEditor.OSXStandalone.UserBuildSettings.architecture = OSArchitecture.x64ARM64;
@@ -94,7 +101,7 @@ namespace GraduationProject.EditorTools
                     scenes = new[] { HomecomingSceneBuilder.ScenePath },
                     locationPathName = location,
                     target = target,
-                    extraScriptingDefines = new[] { Define },
+                    extraScriptingDefines = share ? new[] { Define, "HOMECOMING_SHARE" } : new[] { Define },
                     options = BuildOptions.StrictMode | BuildOptions.DetailedBuildReport
                 });
                 info.status = build.summary.result.ToString();
@@ -138,8 +145,8 @@ namespace GraduationProject.EditorTools
                 }
                 finally { File.WriteAllText(statusFile, JsonUtility.ToJson(info, true)); }
             }
-            Package(platform, output);
-            Debug.Log("[EXH-001] Exhibition ZIP ready in " + output);
+            Package(share ? "share-win" : platform, output);
+            Debug.Log(share ? "[SHARE-001] Share ZIP ready in " + output : "[EXH-001] Exhibition ZIP ready in " + output);
         }
 
         private static void Package(string platform, string output)
